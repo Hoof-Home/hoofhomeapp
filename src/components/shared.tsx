@@ -102,7 +102,7 @@ export function HorseCard({ horse, db, showOwner }: { horse: Horse; db: DB; show
         <View style={{ flex: 1 }}>
           <Heading>{horse.name}</Heading>
           <Small>{[horse.colour, horse.breed, `${horse.heightHands}hh`].filter(Boolean).join(' · ')}</Small>
-          {showOwner && owner && <Small>{owner.name}</Small>}
+          {showOwner && owner && <Small>{[owner.name, owner.phone].filter(Boolean).join(' · ')}</Small>}
         </View>
         <Icon name="chevron-right" color={colors.faint} />
       </Row>

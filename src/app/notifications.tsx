@@ -78,7 +78,9 @@ export default function NotificationsScreen() {
                               ? 'tool'
                               : n.kind === 'join'
                                 ? 'user-plus'
-                                : 'user-check'
+                                : n.kind === 'left'
+                                  ? 'user-minus'
+                                  : 'user-check'
                       }
                       size={16}
                       color={n.kind === 'vaccination' ? colors.rose : colors.forest}

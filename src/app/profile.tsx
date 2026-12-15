@@ -8,7 +8,7 @@ import { homeFor } from '@/data/util';
 import { space } from '@/theme';
 
 export default function Profile() {
-  const { db, mutate, signOut, resetDemo, myYards, switchYard } = useStore();
+  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard } = useStore();
   const me = useMe();
   const [form, setForm] = useState({
     name: me.name,
@@ -116,6 +116,33 @@ export default function Profile() {
             ))}
           </Card>
           <Button variant="secondary" icon="plus" label="Join another yard" onPress={() => router.push('/join')} />
+          {me.role !== 'yard' && (
+            <>
+              <Spacer h={space.md} />
+              <Button
+                variant="ghost"
+                icon="log-out"
+                label={`Leave ${db.yard.name}`}
+                onPress={() => {
+                  const horses = db.horses.filter((h) => h.ownerId === me.id).map((h) => h.name);
+                  confirm(
+                    [
+                      `Leave ${db.yard.name}? You won't see the yard any more, and the yard owner will be told.`,
+                      horses.length ? `${horses.join(' & ')} will come off the yard's list.` : '',
+                      'Any invoices stay with the yard.',
+                    ]
+                      .filter(Boolean)
+                      .join(' '),
+                    () => {
+                      const next = leaveYard();
+                      router.replace(next ? homeFor(next.role) : '/join');
+                    },
+                    'Leave yard',
+                  );
+                }}
+              />
+            </>
+          )}
         </Section>
         <Button
           variant="secondary"

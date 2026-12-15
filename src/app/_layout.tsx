@@ -66,6 +66,7 @@ const SIGNED_IN_ROUTES = [
   'thread/[id]',
   'invoice/[id]',
   'invoice/new',
+  'invoice/run',
   'event/[id]',
   'event/edit',
   'client/[id]',

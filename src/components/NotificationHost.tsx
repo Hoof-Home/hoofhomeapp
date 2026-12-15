@@ -55,7 +55,7 @@ export function NotificationHost() {
     sweep();
     const id = setInterval(sweep, 60 * 60 * 1000);
     return () => clearInterval(id);
-  }, [ready, db.horses, db.visits, db.invoices, db.payments, db.yard.features, mutate]);
+  }, [ready, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate]);
 
   // Deliver anything new for the signed-in person.
   const pending = me ? db.notifications.filter((n) => n.userId === me.id && !n.delivered) : [];
@@ -152,7 +152,9 @@ export function NotificationHost() {
                   ? 'tool'
                   : banner.kind === 'join'
                     ? 'user-plus'
-                    : 'user-check'
+                    : banner.kind === 'left'
+                      ? 'user-minus'
+                      : 'user-check'
           }
           color={colors.cream}
           size={20}

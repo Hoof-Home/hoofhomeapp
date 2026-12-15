@@ -6,7 +6,7 @@ import { BrandHeader, HorseCard, NoticeTicker, Stat, UpcomingList, agendaFor, gr
 import { attentionFor } from '@/components/attention';
 import { Button, Card, Icon, ListItem, Pill, Row, Screen, Section, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
-import { addDays, balance, formatDate, money, today } from '@/data/util';
+import { addDays, formatDate, money, today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { on } from '@/data/features';
 import { Arranged } from '@/components/Arranged';
@@ -17,9 +17,7 @@ export default function YardToday() {
   const me = useMe();
   const staff = me.role === 'staff';
   const t = today();
-  const owners = db.users.filter((u) => u.role === 'owner');
   const vetCare = db.horses.filter((h) => h.underVetCare);
-  const outstanding = owners.reduce((s, o) => s + Math.max(0, balance(db, o.id)), 0);
   const vacc = !staff && on(db, 'vaccineReminders');
   const dueSoon = !vacc
     ? []
@@ -52,11 +50,7 @@ export default function YardToday() {
               <Row style={{ marginBottom: space.xl }} gap={space.sm}>
                 <Stat value={db.horses.length} label="Horses" onPress={() => router.push('/yard/horses')} />
                 <Stat value={vetCare.length} label="Vet care" alert={vetCare.length > 0} />
-                {staff || !on(db, 'billing') ? (
-                  <Stat value={attention} label="To do" alert={attention > 0} onPress={() => router.push('/attention')} />
-                ) : (
-                  <Stat value={money(outstanding).replace('.00', '')} label="Owed" onPress={() => router.push('/yard/billing')} />
-                )}
+                <Stat value={attention} label="To do" alert={attention > 0} onPress={() => router.push('/attention')} />
               </Row>
             ),
           },

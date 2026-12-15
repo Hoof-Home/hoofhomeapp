@@ -18,6 +18,10 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - The yard owner gets a notification when someone joins.
 - Anyone can set up a new yard when they sign up. It starts with one barn of ten stables, the usual price list and its own code.
 - One person can be in more than one yard (say, a horse at two yards). They switch between them under *My profile → Your yards*, or add another with *Join another yard*.
+- Horse owners and staff can leave a yard from *My profile → Leave yard*; the yard owner is told. The yard owner can remove anyone, from *Settings → Users* or the owner's page. Either way, that person's horses come off the yard's list with their care records, and their invoices stay in Billing under their name.
+- **Needs attention:** every item has Done and Not done. Owner requests and extra services tell the owner when they weren't done (and services not done are never billed); a payment an owner says they've made is confirmed as received or not; an overdue booster is recorded as given today, or hidden for a week while the owner keeps getting reminders.
+- Search horses by name on the Horses tab, the Yard tab (stables, turnout and liveries) and an owner's My horses.
+- **New owner checklist:** the yard owner sets the items in *Settings → Users* (it starts with induction, contract, yard rules, insurance and passport) and ticks them on each owner's page, which records who ticked each one and when. Owners don't see it.
 
 **Horse owners**
 - Look after more than one horse. Each horse has a profile: name, passport name, breed, sex, colour, markings, age, height, microchip and passport number, plus a photo.
@@ -54,7 +58,11 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Arenas (indoor, outdoor and isolation): block hours as hired out, maintenance or yard use, with details. The lesson arena shows lesson times.
 - Lesson diary: tap half-hour times to offer them as lessons, repeat a day's times weekly for the next 4 weeks, and see who has booked. Cancelling a booked lesson messages the owner.
 - Raise invoices. Livery charges come from your monthly livery prices, and requested services and booked lessons can be pulled straight in. Then send the invoice and record payments.
-- See a running tally for each owner and the total owed to the yard.
+- **Invoice everyone** (Billing): one invoice per horse owner for the month, with each horse's livery and any extras and lessons not yet billed. Change a horse's days if it arrived or left part way through and the price is worked out from the monthly fee. Untick anyone to leave them out, set the invoice and due dates, then send them all or save them as drafts to check. Owners already invoiced for that month are skipped.
+- **Automatic monthly invoices:** choose the day of the month, when payment is due (7, 14, 28 or 30 days), and whether they go straight to owners or wait as drafts for you. You get a notification either way. In this demo the run happens when the app is next opened on or after that day; with a server it runs at the start of the day.
+- **Part month** on a single invoice: enter the days to charge for a horse and the app works out the livery.
+- Owners get a push notification as soon as an invoice is sent to them, as well as a note in their messages.
+- See a running tally for each owner and the total owed to the yard, in Billing (the Today screen keeps money off it).
 - Opening lesson times notifies every horse owner (times added in one go are sent as one notification).
 - Yard settings has tabs: About, Livery Types, Barns, Turnout (fields), Lessons and Services.
 - Horses tab (yard owner and staff): every horse on the yard, searchable by horse or owner, filtered by barn or vet care; tap to open the profile.
@@ -72,6 +80,8 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Settings: yard details, barns, arenas and opening hours, instructor and lesson arena.
 
 **Yard staff**
+- Open any livery's contact page (phone, email, emergency contact, horses) and call or email them. Billing, the checklist and removing people stay with the yard owner.
+- See the turnout plan: each field with the horses that go in it and when, for winter or summer, and the horses with no field yet.
 - The same Today, Yard and Diary screens, and full horse care details. Staff can't see passports, vaccinations, billing or messages, and can't plan lessons, arenas or events.
 - Answer owner requests with Done / Not done, and post noticeboard updates.
 
@@ -86,6 +96,14 @@ npm start          # then scan the QR code with the Expo Go app on your phone
 ```
 
 The app runs in **demo mode** with two sample yards: Willowbrook Farm (code `WILLOWBROOK`, full of sample data) and Oakfield Livery (code `OAKFIELD`, a new yard). On the first screen, pick anyone to try the app as them, or create an account and join a yard with its code. Your changes are saved on that device. To start over, use *Settings → Reset demo data*.
+
+## Share a preview
+
+Every push to `main` (or the working branch) builds the web version and publishes it to GitHub Pages, so anyone can try the demo in a browser without an account. See `.github/workflows/preview.yml`.
+
+One-time setup: in the repository on GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**. After the next push (or *Actions → Web preview → Run workflow*), the link appears on the workflow run and in Settings → Pages, e.g. `https://<owner>.github.io/<repository>/`. On a private repository, GitHub Pages needs a paid GitHub plan, and on GitHub Enterprise the organisation can choose whether the site is public or only for its members.
+
+Each visitor gets their own copy of the sample data, saved in their browser.
 
 ## How it's built
 

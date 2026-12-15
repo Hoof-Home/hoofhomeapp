@@ -9,13 +9,7 @@ import { addDays, formatDate, lessonLabel, money, priceGroups, today, uid } from
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
-
-function nextNumber(numbers: string[]): string {
-  const parsed = numbers.map((n) => n.match(/^(.*?)(\d+)$/)).filter(Boolean) as RegExpMatchArray[];
-  if (!parsed.length) return 'INV-1001';
-  const best = parsed.reduce((a, b) => (Number(a[2]) > Number(b[2]) ? a : b));
-  return `${best[1]}${Number(best[2]) + 1}`;
-}
+import { daysInMonth, liveryLine, monthName, monthOf, nextNumber, notifyInvoice, partMonth } from '@/data/billing';
 
 /** Yard owner raises an invoice: pick the owner, add lines (or pull in requested services), then send. */
 function NewInvoice() {
@@ -33,17 +27,21 @@ function NewInvoice() {
   const [desc, setDesc] = useState('');
   const [qty, setQty] = useState('1');
   const [price, setPrice] = useState('');
+  // Part-month livery: which horse is open, and how many days to charge.
+  const [partFor, setPartFor] = useState<string | undefined>();
+  const [partDays, setPartDays] = useState('');
+  const billMonth = monthOf(issued);
+  const monthDays = daysInMonth(billMonth);
 
   const owner = db.users.find((u) => u.id === ownerId);
   const horses = db.horses.filter((h) => h.ownerId === ownerId);
   const pending = (on(db, 'services') ? db.serviceRequests : []).filter(
-    (r) => r.ownerId === ownerId && !r.invoiced && !pulled.includes(r.id),
+    (r) => r.ownerId === ownerId && !r.invoiced && r.status !== 'Not done' && !pulled.includes(r.id),
   );
   const unbilledLessons = (on(db, 'lessons') ? db.lessons : [])
     .filter((l) => l.booking && l.booking.ownerId === ownerId && !l.booking.invoiced && !pulledLessons.includes(l.id))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const total = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-  const month = new Date().toLocaleString('en-GB', { month: 'short' });
 
   const addLine = (description: string, q: number, unitPrice: number) =>
     setLines((ls) => [...ls, { id: uid('l'), description, qty: q, unitPrice }]);
@@ -52,7 +50,6 @@ function NewInvoice() {
     if (!ownerId || !lines.length) return;
     const id = uid('i');
     const number = nextNumber(db.invoices.map((i) => i.number));
-    const now = new Date().toISOString();
     mutate((d) => {
       d.invoices.push({
         id,
@@ -63,17 +60,12 @@ function NewInvoice() {
         lines,
         status: send ? 'Sent' : 'Draft',
         note: note.trim() || undefined,
+        sources: { services: pulled, lessons: pulledLessons },
       });
       for (const r of d.serviceRequests) if (pulled.includes(r.id)) r.invoiced = true;
       for (const l of d.lessons) if (l.booking && pulledLessons.includes(l.id)) l.booking.invoiced = true;
-      if (send) {
-        const t = d.threads.find((x) => x.ownerId === ownerId);
-        const body = `New invoice ${number} for ${money(total)}, due ${formatDate(due)}. You'll find it under Account.`;
-        if (t) {
-          t.messages.push({ id: uid('m'), fromId: me.id, body, at: now });
-          t.lastReadByYard = now;
-        }
-      }
+      const inv = d.invoices.find((x) => x.id === id);
+      if (send && inv) notifyInvoice(d, inv, me.id);
     });
     router.replace(`/invoice/${id}`);
   };
@@ -183,16 +175,62 @@ function NewInvoice() {
           <Small style={{ marginBottom: space.sm }}>Livery</Small>
           <Row style={{ flexWrap: 'wrap', marginBottom: space.md }}>
             {horses.map((h) => (
-              <Button
-                key={h.id}
-                small
-                variant="secondary"
-                icon="home"
-                label={`${h.livery} livery — ${h.name} · ${money(db.yard.liveryPrices[h.livery])}`}
-                onPress={() => addLine(`${h.livery} livery — ${h.name} (${month})`, 1, db.yard.liveryPrices[h.livery])}
-              />
+              <React.Fragment key={h.id}>
+                <Button
+                  small
+                  variant="secondary"
+                  icon="home"
+                  label={`${h.livery} livery — ${h.name} · ${money(db.yard.liveryPrices[h.livery])}`}
+                  onPress={() => setLines((ls) => [...ls, liveryLine(db, h, billMonth)])}
+                />
+                <Button
+                  small
+                  variant="ghost"
+                  label={`Part month — ${h.name}`}
+                  onPress={() => {
+                    setPartFor(partFor === h.id ? undefined : h.id);
+                    setPartDays('');
+                  }}
+                />
+              </React.Fragment>
             ))}
           </Row>
+          {(() => {
+            const h = horses.find((x) => x.id === partFor);
+            if (!h) return null;
+            const days = Math.floor(Number(partDays));
+            const ok = days > 0 && days <= monthDays;
+            const monthly = db.yard.liveryPrices[h.livery];
+            return (
+              <Card tone="moss" style={{ marginBottom: space.md }}>
+                <Small style={{ marginBottom: space.sm }}>
+                  {h.name}'s {h.livery.toLowerCase()} livery is {money(monthly)} a month. {monthName(billMonth)} has {monthDays}{' '}
+                  days. For a horse that arrived or left part way through, enter the days to charge.
+                </Small>
+                <Field
+                  label="Days to charge"
+                  keyboardType="number-pad"
+                  value={partDays}
+                  onChangeText={setPartDays}
+                  placeholder={`1 to ${monthDays}`}
+                />
+                {ok && (
+                  <Body style={{ marginBottom: space.sm }}>
+                    {days} of {monthDays} days = {money(partMonth(monthly, days, billMonth))}
+                  </Body>
+                )}
+                <Button
+                  small
+                  label="Add part month"
+                  onPress={() => {
+                    if (!ok) return;
+                    setLines((ls) => [...ls, liveryLine(db, h, billMonth, days)]);
+                    setPartFor(undefined);
+                  }}
+                />
+              </Card>
+            );
+          })()}
           {priceGroups(db.services).map(([cat, items]) => (
             <View key={cat} style={{ marginBottom: space.md }}>
               <Small style={{ marginBottom: space.sm }}>{cat}</Small>

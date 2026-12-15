@@ -24,6 +24,7 @@ import {
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import { makeCode } from '@/data/yards';
+import { checklistSummary, confirmRemove } from '@/components/people';
 import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -354,6 +355,65 @@ function JoiningCode() {
   );
 }
 
+/** The yard's checklist for new horse owners: add, rename and remove items. Ticked on each owner's page. */
+function ChecklistSettings() {
+  const { db, mutate } = useStore();
+  const [label, setLabel] = useState('');
+  const items = db.yard.checklist ?? [];
+  const setItems = (fn: (list: NonNullable<typeof db.yard.checklist>) => typeof items) =>
+    mutate((d) => {
+      d.yard.checklist = fn(d.yard.checklist ?? []);
+    });
+  const add = () => {
+    if (!label.trim()) return;
+    setItems((l) => [...l, { id: uid('ck'), label: label.trim() }]);
+    setLabel('');
+  };
+  return (
+    <Card style={{ marginBottom: space.lg }}>
+      <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>New owner checklist</Text>
+      <Small style={{ marginTop: 4, marginBottom: space.md }}>
+        Things you tick off for each horse owner, like their induction and contract. Tick them on the owner's page (tap their name
+        in the Yard tab). Owners don't see this.
+      </Small>
+      {items.map((i) => (
+        <Row key={i.id} style={{ alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="Checklist item"
+              accessibilityLabel={`Checklist item ${i.label}`}
+              value={i.label}
+              onChangeText={(v) => setItems((l) => l.map((x) => (x.id === i.id ? { ...x, label: v } : x)))}
+            />
+          </View>
+          <View style={{ paddingTop: 26 }}>
+            <IconButton
+              name="trash-2"
+              color={colors.faint}
+              label={`Remove ${i.label}`}
+              onPress={() => setItems((l) => l.filter((x) => x.id !== i.id))}
+            />
+          </View>
+        </Row>
+      ))}
+      <Row style={{ alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
+          <Field
+            label="Add an item"
+            value={label}
+            onChangeText={setLabel}
+            placeholder="e.g. Gate code given"
+            onSubmitEditing={add}
+          />
+        </View>
+        <View style={{ paddingBottom: space.md }}>
+          <Button small label="Add" onPress={add} />
+        </View>
+      </Row>
+    </Card>
+  );
+}
+
 function Users() {
   const { db, mutate } = useStore();
   const me = useMe();
@@ -385,6 +445,7 @@ function Users() {
   return (
     <>
       <JoiningCode />
+      <ChecklistSettings />
       <Small style={{ marginBottom: space.md }}>
         Choose each person's access level. Only you, the yard owner, can change these.
       </Small>
@@ -411,26 +472,17 @@ function Users() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{u.name}</Text>
                   <Small>
-                    {[u.email, horses.length ? horses.map((h) => h.name).join(' & ') : ''].filter(Boolean).join(' · ') ||
-                      'No details'}
+                    {[u.email, horses.length ? horses.map((h) => h.name).join(' & ') : '', checklistSummary(db, u)]
+                      .filter(Boolean)
+                      .join(' · ') || 'No details'}
                   </Small>
                 </View>
-                {!horses.length && (
-                  <IconButton
-                    name="trash-2"
-                    color={colors.faint}
-                    onPress={() =>
-                      confirm(
-                        `Remove ${u.name}? They won't be able to sign in.`,
-                        () =>
-                          mutate((d) => {
-                            d.users = d.users.filter((x) => x.id !== u.id);
-                          }),
-                        'Remove',
-                      )
-                    }
-                  />
-                )}
+                <IconButton
+                  name="user-x"
+                  color={colors.faint}
+                  label={`Remove ${u.name}`}
+                  onPress={() => confirmRemove(db, u, mutate)}
+                />
               </Row>
               <View style={{ marginTop: space.sm }}>
                 <Chips

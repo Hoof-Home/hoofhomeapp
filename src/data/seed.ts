@@ -19,6 +19,15 @@ export const DEFAULT_PRICE_ITEMS: Service[] = [
   { id: 'sv_tidy', name: 'Tidy up & Trim', price: 15, unit: 'each', category: 'Grooming' },
 ];
 
+/** The checklist every yard starts with for new horse owners. The yard owner can change it in settings. */
+export const DEFAULT_CHECKLIST = [
+  { id: 'ck_induction', label: 'Yard induction' },
+  { id: 'ck_contract', label: 'Livery contract signed' },
+  { id: 'ck_rules', label: 'Yard rules read' },
+  { id: 'ck_insurance', label: 'Insurance details seen' },
+  { id: 'ck_passport', label: 'Passport seen' },
+];
+
 export const SEED_ARENAS = ['Indoor arena', 'Outdoor arena', 'Isolation arena'];
 
 /** Arena times the yard has blocked out: the outdoor arena hired out, and indoor maintenance. */
@@ -105,6 +114,7 @@ export function seed(): DB {
       instructor: 'Harriet Ashby',
       lessonArena: 'Indoor arena',
       payment: { accountName: 'Willowbrook Livery', sortCode: '40-12-34', accountNumber: '12345678' },
+      checklist: DEFAULT_CHECKLIST,
     },
     users: [
       { id: 'u_yard', role: 'yard', name: 'Harriet Ashby', email: 'harriet@willowbrook.example', phone: '07700 900100' },

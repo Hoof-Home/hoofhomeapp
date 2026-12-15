@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { TextInput } from 'react-native';
 
 import { HorseCard } from '@/components/shared';
-import { Chips, Empty, Screen, Small } from '@/components/ui';
+import { Chips, Empty, Screen, SearchBox, Small, matches } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { barnsOf, horseBarn } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { space } from '@/theme';
 
 const ALL = 'All';
 const VET = 'Vet care';
@@ -19,30 +18,12 @@ export default function AllHorses() {
   const ownerName = (id: string) => db.users.find((u) => u.id === id)?.name ?? '';
   const horses = db.horses
     .filter((h) => filter === ALL || (filter === VET ? h.underVetCare : horseBarn(db, h) === filter))
-    .filter((h) => !q || h.name.toLowerCase().includes(q) || ownerName(h.ownerId).toLowerCase().includes(q))
+    .filter((h) => matches(q, h.name, h.stableName, ownerName(h.ownerId)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <Screen>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search horses or owners"
-        placeholderTextColor={colors.faint}
-        accessibilityLabel="Search horses or owners"
-        style={{
-          paddingVertical: 12,
-          paddingHorizontal: 14,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors.stone,
-          backgroundColor: colors.white,
-          fontFamily: fonts.sans,
-          fontSize: 15,
-          color: colors.ink,
-          marginBottom: space.md,
-        }}
-      />
+      <SearchBox value={query} onChange={setQuery} placeholder="Search horses or owners" />
       <Chips options={[ALL, ...barnsOf(db), VET]} value={filter} onChange={setFilter} />
       <Small style={{ marginBottom: space.md }}>
         {horses.length} of {db.horses.length} {db.horses.length === 1 ? 'horse' : 'horses'}

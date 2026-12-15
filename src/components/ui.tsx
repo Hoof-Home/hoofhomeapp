@@ -260,9 +260,25 @@ export function Button({
   );
 }
 
-export function IconButton({ name, onPress, color = colors.forest }: { name: IconName; onPress: () => void; color?: string }) {
+export function IconButton({
+  name,
+  onPress,
+  color = colors.forest,
+  label,
+}: {
+  name: IconName;
+  onPress: () => void;
+  color?: string;
+  label?: string;
+}) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}
+    >
       <Icon name={name} size={20} color={color} />
     </Pressable>
   );
@@ -700,4 +716,49 @@ export function Select({
       </Modal>
     </View>
   );
+}
+
+/** A search field, e.g. for finding a horse by name. */
+export function SearchBox({
+  value,
+  onChange,
+  placeholder = 'Search horses',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <View style={{ marginBottom: space.md, justifyContent: 'center' }}>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        accessibilityLabel={placeholder}
+        autoCorrect={false}
+        style={{
+          paddingVertical: 12,
+          paddingLeft: 40,
+          paddingRight: 14,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.stone,
+          backgroundColor: colors.white,
+          fontFamily: fonts.sans,
+          fontSize: 15,
+          color: colors.ink,
+        }}
+      />
+      <View style={{ position: 'absolute', left: 14 }} pointerEvents="none">
+        <Feather name="search" size={17} color={colors.faint} />
+      </View>
+    </View>
+  );
+}
+
+/** Whether a horse's name (or its owner's) matches a search. Empty searches match everything. */
+export function matches(q: string, ...texts: (string | undefined)[]): boolean {
+  const s = q.trim().toLowerCase();
+  return !s || texts.some((t) => t?.toLowerCase().includes(s));
 }

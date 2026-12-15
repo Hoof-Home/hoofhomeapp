@@ -1,3 +1,4 @@
+import { deleteDraft, sendInvoice } from '@/data/billing';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -24,7 +25,7 @@ import {
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import { notifyPayment } from '@/data/notify';
-import { formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, parseDate, today, uid } from '@/data/util';
+import { formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, parseDate, personName, today, uid } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -148,7 +149,8 @@ function InvoiceDetail() {
           <Spacer h={space.lg} />
           <Title>{money(total)}</Title>
           <Small>
-            To {owner?.name} · issued {formatDate(inv.issued, { year: true })} · due {formatDate(inv.due, { year: true })}
+            To {owner?.name ?? personName(db, inv.ownerId)} · issued {formatDate(inv.issued, { year: true })} · due{' '}
+            {formatDate(inv.due, { year: true })}
           </Small>
           {inv.status === 'Sent' && outstanding > 0.005 && (
             <Small style={{ color: inv.due < today() ? colors.rose : colors.muted, fontFamily: fonts.sansMedium }}>
@@ -266,28 +268,14 @@ function InvoiceDetail() {
 
         {isYard && inv.status === 'Draft' && (
           <>
-            <Button
-              icon="send"
-              label="Send to owner"
-              onPress={() =>
-                mutate((d) => {
-                  const x = d.invoices.find((y) => y.id === inv.id);
-                  if (x) {
-                    x.status = 'Sent';
-                    x.issued = today();
-                  }
-                })
-              }
-            />
+            <Button icon="send" label="Send to owner" onPress={() => mutate((d) => sendInvoice(d, inv.id, me.id))} />
             <Spacer h={space.md} />
             <Button
               variant="danger"
               label="Delete draft"
               onPress={() =>
                 confirm('Delete this draft invoice?', () => {
-                  mutate((d) => {
-                    d.invoices = d.invoices.filter((x) => x.id !== inv.id);
-                  });
+                  mutate((d) => deleteDraft(d, inv.id));
                   goBack();
                 })
               }

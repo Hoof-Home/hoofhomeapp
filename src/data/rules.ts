@@ -1,3 +1,4 @@
+import { autoInvoices } from './billing';
 import { on } from './features';
 import { daysUntil, vaccineReminders } from './notify';
 import type { AppNotification, DB } from './types';
@@ -90,6 +91,7 @@ export function clearOldProofs(d: DB, now = today()): boolean {
 export function dailyRules(d: DB, now = today()): boolean {
   let changed = false;
   if (on(d, 'vaccineReminders')) changed = vaccineReminders(d, now) || changed;
+  changed = autoInvoices(d, now) || changed;
   changed = invoiceReminders(d, now) || changed;
   changed = farrierNotices(d, now) || changed;
   changed = clearOldProofs(d, now) || changed;
@@ -98,10 +100,5 @@ export function dailyRules(d: DB, now = today()): boolean {
 
 /** Whether dailyRules would change anything: lets callers skip a needless save. */
 export function hasRulesDue(db: DB, now = today()): boolean {
-  const copy: DB = {
-    ...db,
-    notifications: [...db.notifications],
-    visits: db.visits.map((v) => ({ ...v })),
-  };
-  return dailyRules(copy, now);
+  return dailyRules(structuredClone(db), now);
 }

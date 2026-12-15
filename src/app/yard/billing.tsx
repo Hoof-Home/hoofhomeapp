@@ -2,16 +2,21 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { BalanceCard } from '@/components/shared';
-import { Button, Card, Empty, ListItem, PersonAvatar, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
-import { useStore } from '@/data/store';
-import { balance, formatDate, invoiceOutstanding, invoiceTotal, money, today } from '@/data/util';
+import { Button, Card, Empty, ListItem, PersonAvatar, Pill, Row, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
+import { sendInvoice } from '@/data/billing';
+import { useMe, useStore } from '@/data/store';
+import { balance, formatDate, personName, invoiceOutstanding, invoiceTotal, money, today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 
 function Billing() {
   const { db, mutate } = useStore();
+  const me = useMe();
   const owners = db.users.filter((u) => u.role === 'owner');
-  const total = owners.reduce((s, o) => s + Math.max(0, balance(db, o.id)), 0);
+  // Everyone with an account here, including people who have left with money still owed.
+  const billed = new Set([...owners.map((o) => o.id), ...db.invoices.map((i) => i.ownerId)]);
+  const total = [...billed].reduce((s, id) => s + Math.max(0, balance(db, id)), 0);
+  const drafts = db.invoices.filter((i) => i.status === 'Draft');
   const requests = db.serviceRequests.filter((r) => !r.invoiced).sort((a, b) => (a.date < b.date ? -1 : 1));
   const invoices = [...db.invoices].sort((a, b) => (a.issued < b.issued ? 1 : -1)).slice(0, 10);
 
@@ -25,7 +30,41 @@ function Billing() {
     <Screen>
       <BalanceCard amount={total} label="Owed to the yard" />
       <Spacer h={space.md} />
-      <Button icon="file-plus" label="New invoice" onPress={() => router.push('/invoice/new')} />
+      <Button icon="layers" label="Invoice everyone" onPress={() => router.push('/invoice/run')} />
+      <Spacer h={space.sm} />
+      <Button variant="secondary" icon="file-plus" label="New single invoice" onPress={() => router.push('/invoice/new')} />
+      <Spacer h={space.sm} />
+      <Small style={{ textAlign: 'center' }}>
+        {db.yard.autoInvoice?.on
+          ? `Automatic invoices: day ${db.yard.autoInvoice.day} of each month, ${db.yard.autoInvoice.send ? 'sent straight away' : 'saved as drafts for you'}.`
+          : 'Automatic monthly invoices are off. Turn them on under Invoice everyone.'}
+      </Small>
+      {drafts.length > 0 && (
+        <>
+          <Spacer h={space.lg} />
+          <Card tone="saddle">
+            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>
+              {drafts.length} draft invoice{drafts.length === 1 ? '' : 's'} to send
+            </Text>
+            <Small style={{ marginTop: 4, marginBottom: space.md }}>
+              {money(drafts.reduce((s, i) => s + invoiceTotal(i), 0))} in all. Tap one in the list below to check it, or send them
+              all now. Owners get a notification.
+            </Small>
+            <Button
+              small
+              icon="send"
+              label={`Send all ${drafts.length}`}
+              onPress={() =>
+                confirm(
+                  `Send ${drafts.length} draft invoice${drafts.length === 1 ? '' : 's'} to owners now?`,
+                  () => mutate((d) => drafts.forEach((i) => sendInvoice(d, i.id, me.id))),
+                  'Send all',
+                )
+              }
+            />
+          </Card>
+        </>
+      )}
       <Spacer h={space.xl} />
 
       <Section title="Running tally by owner">
@@ -104,7 +143,7 @@ function Billing() {
               <ListItem
                 key={inv.id}
                 last={i === invoices.length - 1}
-                title={`${inv.number} · ${o?.name ?? ''}`}
+                title={`${inv.number} · ${o?.name ?? personName(db, inv.ownerId)}`}
                 subtitle={
                   inv.status === 'Sent' && out > 0.005 && out < invoiceTotal(inv) - 0.005
                     ? `${formatDate(inv.issued, { year: true })} · ${money(invoiceTotal(inv))} · part paid, ${money(out)} left`

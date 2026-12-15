@@ -12,10 +12,24 @@ export type User = {
   notes?: string;
   /** The order this person likes the sections on a screen, by section key (e.g. horse profile, home). */
   layout?: Partial<Record<LayoutScreen, string[]>>;
+  /** Checklist items the yard has ticked for this person, by item id: when and by whom. Only the yard side sees them. */
+  checks?: Record<string, { at: string; by: string }>;
 };
 
 /** A person's sign-in, which can belong to more than one yard (they have a User record, with a role, in each). */
 export type Account = { id: string; name: string; email: string; phone: string };
+
+export type AutoInvoice = {
+  on: boolean;
+  day: number; // day of the month, 1–28
+  dueDays: number; // payment due this many days after
+  send: boolean; // false: saved as drafts for the yard owner to check and send
+  extras: boolean; // include requested services and lessons not yet billed
+  lastRun?: string; // YYYY-MM, the last month it made invoices
+  startFrom?: string; // YYYY-MM, the first month it may run (set when it's switched on or the day changes)
+};
+
+export type ChecklistItem = { id: string; label: string };
 
 export type LayoutScreen = 'horse' | 'home';
 
@@ -38,6 +52,8 @@ export type Vaccination = {
   date: string;
   nextDue?: string;
   vet?: string;
+  /** The yard marked an overdue booster as not done: kept off Needs attention until this date. */
+  snoozedUntil?: string;
 };
 
 export type TrainingEntry = {
@@ -208,7 +224,7 @@ export type ServiceRequest = {
   serviceId: string;
   date: string;
   notes?: string;
-  status: 'Requested' | 'Confirmed' | 'Done';
+  status: 'Requested' | 'Confirmed' | 'Done' | 'Not done';
   /** Private note for the yard owner and staff; never shown to the horse owner. */
   yardNote?: string;
   invoiced: boolean;
@@ -227,6 +243,10 @@ export type Invoice = {
   note?: string;
   // The owner says they've paid (e.g. sent a bank transfer); the yard confirms by recording the payment.
   paidClaim?: { at: string; method: string };
+  /** The month (YYYY-MM) this is the livery invoice for, when made by the monthly run. */
+  period?: string;
+  /** The requested services and lessons it billed, so deleting a draft frees them up again. */
+  sources?: { services: string[]; lessons: string[] };
 };
 
 export type Payment = {
@@ -263,6 +283,10 @@ export type Yard = {
   barns?: string[]; // e.g. Top Barn, Mews Stables, in the order the yard likes
   features?: Partial<Record<string, boolean>>; // switched off when false; see data/features.ts
   payment?: YardPayment; // how owners pay invoices
+  /** Things the yard ticks off for each new horse owner: induction, contract signed… */
+  checklist?: ChecklistItem[];
+  /** Monthly invoices made automatically on a set day. */
+  autoInvoice?: AutoInvoice;
 };
 
 /** A 30-minute lesson slot the yard has opened, starting on the hour or half past. Booked once a horse owner takes it. */
@@ -270,7 +294,7 @@ export type Yard = {
 export type AppNotification = {
   id: string;
   userId: string;
-  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join';
+  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left';
   key: string; // stops the same reminder being sent twice
   title: string;
   body: string;
@@ -313,4 +337,6 @@ export type DB = {
   serviceRequests: ServiceRequest[];
   invoices: Invoice[];
   payments: Payment[];
+  /** Names of people who have left or been removed, so their old invoices still say who they were for. */
+  former?: Record<string, string>;
 };

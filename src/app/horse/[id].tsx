@@ -571,8 +571,8 @@ export default function HorseProfile() {
                     <Card style={{ paddingVertical: 0 }}>
                       <ListItem
                         title={owner.name}
-                        subtitle={`${owner.phone} · ${owner.email}`}
-                        onPress={staff ? undefined : () => router.push(`/client/${owner.id}`)}
+                        subtitle={[owner.phone, owner.email].filter(Boolean).join(' · ')}
+                        onPress={() => router.push(`/client/${owner.id}`)}
                       />
                       <ListItem
                         last

@@ -1,0 +1,50 @@
+# Builds the web version of the app and publishes it on GitHub Pages, as a preview anyone with the link can open.
+# One-time setup: in the repository's Settings → Pages, set "Source" to "GitHub Actions".
+name: Web preview
+
+on:
+  push:
+    branches: [main, claude/sharp-wright-vw69cz]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build for GitHub Pages
+        run: |
+          # Pages serves the site from /<repository name>/, so the app needs to know its base path.
+          REPO="${GITHUB_REPOSITORY#*/}"
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json','utf8'));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/'+process.argv[1]};fs.writeFileSync('app.json',JSON.stringify(j,null,2))" "$REPO"
+          npx expo export -p web
+          # Opening a link to a page inside the app (e.g. /yard/billing) loads the app first.
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

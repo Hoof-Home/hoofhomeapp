@@ -1,7 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { DB_VERSION, DEFAULT_PRICE_ITEMS, SEED_ARENAS, STAFF_USER, seed, seedBookings, seedLessons } from './seed';
+import {
+  DB_VERSION,
+  DEFAULT_CHECKLIST,
+  DEFAULT_PRICE_ITEMS,
+  SEED_ARENAS,
+  STAFF_USER,
+  seed,
+  seedBookings,
+  seedLessons,
+} from './seed';
 import type { Account, DB, Role, User } from './types';
 import { fixArticlePrefixes, today, uid } from './util';
 import {
@@ -11,6 +20,7 @@ import {
   blankYard,
   codeProblem,
   normalizeCode,
+  removeFromYard,
   seedWorld,
   yardByCode,
   yardsOf,
@@ -54,6 +64,8 @@ type Store = {
   joinYard: (code: string) => string | undefined;
   /** The signed-in person sets up a new yard of their own. */
   createYard: (name: string) => void;
+  /** The signed-in person leaves the yard they're in. Returns the yard they move to, if they're in another. */
+  leaveYard: () => { id: string; role: Role } | undefined;
   /** Changes the current yard's joining code. Returns a problem, if any. */
   setYardCode: (code: string) => string | undefined;
   mutate: (recipe: (draft: DB) => void) => void;
@@ -153,6 +165,8 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Yards gained an id and a joining code when the app grew to many yards. Older saves held just the sample yard.
     parsed.yard.id ||= 'y_willowbrook';
     parsed.yard.code ||= 'WILLOWBROOK';
+    // The new-owner checklist came later.
+    parsed.yard.checklist ??= DEFAULT_CHECKLIST.map((c) => ({ ...c }));
     return parsed;
   }
   return undefined;
@@ -355,6 +369,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [world, yardId, mutate],
   );
 
+  const leaveYard = useCallback(() => {
+    if (!userId || !yardId) return undefined;
+    setWorld((prev) => ({
+      ...prev,
+      yards: prev.yards.map((y) => {
+        if (y.yard.id !== yardId) return y;
+        const copy = structuredClone(y);
+        removeFromYard(copy, userId, 'left');
+        return copy;
+      }),
+    }));
+    const next = yardsOf(world, userId).find((y) => y.id !== yardId);
+    setSession({ userId, yardId: next?.id });
+    return next && { id: next.id, role: next.role };
+  }, [world, userId, yardId]);
+
   const resetDemo = useCallback(() => {
     const w = seedWorld();
     savedYards.current.clear();
@@ -382,6 +412,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       joinYard,
       createYard,
       setYardCode,
+      leaveYard,
       mutate,
       resetDemo,
     }),
@@ -399,6 +430,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       joinYard,
       createYard,
       setYardCode,
+      leaveYard,
       mutate,
       resetDemo,
     ],

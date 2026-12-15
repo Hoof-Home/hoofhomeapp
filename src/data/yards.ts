@@ -137,3 +137,42 @@ export function seedWorld(): World {
   const yards = [willowbrook, oakfield];
   return { yards, accounts: accountsFrom(yards) };
 }
+
+/**
+ * Takes a person out of a yard, because they left or the yard owner removed them. Their horses go with them, with
+ * those horses' visits and requests; their future lessons are freed up and their messages and notifications go.
+ * Invoices and payments stay, as the yard's records, under their name.
+ */
+export function removeFromYard(d: DB, userId: string, reason: 'left' | 'removed'): void {
+  const person = d.users.find((u) => u.id === userId);
+  if (!person) return;
+  const horses = new Set(d.horses.filter((h) => h.ownerId === userId).map((h) => h.id));
+  d.former = { ...d.former, [userId]: person.name };
+  d.users = d.users.filter((u) => u.id !== userId);
+  d.horses = d.horses.filter((h) => !horses.has(h.id));
+  d.visits = d.visits.filter((v) => !horses.has(v.horseId));
+  d.careRequests = d.careRequests.filter((r) => r.ownerId !== userId && !horses.has(r.horseId));
+  d.serviceRequests = d.serviceRequests.filter((r) => r.ownerId !== userId || r.invoiced);
+  d.threads = d.threads.filter((t) => t.ownerId !== userId);
+  d.notifications = d.notifications.filter((n) => n.userId !== userId);
+  const t = new Date().toISOString().slice(0, 10);
+  for (const l of d.lessons) if (l.booking?.ownerId === userId && l.date >= t && !l.booking.invoiced) l.booking = undefined;
+  if (reason === 'left') {
+    for (const u of d.users.filter((x) => x.role === 'yard')) {
+      d.notifications.unshift({
+        id: uid('n'),
+        userId: u.id,
+        kind: 'left',
+        key: `left:${userId}:${Date.now()}`,
+        title: `${person.name} left ${d.yard.name}`,
+        body: horses.size
+          ? 'Their horses have been taken off the yard list. Their invoices stay in Billing.'
+          : 'Their invoices stay in Billing.',
+        at: new Date().toISOString(),
+        href: '/yard/billing',
+        read: false,
+        delivered: false,
+      });
+    }
+  }
+}

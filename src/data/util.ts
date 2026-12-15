@@ -301,3 +301,8 @@ export function unreadCount(db: DB, ownerId: string, viewer: 'owner' | 'yard', m
   const since = viewer === 'owner' ? t.lastReadByOwner : t.lastReadByYard;
   return t.messages.filter((m) => m.at > since && m.fromId !== meId).length;
 }
+
+/** A person's name, including people who have since left the yard (for old invoices and payments). */
+export function personName(db: DB, id: string): string {
+  return db.users.find((u) => u.id === id)?.name ?? db.former?.[id] ?? 'Former member';
+}
