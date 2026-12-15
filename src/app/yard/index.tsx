@@ -49,7 +49,16 @@ export default function YardToday() {
             node: (
               <Row style={{ marginBottom: space.xl }} gap={space.sm}>
                 <Stat value={db.horses.length} label="Horses" onPress={() => router.push('/yard/horses')} />
-                <Stat value={vetCare.length} label="Vet care" alert={vetCare.length > 0} />
+                <Stat
+                  value={vetCare.length}
+                  label="Vet care"
+                  alert={vetCare.length > 0}
+                  onPress={() =>
+                    vetCare.length === 1
+                      ? router.push({ pathname: '/horse/[id]', params: { id: vetCare[0].id } })
+                      : router.navigate({ pathname: '/yard/horses', params: { filter: 'vet', at: String(Date.now()) } })
+                  }
+                />
                 <Stat value={attention} label="To do" alert={attention > 0} onPress={() => router.push('/attention')} />
               </Row>
             ),

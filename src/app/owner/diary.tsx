@@ -15,6 +15,7 @@ export default function OwnerDiary() {
     <Screen>
       <Diary
         items={items}
+        upcoming
         actions={
           <>
             {on(db, 'lessons') && (

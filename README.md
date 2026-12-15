@@ -28,6 +28,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Keep care details for each horse: feeding (AM/PM, hay, supplements), tack and rugs, and quirks and needs.
 - Upload photos of the passport, vaccination cards and insurance.
 - Record vaccinations, with reminders when boosters are due or overdue.
+- The Diary shows a calendar, the chosen day, and a "Coming up" list of every future lesson, visit and yard event.
 - Keep a training and exercise log with weekly totals.
 - Book vet, farrier, physio, dentist and saddler visits.
 - Flag a horse as **under vet care**, with care instructions. The yard team sees this flag everywhere.
@@ -74,6 +75,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Invoices: every invoice shows the yard's bank details (set in Settings → About → Payment details on invoices) and a payment due date the yard owner can change. Paste a Stripe Payment Link in settings to offer card payments. When an invoice goes overdue the owner gets a polite push reminder, then one a week while anything is left to pay. Part-paid invoices show how much is left in the recent invoices list and the owner's account.
 - Farrier: horse owners get a push notification when a farrier visit is booked and again the day before. Owners pay the farrier direct and upload a screenshot of the payment on the visit, which the yard owner and staff can see. Screenshots are deleted 4 days after the appointment.
 - Arrange sections: the yard owner and staff can move the sections of a horse profile up or down ("Arrange sections" at the bottom), and everyone can do the same on their home page. Each person's order is saved for them.
+- Getting around: the bar of tabs at the bottom stays on every page, with the tab you're working under highlighted. On Today, the Vet care box opens the horse when only one is under vet care, or the Horses list filtered to vet care.
 - Emergency contacts: each owner has one, and each horse has its own (with whether they can agree vet treatment), shown with tap-to-call on the horse's page.
 - Pricing: one page for livery prices (Full, Part, DIY and more), the lesson price and a price list by category (Clipping: Full, Hunter and Trace Clip; Grooming: Tidy up & Trim; extras). Invoices add any item with one tap, and items marked "owners can request" show up for owners.
 - Features: switch parts of the app on or off for the yard (lessons, arena diary, owner requests, extra services, invoices, messaging, noticeboard, events, vaccination reminders). Anything switched off disappears for everyone, and nothing is deleted.

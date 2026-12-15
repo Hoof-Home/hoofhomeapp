@@ -320,11 +320,19 @@ export function AgendaList({ items, empty = 'Nothing planned.' }: { items: Agend
 }
 
 /** Upcoming items grouped by day label, for home screens. */
-export function UpcomingList({ items, days = 7 }: { items: AgendaItem[]; days?: number }) {
+export function UpcomingList({
+  items,
+  days = 7,
+  empty = 'A quiet week ahead.',
+}: {
+  items: AgendaItem[];
+  days?: number;
+  empty?: string;
+}) {
   const t = today();
   const end = addDays(t, days);
   const upcoming = items.filter((i) => !i.group && i.date >= t && i.date <= end);
-  if (!upcoming.length) return <Empty icon="sun" text="A quiet week ahead." />;
+  if (!upcoming.length) return <Empty icon="sun" text={empty} />;
   const groups = upcoming.reduce<Record<string, AgendaItem[]>>((acc, it) => {
     (acc[it.date] ||= []).push(it);
     return acc;
@@ -454,9 +462,12 @@ export function Diary({
   items,
   actions,
   onRequests,
+  upcoming,
 }: {
   items: AgendaItem[];
   actions: React.ReactNode;
+  /** Shows every booking from today on in a list under the day (horse owners). */
+  upcoming?: boolean;
   /** Opens the day's request list (yard owner and staff). */
   onRequests?: (day: string) => void;
 }) {
@@ -483,6 +494,13 @@ export function Diary({
             )}
           </Row>
           <AgendaList items={dayRequests} />
+        </>
+      )}
+      {upcoming && (
+        <>
+          <Eyebrow style={{ marginTop: space.xl, marginBottom: space.sm }}>Coming up</Eyebrow>
+          {/* Bookings only: lessons, visits and yard events. Arena closures stay on the calendar. */}
+          <UpcomingList items={items.filter((i) => !i.id.startsWith('b-'))} days={366} empty="No bookings coming up." />
         </>
       )}
       <Row style={{ marginTop: space.md, flexWrap: 'wrap' }} gap={12}>

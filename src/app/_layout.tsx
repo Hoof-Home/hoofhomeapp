@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { BottomBar } from '@/components/BottomBar';
 import { NotificationHost } from '@/components/NotificationHost';
 import { ConfirmHost } from '@/components/ui';
 import { StoreProvider, useStore } from '@/data/store';
@@ -38,7 +39,12 @@ export default function RootLayout() {
       <StoreProvider>
         <StatusBar style="dark" />
         <Gate>
-          <AppStack />
+          <View style={{ flex: 1, backgroundColor: colors.linen }}>
+            <View style={{ flex: 1 }}>
+              <AppStack />
+            </View>
+            <BottomBar />
+          </View>
           <ConfirmHost />
           <NotificationHost />
         </Gate>
