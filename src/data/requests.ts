@@ -70,6 +70,10 @@ export type RequestItem = {
   notDone: boolean;
   /** Not yet accepted by the yard owner or staff. */
   pending: boolean;
+  /** An extra service (which can be cancelled with a reason) rather than a care request. */
+  service?: boolean;
+  /** Why it was cancelled, for a cancelled extra service. */
+  reason?: string;
   status: string;
   note?: string;
   ownerNotes?: string;
@@ -102,9 +106,16 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
       owner: owner(r.ownerId),
       what: db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service',
       done: r.status === 'Done',
-      notDone: r.status === 'Not done',
+      notDone: r.status === 'Not done' || r.status === 'Cancelled',
       pending: r.status === 'Requested',
-      status: r.status === 'Done' ? 'Done' : r.status === 'Not done' ? 'Not done' : r.status === 'Requested' ? 'New' : 'To do',
+      service: true,
+      reason: r.reason,
+      status:
+        r.status === 'Done' || r.status === 'Not done' || r.status === 'Cancelled'
+          ? r.status
+          : r.status === 'Requested'
+            ? 'New'
+            : 'To do',
       note: r.yardNote,
       ownerNotes: r.notes,
     }));
@@ -144,6 +155,25 @@ export function answerService(d: DB, id: string, done: boolean) {
       `/request?id=${r.id}`,
     );
   }
+}
+
+/** The yard says no to an extra service, with a short reason: the owner is told why, and it's never billed. */
+export function cancelService(d: DB, id: string, reason: string, by: string) {
+  const r = d.serviceRequests.find((x) => x.id === id);
+  if (!r || r.status === 'Done') return;
+  r.status = 'Cancelled';
+  r.reason = reason.trim();
+  r.cancelledBy = by;
+  const s = d.services.find((x) => x.id === r.serviceId)?.name ?? 'Your request';
+  const h = d.horses.find((x) => x.id === r.horseId)?.name ?? 'your horse';
+  tell(
+    d,
+    r.ownerId,
+    `svc-cancel:${r.id}`,
+    `${h}: ${s.toLowerCase()} cancelled`,
+    `${d.yard.name} can't do this on ${formatDate(r.date)}: ${r.reason}. You won't be charged.`,
+    `/request?id=${r.id}`,
+  );
 }
 
 /** An owner says they've paid: the yard confirms it arrived (recorded as a payment) or says it hasn't yet (the owner is told). */

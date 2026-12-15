@@ -240,7 +240,10 @@ export type ServiceRequest = {
   serviceId: string;
   date: string;
   notes?: string;
-  status: 'Requested' | 'Confirmed' | 'Done' | 'Not done';
+  status: 'Requested' | 'Confirmed' | 'Done' | 'Not done' | 'Cancelled';
+  /** Why the yard cancelled it (said no), shown to the owner. */
+  reason?: string;
+  cancelledBy?: string;
   /** Private note for the yard owner and staff; never shown to the horse owner. */
   yardNote?: string;
   invoiced: boolean;

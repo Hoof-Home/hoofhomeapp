@@ -5,7 +5,8 @@ import { Text, View } from 'react-native';
 import { Button, Card, Empty, ListItem, Pill, Row, Small, confirm } from '@/components/ui';
 import { on } from '@/data/features';
 import { notifyRequestOutcome, overdueVaccinations } from '@/data/notify';
-import { acceptRequest, answerBooster, answerPaymentClaim, answerService } from '@/data/requests';
+import { acceptRequest, answerBooster, answerPaymentClaim, answerService, cancelService } from '@/data/requests';
+import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
 import type { CareRequest, DB, Role } from '@/data/types';
 import {
@@ -170,7 +171,9 @@ export function AttentionList() {
                 'Not done',
               )
             }
-          />
+          >
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelService(d, r.id, reason, me.id))} />
+          </Item>
         );
       })}
     </>
@@ -187,6 +190,7 @@ function Item({
   onNotDone,
   doneLabel = 'Done',
   notDoneLabel = 'Not done',
+  children,
 }: {
   title: string;
   lines: string[];
@@ -196,6 +200,8 @@ function Item({
   onNotDone: () => void;
   doneLabel?: string;
   notDoneLabel?: string;
+  /** More buttons, after Done / Not done. */
+  children?: React.ReactNode;
 }) {
   return (
     <Card onPress={onOpen} style={{ marginBottom: space.sm }}>
@@ -208,9 +214,10 @@ function Item({
         </View>
         {pill}
       </Row>
-      <Row style={{ marginTop: space.md }}>
+      <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
         <Button small icon="check" label={doneLabel} onPress={onDone} />
         <Button small variant="secondary" icon="x" label={notDoneLabel} onPress={onNotDone} />
+        {children}
       </Row>
     </Card>
   );

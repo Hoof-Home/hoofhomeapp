@@ -276,18 +276,19 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `sr-${r.id}`,
       date: r.date,
       sortKey: '~' + r.id,
-      icon: r.status === 'Done' ? 'check-circle' : 'shopping-bag',
+      icon:
+        r.status === 'Done' ? 'check-circle' : r.status === 'Cancelled' || r.status === 'Not done' ? 'x-circle' : 'shopping-bag',
       title: `${horseName(r.horseId) ?? 'Horse'} · ${service?.name ?? 'Extra service'}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
-        r.status,
+        r.status === 'Cancelled' && r.reason ? `Cancelled: ${r.reason}` : r.status,
         r.notes,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,
       ]
         .filter(Boolean)
         .join(' · '),
-      tone: r.status === 'Done' ? 'moss' : 'saddle',
+      tone: r.status === 'Done' ? 'moss' : r.status === 'Cancelled' || r.status === 'Not done' ? 'rose' : 'saddle',
       onPress: requestPress(r.id),
       group: 'requests',
     });

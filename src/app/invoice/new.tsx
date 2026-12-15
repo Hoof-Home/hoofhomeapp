@@ -50,7 +50,7 @@ function NewInvoice() {
   const owner = db.users.find((u) => u.id === ownerId);
   const horses = db.horses.filter((h) => h.ownerId === ownerId);
   const pending = (on(db, 'services') ? db.serviceRequests : []).filter(
-    (r) => r.ownerId === ownerId && !r.invoiced && r.status !== 'Not done' && !pulled.includes(r.id),
+    (r) => r.ownerId === ownerId && !r.invoiced && r.status !== 'Not done' && r.status !== 'Cancelled' && !pulled.includes(r.id),
   );
   const unbilledLessons = (on(db, 'lessons') ? db.lessons : [])
     .filter((l) => l.booking && l.booking.ownerId === ownerId && !l.booking.invoiced && !pulledLessons.includes(l.id))

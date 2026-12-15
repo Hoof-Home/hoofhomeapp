@@ -4,7 +4,8 @@ import { Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { notifyRequestOutcome } from '@/data/notify';
-import { acceptRequest, requestStatusForOwner, setYardNote } from '@/data/requests';
+import { acceptRequest, requestStatusForOwner, setYardNote, cancelService } from '@/data/requests';
+import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
 import { careLabel, formatDate, horseWhere, isYardSide, relativeDay } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -38,7 +39,7 @@ export default function RequestScreen() {
   const raw = care ? care.status : service!.status;
   const status = yardSide ? (raw === 'Sent' || raw === 'Requested' ? 'New' : raw) : requestStatusForOwner(raw);
   const pending = raw === 'Sent' || raw === 'Requested';
-  const tone = status === 'Done' ? 'moss' : status === 'Not done' ? 'rose' : 'saddle';
+  const tone = status === 'Done' ? 'moss' : status === 'Not done' || status === 'Cancelled' ? 'rose' : 'saddle';
   const handler = care?.handledBy ? db.users.find((u) => u.id === care.handledBy)?.name : undefined;
 
   const answer = (s: 'Done' | 'Not done') =>
@@ -75,6 +76,14 @@ export default function RequestScreen() {
         {yardSide && <KeyValue label="From" value={owner?.name} />}
         {care && <KeyValue label="Sent" value={when(care.at)} />}
         {service?.notes && <KeyValue label="Notes" value={service.notes} />}
+        {service?.status === 'Cancelled' && (
+          <KeyValue
+            label="Cancelled"
+            value={[service.reason, yardSide && db.users.find((u) => u.id === service.cancelledBy)?.name]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+        )}
         {care?.acceptedBy && (
           <KeyValue label="Accepted by" value={db.users.find((u) => u.id === care.acceptedBy)?.name ?? 'The yard'} />
         )}
@@ -105,10 +114,16 @@ export default function RequestScreen() {
             )}
           </Row>
         )}
-        {yardSide && service && service.status !== 'Done' && (
+        {yardSide && service && service.status !== 'Done' && service.status !== 'Cancelled' && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
             <Button small icon="check" label="Mark done" onPress={() => setService('Done')} />
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelService(d, r.id, reason, me.id))} />
           </Row>
+        )}
+        {!yardSide && service?.status === 'Cancelled' && (
+          <Small style={{ marginTop: space.md }}>
+            The yard can't do this one, so you won't be charged. Message them to rebook.
+          </Small>
         )}
         {!yardSide && pending && (
           <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it's done.</Small>

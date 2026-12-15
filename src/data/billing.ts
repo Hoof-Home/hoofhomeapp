@@ -105,7 +105,9 @@ export function planRun(db: DB, o: RunOptions) {
         .map((h) => liveryLine(db, h, o.month, o.days?.[h.id], o.daily?.[h.id]));
       const services =
         o.extras && on(db, 'services')
-          ? db.serviceRequests.filter((r) => r.ownerId === u.id && !r.invoiced && r.status !== 'Not done')
+          ? db.serviceRequests.filter(
+              (r) => r.ownerId === u.id && !r.invoiced && r.status !== 'Not done' && r.status !== 'Cancelled',
+            )
           : [];
       for (const r of services) {
         const s = db.services.find((x) => x.id === r.serviceId);

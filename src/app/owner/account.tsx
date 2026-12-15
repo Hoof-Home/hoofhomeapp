@@ -65,11 +65,21 @@ function OwnerAccount() {
                     <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink, flex: 1 }}>
                       {s?.name} · {h?.name}
                     </Text>
-                    <Pill tone={r.status === 'Requested' ? 'saddle' : 'moss'} label={requestStatusForOwner(r.status)} />
+                    <Pill
+                      tone={
+                        r.status === 'Requested'
+                          ? 'saddle'
+                          : r.status === 'Cancelled' || r.status === 'Not done'
+                            ? 'rose'
+                            : 'moss'
+                      }
+                      label={requestStatusForOwner(r.status)}
+                    />
                   </Row>
                   <Small>
                     {formatDate(r.date)} · {s ? `${money(s.price)} ${s.unit}` : ''}
                     {r.notes ? ` · ${r.notes}` : ''}
+                    {r.status === 'Cancelled' && r.reason ? ` · Cancelled: ${r.reason}` : ''}
                   </Small>
                 </Card>
               );
