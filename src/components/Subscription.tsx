@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { Share, View } from 'react-native';
 
-import { Body, Button, Card, Heading, KeyValue, Pill, Row, Section, Small, Spacer, confirm } from '@/components/ui';
-import { LIVERY_FEE, YARD_FEE } from '@/data/plan';
+import { Body, Button, Card, Field, Heading, KeyValue, Pill, Row, Section, Small, Spacer, confirm } from '@/components/ui';
+import { LIVERY_FEE, PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, yardFeeWith } from '@/data/plan';
 import { useStore } from '@/data/store';
 import { formatDate, money, today } from '@/data/util';
 import { colors, space } from '@/theme';
@@ -13,8 +13,26 @@ import { colors, space } from '@/theme';
  * yard passes on to the horse owner on their first invoice. Prices live in src/data/plan.ts.
  */
 export function Subscription() {
-  const { db, mutate } = useStore();
+  const { db, mutate, applyCode, yards } = useStore();
   const sub = db.yard.subscription;
+  const fee = yardFeeWith(sub?.promo);
+  const free = !!sub?.freeUntil && sub.freeUntil >= today();
+  const [code, setCode] = useState('');
+  const [result, setResult] = useState<{ problem?: string; done?: string }>({});
+  const referredBy = sub?.referredBy ? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name : undefined;
+
+  const apply = () => {
+    const r = applyCode(code);
+    setResult(r);
+    if (r.done) setCode('');
+  };
+
+  const share = () => {
+    const message =
+      `${db.yard.name} runs on Hoof & Home, the app for livery yards: horses, diaries, requests, lessons and invoices in one place. ` +
+      `Sign up your yard and enter our code ${db.yard.referralCode} on the Subscription page.`;
+    Share.share({ message, title: 'Try Hoof & Home' }).catch(() => undefined);
+  };
   const liveries = db.users
     .filter((u) => u.role === 'owner' && u.setupFee)
     .sort((a, b) => b.setupFee!.date.localeCompare(a.setupFee!.date));
@@ -23,12 +41,12 @@ export function Subscription() {
 
   const pay = () =>
     confirm(
-      `Pay ${money(YARD_FEE)} to Hoof & Home for ${db.yard.name}? This is a demo: no card is charged.`,
+      `Pay ${money(fee)} to Hoof & Home for ${db.yard.name}? This is a demo: no card is charged.`,
       () =>
         mutate((d) => {
-          d.yard.subscription = { paid: today(), amount: YARD_FEE };
+          d.yard.subscription = { ...d.yard.subscription, paid: today(), amount: fee };
         }),
-      `Pay ${money(YARD_FEE)}`,
+      `Pay ${money(fee)}`,
     );
 
   return (
@@ -43,7 +61,15 @@ export function Subscription() {
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
               <Heading>One-off yard fee</Heading>
-              <Body>{money(sub?.amount ?? YARD_FEE)}, paid once. No monthly charge.</Body>
+              <Body>
+                {fee < YARD_FEE && !sub?.paid ? `${money(fee)} (was ${money(YARD_FEE)})` : money(sub?.amount ?? fee)}, paid once.
+                No monthly charge.
+              </Body>
+              {!!sub?.promo && (
+                <Small>
+                  Promo code {sub.promo}: {PROMO_CODES[sub.promo]?.label ?? 'applied'}
+                </Small>
+              )}
             </View>
             <Pill
               label={sub?.paid ? 'Paid' : 'Not paid'}
@@ -56,15 +82,75 @@ export function Subscription() {
           ) : (
             <>
               <Spacer h={space.md} />
-              <Button icon="credit-card" label={`Pay ${money(YARD_FEE)}`} onPress={pay} />
+              <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} />
             </>
           )}
         </Card>
       </Section>
 
+      <Section title="Staff">
+        <Card tone="moss">
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              <Heading>Staff accounts are always free</Heading>
+              <Body>Add as many staff as your yard needs. There's no charge for them, now or later.</Body>
+            </View>
+            <Pill label="Free" tone="forest" icon="users" />
+          </Row>
+        </Card>
+      </Section>
+
+      <Section title="Promo code">
+        <Field
+          label="Promo or referral code"
+          hint={
+            sub?.paid
+              ? 'Got a referral code from another yard? Enter it here to thank them.'
+              : 'Enter a promo code for money off, or the code of the yard that told you about Hoof & Home.'
+          }
+          autoCapitalize="characters"
+          autoCorrect={false}
+          value={code}
+          onChangeText={(v) => (setCode(v), setResult({}))}
+          placeholder="e.g. LAUNCH20 or HH-123456"
+        />
+        <Button variant="secondary" icon="tag" label="Apply code" onPress={apply} disabled={!code.trim()} />
+        {!!result.problem && <Small style={{ marginTop: space.sm, color: colors.rose }}>{result.problem}</Small>}
+        {!!result.done && <Small style={{ marginTop: space.sm, color: colors.forest }}>{result.done}</Small>}
+        {!!referredBy && !result.done && <Small style={{ marginTop: space.sm }}>Referred by {referredBy}.</Small>}
+      </Section>
+
+      <Section title="Refer a yard">
+        <Card tone="saddle">
+          <Heading>Get {REFERRAL_FREE_MONTHS} months free</Heading>
+          <Body>
+            Share your code with another yard. When they sign up and enter it, you get {REFERRAL_FREE_MONTHS} months free: no
+            livery set-up fees for new horse owners. Refer more yards to add more months.
+          </Body>
+          <Spacer h={space.md} />
+          <KeyValue label="Your referral code" value={db.yard.referralCode ?? '—'} />
+          <KeyValue label="Yards referred" value={String(sub?.referrals?.length ?? 0)} />
+          <KeyValue label="Free until" value={free ? formatDate(sub!.freeUntil!) : 'Not yet'} last />
+          <Spacer h={space.md} />
+          <Button icon="share-2" label="Share your code" onPress={share} />
+        </Card>
+        {(sub?.referrals ?? []).map((r) => (
+          <Card key={r.yardId} style={{ marginTop: space.sm }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <View style={{ flex: 1 }}>
+                <Body style={{ color: colors.ink }}>{r.name}</Body>
+                <Small>Joined with your code {formatDate(r.date)}</Small>
+              </View>
+              <Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" icon="gift" />
+            </Row>
+          </Card>
+        ))}
+      </Section>
+
       <Section title="New liveries">
         <Card>
           <Heading>{money(LIVERY_FEE)} per new livery</Heading>
+          {free && <Pill label={`Free until ${formatDate(sub!.freeUntil!)}`} tone="moss" icon="gift" />}
           <Body>
             Charged once when a horse owner joins your yard. It's added to their first invoice as “Hoof & Home set-up fee”, so it
             costs your yard nothing.

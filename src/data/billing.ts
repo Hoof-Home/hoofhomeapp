@@ -204,8 +204,13 @@ export function sendInvoice(d: DB, id: string, fromId?: string): void {
   notifyInvoice(d, inv, fromId);
 }
 
-/** A new livery's Hoof & Home set-up fee, to go on their first invoice. */
-export function newSetupFee(): NonNullable<User['setupFee']> {
+/**
+ * A new livery's Hoof & Home set-up fee, to go on their first invoice. None while the yard is in free months
+ * earned by referring other yards.
+ */
+export function newSetupFee(d: DB): User['setupFee'] {
+  const free = d.yard.subscription?.freeUntil;
+  if (free && free >= today()) return undefined;
   return { amount: LIVERY_FEE, date: today() };
 }
 

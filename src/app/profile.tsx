@@ -1,11 +1,11 @@
 import { Stack, router } from 'expo-router';
 import React, { useState } from 'react';
 
-import { Button, Card, Field, ListItem, Pill, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
+import { Body, Button, Card, Field, ListItem, Pill, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import { homeFor } from '@/data/util';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 
 export default function Profile() {
   const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard } = useStore();
@@ -78,6 +78,7 @@ export default function Profile() {
         )}
         <Button label="Save" onPress={save} />
         <Spacer h={space.xl} />
+        <PasswordSection />
         {me.role === 'yard' && (
           <>
             <Button variant="secondary" icon="settings" label="Yard settings" onPress={() => router.push('/yard-settings')} />
@@ -151,7 +152,7 @@ export default function Profile() {
         <Button
           variant="secondary"
           icon="log-out"
-          label="Switch account"
+          label="Log out"
           onPress={() => {
             signOut();
             router.replace('/');
@@ -176,5 +177,58 @@ export default function Profile() {
         <Small style={{ textAlign: 'center' }}>Demo mode — data is saved on this device only.</Small>
       </Screen>
     </>
+  );
+}
+
+/** Change your password: type the current one, then the new one twice. */
+function PasswordSection() {
+  const { changePassword } = useStore();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ current: '', next: '', again: '' });
+  const [problem, setProblem] = useState('');
+  const [done, setDone] = useState(false);
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const save = () => {
+    const p = f.next !== f.again ? "The new passwords don't match." : changePassword(f.current, f.next);
+    setProblem(p ?? '');
+    if (p) return;
+    setDone(true);
+    setOpen(false);
+    setF({ current: '', next: '', again: '' });
+  };
+  return (
+    <Section title="Password">
+      {done && !open && (
+        <Card tone="moss" style={{ marginBottom: space.md }}>
+          <Body>Your password has been changed.</Body>
+        </Card>
+      )}
+      {open ? (
+        <>
+          <Field label="Current password" secureTextEntry autoCapitalize="none" value={f.current} onChangeText={set('current')} />
+          <Field
+            label="New password"
+            hint="At least 8 characters."
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            value={f.next}
+            onChangeText={set('next')}
+          />
+          <Field label="New password again" secureTextEntry autoCapitalize="none" value={f.again} onChangeText={set('again')} />
+          {!!problem && (
+            <Card tone="rose" style={{ marginBottom: space.md }}>
+              <Body style={{ color: colors.rose }}>{problem}</Body>
+            </Card>
+          )}
+          <Button label="Change password" onPress={save} />
+          <Spacer h={space.sm} />
+          <Button variant="ghost" label="Cancel" onPress={() => (setOpen(false), setProblem(''))} />
+        </>
+      ) : (
+        <Button variant="secondary" icon="lock" label="Reset password" onPress={() => (setOpen(true), setDone(false))} />
+      )}
+      <Spacer h={space.md} />
+    </Section>
   );
 }

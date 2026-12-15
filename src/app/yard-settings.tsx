@@ -28,6 +28,7 @@ import { StaffInvite, checklistSummary, confirmRemove } from '@/components/peopl
 import { Support } from '@/components/help';
 import { QuietHours } from '@/components/QuietHours';
 import { Subscription } from '@/components/Subscription';
+import { Branding } from '@/components/Branding';
 import { newSetupFee } from '@/data/billing';
 import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -557,7 +558,7 @@ function Users() {
                 email: person.email.trim(),
                 phone: person.phone.trim(),
                 role: person.role,
-                setupFee: person.role === 'owner' ? newSetupFee() : undefined,
+                setupFee: person.role === 'owner' ? newSetupFee(d) : undefined,
               });
             });
             setPerson({ name: '', email: '', phone: '', role: 'owner' });
@@ -729,7 +730,12 @@ function YardSettings() {
       <Stack.Screen options={{ title: 'Yard settings' }} />
       <Screen>
         <TabStrip tab={tab} onTab={setTab} tabs={tabs} />
-        {tab === 'About' && <About />}
+        {tab === 'About' && (
+          <>
+            <About />
+            <Branding />
+          </>
+        )}
         {tab === 'Livery Types' && (
           <>
             <Small style={{ marginBottom: space.md }}>

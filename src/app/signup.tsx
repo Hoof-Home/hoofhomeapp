@@ -13,7 +13,7 @@ type Kind = (typeof KINDS)[number];
 /** Make an account, then join a yard with its code, or set up a new yard. */
 export default function SignUp() {
   const { me, account, signUp, yards, accounts } = useStore();
-  const [form, setForm] = useState({ name: '', email: '', phone: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
   const [kind, setKind] = useState<Kind>(KINDS[0]);
   const [code, setCode] = useState('');
   const [yardName, setYardName] = useState('');
@@ -48,6 +48,15 @@ export default function SignUp() {
           onChangeText={set('email')}
         />
         <Field label="Mobile" keyboardType="phone-pad" value={form.phone} onChangeText={set('phone')} />
+        <Field
+          label="Password"
+          hint="At least 8 characters."
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+          value={form.password}
+          onChangeText={set('password')}
+        />
       </Section>
       <Section title="Your yard">
         <Chips options={KINDS} value={kind} onChange={setKind} />
@@ -81,7 +90,9 @@ export default function SignUp() {
       )}
       <Button label={owner ? 'Create account' : 'Create account and yard'} onPress={submit} />
       <Spacer h={space.md} />
-      <Small style={{ textAlign: 'center' }}>Demo: accounts are saved on this device, with no password yet.</Small>
+      <Button variant="ghost" label="Already have an account? Log in" onPress={() => router.replace('/login')} />
+      <Spacer h={space.sm} />
+      <Small style={{ textAlign: 'center' }}>Demo: accounts are saved on this device until the app has a server.</Small>
     </Screen>
   );
 }

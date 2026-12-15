@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 
-import { FAQS, ISSUE_TYPES, SUPPORT_EMAIL, TIPS, tipsFor } from '@/data/help';
+import { ISSUE_TYPES, SUPPORT_EMAIL, TIPS, faqsFor, tipsFor } from '@/data/help';
 import { useMe, useStore } from '@/data/store';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -124,11 +124,11 @@ export function HowTo() {
   );
 }
 
-/** Questions and answers for your role: tap one to open it. The list lives in data/help.ts. */
+/** Questions and answers: one list for yard owners and staff, another for horse owners (data/help.ts). Tap one to open it. */
 export function Faqs() {
   const me = useMe();
   const [open, setOpen] = useState<number | undefined>(0);
-  const faqs = FAQS.filter((f) => !f.for || f.for.includes(me.role));
+  const faqs = faqsFor(me.role);
   return (
     <Card style={{ paddingVertical: 0 }}>
       {faqs.map((f, i) => {

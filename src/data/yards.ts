@@ -63,6 +63,14 @@ export function makeStaffCode(world: World): string {
   }
 }
 
+/** A referral code for a yard to share with other yards, e.g. "HH-482915", that no other yard uses. */
+export function makeReferralCode(world: World): string {
+  for (;;) {
+    const c = `HH-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (!world.yards.some((y) => y.yard.referralCode === c || y.yard.code === c)) return c;
+  }
+}
+
 /** The yards a person belongs to, with their role in each. */
 export function yardsOf(world: World, accountId: string): { id: string; name: string; role: User['role'] }[] {
   return world.yards.flatMap((y) => {
@@ -90,6 +98,9 @@ export function blankYard(world: World, name: string, owner: Account): DB {
       features: undefined,
       payment: {},
       staffCode: makeStaffCode(world),
+      referralCode: makeReferralCode(world),
+      subscription: undefined,
+      brand: undefined,
       setupDone: false,
     },
     users: [{ ...owner, role: 'yard', tips: { on: true, seen: [] } }],
@@ -123,7 +134,7 @@ export function addOwner(yard: DB, person: Account, role: 'owner' | 'staff' = 'o
     ...person,
     role,
     setupDue: role === 'owner' ? true : undefined,
-    setupFee: role === 'owner' ? newSetupFee() : undefined,
+    setupFee: role === 'owner' ? newSetupFee(yard) : undefined,
     tips: { on: true, seen: [] },
   });
   for (const u of yard.users.filter((x) => x.role === 'yard')) {
@@ -170,6 +181,8 @@ export function seedWorld(): World {
   oakfield.users[0].tips = undefined;
   willowbrook.yard.staffCode = 'STAFF-204816';
   oakfield.yard.staffCode = 'STAFF-731052';
+  willowbrook.yard.referralCode = 'HH-482100';
+  oakfield.yard.referralCode = 'HH-731900';
   const yards = [willowbrook, oakfield];
   return { yards, accounts: accountsFrom(yards) };
 }

@@ -25,7 +25,14 @@ export type User = {
 };
 
 /** A person's sign-in, which can belong to more than one yard (they have a User record, with a role, in each). */
-export type Account = { id: string; name: string; email: string; phone: string };
+export type Account = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  /** The password, scrambled (see hashPassword). In this demo it's kept on the device; a real server would hold it. */
+  password?: string;
+};
 
 export type AutoInvoice = {
   on: boolean;
@@ -297,7 +304,22 @@ export type Yard = {
   /** False while a new yard owner is still going through set-up. */
   setupDone?: boolean;
   /** The yard's Hoof & Home subscription: the one-off fee, and when it was paid. */
-  subscription?: { paid?: string; amount?: number };
+  subscription?: {
+    paid?: string;
+    amount?: number;
+    /** A promo code applied to the yard fee. */
+    promo?: string;
+    /** The yard whose referral code this yard used, if any. */
+    referredBy?: string;
+    /** Yards that signed up with this yard's referral code. */
+    referrals?: { yardId: string; name: string; date: string }[];
+    /** Free months earned by referring other yards run until this date (YYYY-MM-DD). */
+    freeUntil?: string;
+  };
+  /** This yard's code to share with other yards: they get set up, this yard gets free months. */
+  referralCode?: string;
+  /** The yard's own look: its logo (an image) and the app's main colour. */
+  brand?: { logo?: string; colour?: string };
   /** The code horse owners type in to join this yard. The yard owner can change it; it's unique across all yards. */
   code: string;
   name: string;

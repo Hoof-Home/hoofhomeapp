@@ -22,8 +22,79 @@ export const ISSUE_TYPES = [
 
 export type Faq = { q: string; a: string; for?: Role[] };
 
-/** Frequently asked questions. Leave out `for` to show a question to everyone. */
-export const FAQS: Faq[] = [
+/**
+ * FAQs for yard owners and staff. Leave out `for` to show a question to both; `for: ['yard']` shows it to yard
+ * owners only.
+ */
+export const YARD_FAQS: Faq[] = [
+  {
+    q: 'How do I invite horse owners?',
+    a: 'Share your yard code from Settings → Users. Owners enter it when they sign up and only ever see your yard and their own horses.',
+    for: ['yard'],
+  },
+  {
+    q: 'How do I add staff? Do they cost anything?',
+    a: 'Settings → Users → “Invite staff” shares a staff invite code. Staff enter it when they sign up and join as staff. Staff accounts are always free.',
+  },
+  {
+    q: 'What can staff see?',
+    a: 'Every horse’s care, turnout, livery contacts, owner requests and Needs attention. Not passports, vaccinations, billing or messages.',
+  },
+  {
+    q: 'How do I accept, finish or cancel a request?',
+    a: 'Open it from Today or Requests. Tap Accept, then Done when it’s finished. If you can’t do it, tap Cancel and give a one-line reason: the owner is told.',
+  },
+  {
+    q: 'Can I invoice everyone at once?',
+    a: 'Yes. Billing → “Invoice everyone” makes one invoice per owner for the month. You can also have it run automatically on a day you choose, and change days or a daily charge for horses that arrived or left part way through.',
+    for: ['yard'],
+  },
+  {
+    q: 'I made a mistake on an invoice. Can I fix it?',
+    a: 'Yes. Open the invoice and tap “Edit invoice”. If it was already sent, the owner is told it changed and sees the new total.',
+    for: ['yard'],
+  },
+  {
+    q: 'What does Hoof & Home cost?',
+    a: 'A one-off fee for your yard, then a small set-up fee for each new livery, which goes on that owner’s first invoice. Staff are free. See Settings → Subscription.',
+    for: ['yard'],
+  },
+  {
+    q: 'Where do I enter a promo code?',
+    a: 'Settings → Subscription → Promo code. It takes money off your yard fee. The same box takes the referral code of a yard that told you about us.',
+    for: ['yard'],
+  },
+  {
+    q: 'How do I get free months?',
+    a: 'Settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free, with no livery set-up fees.',
+    for: ['yard'],
+  },
+  {
+    q: 'Can I add my logo and colours?',
+    a: 'Yes. Settings → About → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
+    for: ['yard'],
+  },
+  {
+    q: 'Can I stop notifications at night?',
+    a: 'Yes. Settings → Notifications → Quiet hours. Pick the times and nothing pops up or buzzes in between. Notifications still wait in your inbox.',
+    for: ['yard'],
+  },
+  {
+    q: 'How do I change my password or log out?',
+    a: 'Tap your picture to open My profile. “Reset password” is under Password, and “Log out” is near the bottom.',
+  },
+  {
+    q: 'I forgot my password.',
+    a: 'On the log in screen, tap “Forgot password?” and set a new one.',
+  },
+  {
+    q: 'How do I turn the tips back on?',
+    a: 'Profile → Help & support → “Show the tips again”.',
+  },
+];
+
+/** FAQs for horse owners. */
+export const OWNER_FAQS: Faq[] = [
   {
     q: 'How do I join my yard?',
     a: 'Ask your yard owner for the yard code. Enter it when you create your account, or later from your profile with “Join another yard”.',
@@ -38,49 +109,41 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Why does my request say Pending?',
-    a: 'Requests stay pending until the yard owner or staff accept them. You get a notification when it’s accepted, and again when it’s done.',
-    for: ['owner'],
+    a: 'Requests stay pending until the yard owner or staff accept them. You get a notification when it’s accepted, and again when it’s done. If they can’t do it, they’ll cancel it and tell you why.',
   },
   {
     q: 'How do I pay my invoice?',
     a: 'Open the invoice from Account. It shows your yard’s bank details, and a card payment button if your yard has set one up. Tap “I’ve paid” after a bank transfer so the yard knows to check.',
-    for: ['owner'],
+  },
+  {
+    q: 'What is the Hoof & Home set-up fee on my first invoice?',
+    a: 'A small one-off fee for your account, added to your first invoice by your yard. You won’t see it again.',
   },
   {
     q: 'How do I book a lesson?',
     a: 'Go to Diary, then “Book a lesson”. Pick a day and a free time, tick flat or jumping, and book. It’s added to your next invoice.',
-    for: ['owner'],
   },
   {
-    q: 'How do I invite horse owners?',
-    a: 'Share your yard code from Settings → Users. Owners enter it when they sign up and only ever see your yard and their own horses.',
-    for: ['yard'],
+    q: 'Who is my horse’s emergency contact?',
+    a: 'You are. If the yard can’t reach you, they’ll call your next of kin: add them in My profile.',
   },
   {
-    q: 'How do I add staff?',
-    a: 'Settings → Users → “Invite staff” shares a staff invite code. Staff enter it when they sign up and join as staff.',
-    for: ['yard'],
+    q: 'How do I change my password or log out?',
+    a: 'Tap your picture to open My profile. “Reset password” is under Password, and “Log out” is near the bottom.',
   },
   {
-    q: 'Can I invoice everyone at once?',
-    a: 'Yes. Billing → “Invoice everyone” makes one invoice per owner for the month. You can also have it run automatically on a day you choose, and change days or a daily charge for horses that arrived or left part way through.',
-    for: ['yard'],
-  },
-  {
-    q: 'I made a mistake on an invoice. Can I fix it?',
-    a: 'Yes. Open the invoice and tap “Edit invoice”. If it was already sent, the owner is told it changed and sees the new total.',
-    for: ['yard'],
-  },
-  {
-    q: 'What can staff see?',
-    a: 'Every horse’s care, turnout, livery contacts, owner requests and Needs attention. Not passports, vaccinations, billing or messages.',
-    for: ['yard', 'staff'],
+    q: 'I forgot my password.',
+    a: 'On the log in screen, tap “Forgot password?” and set a new one.',
   },
   {
     q: 'How do I turn the tips back on?',
     a: 'Profile → Help & support → “Show the tips again”.',
   },
 ];
+
+/** The FAQs for one kind of user. */
+export const faqsFor = (role: Role): Faq[] =>
+  (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter((f) => !f.for || f.for.includes(role));
 
 export type Tip = { title: string; body: string };
 

@@ -4,6 +4,7 @@ import { Image, ImageBackground, Text, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Heading, ListItem, PersonAvatar, Screen, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { DB, Role } from '@/data/types';
+import { DEMO_PASSWORD } from '@/data/auth';
 import { homeFor } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
@@ -58,7 +59,13 @@ export default function Welcome() {
         </Body>
       </Card>
       <Spacer h={space.lg} />
-      <Button icon="user-plus" label="Create an account" onPress={() => router.push('/signup')} />
+      <Button icon="log-in" label="Log in" onPress={() => router.push('/login')} />
+      <Spacer h={space.sm} />
+      <Button variant="secondary" icon="user-plus" label="Create an account" onPress={() => router.push('/signup')} />
+      <Spacer h={space.xl} />
+      <Eyebrow>Or try a sample account</Eyebrow>
+      <Spacer h={6} />
+      <Small>Tap a name to go straight in. To try logging in, use their email with the password {DEMO_PASSWORD}.</Small>
 
       {yards.map((y) => {
         const people = [...y.users].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
@@ -112,7 +119,9 @@ export default function Welcome() {
         </>
       )}
       <Spacer h={space.lg} />
-      <Small style={{ textAlign: 'center' }}>Real sign-in with a password arrives when the app is connected to a server.</Small>
+      <Small style={{ textAlign: 'center' }}>
+        Demo: passwords are checked on this device until the app is connected to a server.
+      </Small>
     </Screen>
   );
 }

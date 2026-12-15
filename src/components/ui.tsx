@@ -421,7 +421,7 @@ export function Chips<T extends string>({
 
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+    <Pressable onPress={onPress} style={[styles.chip, active && { backgroundColor: colors.forest, borderColor: colors.forest }]}>
       <Text style={[styles.chipText, active && { color: colors.linen }]}>{label}</Text>
     </Pressable>
   );
@@ -572,7 +572,6 @@ export const styles = StyleSheet.create({
     borderColor: colors.stone,
     backgroundColor: colors.paper,
   },
-  chipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
   chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
   pill: {
     flexDirection: 'row',

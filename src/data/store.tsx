@@ -11,6 +11,9 @@ import {
   seedBookings,
   seedLessons,
 } from './seed';
+import { hashPassword, passwordMatches, passwordProblem } from './auth';
+import { PROMO_CODES, REFERRAL_FREE_MONTHS, addMonths } from './plan';
+import { applyBrand } from '@/theme';
 import type { Account, DB, Role, User } from './types';
 import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
@@ -40,7 +43,7 @@ const LEGACY_DB_KEY = 'hoofandhome:db'; // before many yards: the one sample yar
 const ME_KEY = 'hoofandhome:me'; // { userId, yardId }, or a bare user id from older saves
 
 type Session = { userId: string; yardId?: string };
-export type NewPerson = { name: string; email: string; phone: string };
+export type NewPerson = { name: string; email: string; phone: string; password: string };
 export type YardChoice = { yardName: string } | { code: string } | { later: true };
 
 type Store = {
@@ -71,6 +74,14 @@ type Store = {
   setYardCode: (code: string) => string | undefined;
   mutate: (recipe: (draft: DB) => void) => void;
   resetDemo: () => void;
+  /** Signs in with email and password. Returns a problem, or where to go next. */
+  logIn: (email: string, password: string) => { problem?: string; role?: Role };
+  /** The signed-in person changes their password. Returns a problem, if any. */
+  changePassword: (current: string, next: string) => string | undefined;
+  /** Forgotten password: sets a new one for the account with this email (a real server would email a link). */
+  resetPassword: (email: string, next: string) => string | undefined;
+  /** Applies a promo code or another yard's referral code to the current yard. */
+  applyCode: (code: string) => { problem?: string; done?: string };
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -113,6 +124,7 @@ function upgradeYard(parsed: DB): DB | undefined {
     fixArticlePrefixes(parsed);
     // Staff invites came later: older yards get a staff code.
     parsed.yard.staffCode ||= `STAFF-${Math.floor(100000 + Math.random() * 900000)}`;
+    parsed.yard.referralCode ||= `HH-${Math.floor(100000 + Math.random() * 900000)}`;
     for (const h of parsed.horses) {
       // A newer jab of the same vaccine clears the older one's overdue booster.
       tidyVaccinations(h);
@@ -315,7 +327,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const person: Account = { id: uid('u'), name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim() };
       if (!person.name) return 'Add your name.';
       if (!/^\S+@\S+\.\S+$/.test(person.email)) return 'Add an email address, like name@example.com.';
-      if (emailTaken(world, person.email)) return 'There is already an account with that email. Sign in instead.';
+      if (emailTaken(world, person.email)) return 'There is already an account with that email. Log in instead.';
+      const weak = passwordProblem(p.password);
+      if (weak) return `Password: ${weak}`;
+      person.password = hashPassword(person.id, p.password);
       let next: World = { ...world, accounts: [...world.accounts, person] };
       let yard: string | undefined;
       if ('code' in choice) {
@@ -402,8 +417,113 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSession((s) => (s ? readSession(JSON.stringify({ userId: s.userId }), w) : s));
   }, []);
 
+  /** Every account, including people the yard owner added by hand (who have a yard record but no saved account yet). */
+  const findAccount = (w: World, email: string) => {
+    const e = email.trim().toLowerCase();
+    return [...w.accounts, ...accountsFrom(w.yards)].find((a) => a.email.trim().toLowerCase() === e);
+  };
+  /** Saves a change to an account, adding it to the saved list if it was only a yard record until now. */
+  const saveAccount = (w: World, a: Account): World => ({
+    ...w,
+    accounts: w.accounts.some((x) => x.id === a.id) ? w.accounts.map((x) => (x.id === a.id ? a : x)) : [...w.accounts, a],
+  });
+
+  const logIn = useCallback(
+    (email: string, password: string) => {
+      if (!email.trim() || !password) return { problem: 'Enter your email and password.' };
+      const a = findAccount(world, email);
+      if (!a || !passwordMatches(a, password))
+        return { problem: "That email and password don't match. Check them, or reset your password." };
+      const first = yardsOf(world, a.id)[0];
+      setSession({ userId: a.id, yardId: first?.id });
+      return { role: first?.role };
+    },
+    [world],
+  );
+
+  const changePassword = useCallback(
+    (cur: string, next: string) => {
+      if (!account) return 'Log in first.';
+      if (!passwordMatches(account, cur)) return "Your current password isn't right.";
+      const weak = passwordProblem(next);
+      if (weak) return weak;
+      setWorld((w) => saveAccount(w, { ...account, password: hashPassword(account.id, next) }));
+      return undefined;
+    },
+    [account],
+  );
+
+  const resetPassword = useCallback(
+    (email: string, next: string) => {
+      const a = findAccount(world, email);
+      if (!a) return 'No account has that email.';
+      const weak = passwordProblem(next);
+      if (weak) return weak;
+      setWorld((w) => saveAccount(w, { ...a, password: hashPassword(a.id, next) }));
+      return undefined;
+    },
+    [world],
+  );
+
+  const applyCode = useCallback(
+    (raw: string): { problem?: string; done?: string } => {
+      const code = normalizeCode(raw);
+      const here = world.yards.find((y) => y.yard.id === yardId);
+      if (!here || !code) return { problem: 'Type in a code.' };
+      const sub = here.yard.subscription;
+      const promo = PROMO_CODES[code];
+      if (promo) {
+        if (sub?.paid) return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
+        mutate((d) => {
+          d.yard.subscription = { ...d.yard.subscription, promo: code };
+        });
+        return { done: `${code} applied: ${promo.label}.` };
+      }
+      const referrer = world.yards.find((y) => y.yard.referralCode === code);
+      if (!referrer) return { problem: "That code isn't recognised. Check it and try again." };
+      if (referrer.yard.id === here.yard.id) return { problem: "That's your own referral code. Share it with another yard." };
+      if (sub?.referredBy) return { problem: "You've already used a referral code." };
+      const today = new Date().toISOString().slice(0, 10);
+      setWorld((w) => ({
+        ...w,
+        yards: w.yards.map((y) => {
+          if (y.yard.id === here.yard.id) {
+            const copy = structuredClone(y);
+            copy.yard.subscription = { ...copy.yard.subscription, referredBy: referrer.yard.id };
+            return copy;
+          }
+          if (y.yard.id !== referrer.yard.id) return y;
+          const copy = structuredClone(y);
+          const s = { ...copy.yard.subscription };
+          const from = s.freeUntil && s.freeUntil > today ? s.freeUntil : today;
+          s.freeUntil = addMonths(from, REFERRAL_FREE_MONTHS);
+          s.referrals = [...(s.referrals ?? []), { yardId: here.yard.id, name: here.yard.name, date: today }];
+          copy.yard.subscription = s;
+          for (const u of copy.users.filter((x) => x.role === 'yard'))
+            copy.notifications.unshift({
+              id: uid('n'),
+              userId: u.id,
+              kind: 'join',
+              key: `referral:${here.yard.id}`,
+              title: `${here.yard.name} used your referral code`,
+              body: `You've earned ${REFERRAL_FREE_MONTHS} months free, until ${s.freeUntil}. Thank you for spreading the word!`,
+              at: new Date().toISOString(),
+              href: '/yard-settings?tab=Subscription',
+              read: false,
+              delivered: false,
+            });
+          return copy;
+        }),
+      }));
+      return { done: `Thanks! ${referrer.yard.name} referred you, and they've earned ${REFERRAL_FREE_MONTHS} months free.` };
+    },
+    [world, yardId, mutate],
+  );
+
   const db = current ?? world.yards[0];
   const me = current?.users.find((u) => u.id === session?.userId);
+  // The yard's own colour, for everyone signed in to it; Hoof & Home green otherwise.
+  applyBrand(me ? current?.yard.brand?.colour : undefined);
   const myYards = useMemo(() => (account ? yardsOf(world, account.id) : []), [world, account]);
 
   const value = useMemo(
@@ -419,6 +539,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       switchYard,
       signUp,
+      logIn,
+      changePassword,
+      resetPassword,
+      applyCode,
       joinYard,
       createYard,
       setYardCode,
@@ -437,6 +561,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       switchYard,
       signUp,
+      logIn,
+      changePassword,
+      resetPassword,
+      applyCode,
       joinYard,
       createYard,
       setYardCode,

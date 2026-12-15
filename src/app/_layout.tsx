@@ -107,6 +107,7 @@ function AppStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="signup" options={{ title: 'Create an account' }} />
+      <Stack.Screen name="login" options={{ title: 'Log in' }} />
       <Stack.Protected guard={!!account}>
         <Stack.Screen name="join" options={{ title: 'Join a yard' }} />
       </Stack.Protected>

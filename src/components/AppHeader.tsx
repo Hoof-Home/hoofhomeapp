@@ -4,10 +4,30 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack } from '@/data/nav';
+import { useStore } from '@/data/store';
 import { colors, fonts, space } from '@/theme';
 
-/** The Hoof & Home mark and name, as on the home screens. */
+/** The Hoof & Home mark and name, as on the home screens; or the yard's own logo and name, if it has added one. */
 export function BrandMark() {
+  const { me, db } = useStore();
+  const logo = me ? db.yard.brand?.logo : undefined;
+  if (logo)
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Image
+          source={{ uri: logo }}
+          style={{ width: 30, height: 30, borderRadius: 6 }}
+          resizeMode="contain"
+          accessibilityLabel={`${db.yard.name} logo`}
+        />
+        <Text
+          numberOfLines={1}
+          style={{ flexShrink: 1, fontFamily: fonts.sansMedium, letterSpacing: 3, fontSize: 13, color: colors.forest }}
+        >
+          {db.yard.name.toUpperCase()}
+        </Text>
+      </View>
+    );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Image source={require('../../assets/mark-forest.png')} style={{ width: 26, height: 26 }} resizeMode="contain" />
