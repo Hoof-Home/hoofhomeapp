@@ -1,6 +1,7 @@
 import { on } from './features';
-import type { DB, Horse, Invoice, InvoiceLine } from './types';
-import { addDays, formatDate, invoiceTotal, lessonLabel, money, today, uid } from './util';
+import { LIVERY_FEE, LIVERY_FEE_LINE } from './plan';
+import type { DB, Horse, Invoice, InvoiceLine, User } from './types';
+import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
 
 /**
  * Invoicing: the monthly run (everyone at once, by hand or on a set day each month), part-month livery,
@@ -42,11 +43,27 @@ export function partMonth(monthly: number, days: number, month: string): number 
   return Math.round(((monthly * Math.min(days, all)) / all) * 100) / 100;
 }
 
-/** One invoice line for a horse's livery: the whole month, or just some days of it. */
-export function liveryLine(db: DB, h: Horse, month: string, days?: number): InvoiceLine {
+/** The monthly fee spread over the month's days, to the penny: the usual daily rate for a part month. */
+export function dailyRate(monthly: number, month: string): number {
+  return Math.round((monthly / daysInMonth(month)) * 100) / 100;
+}
+
+/**
+ * One invoice line for a horse's livery: the whole month, or just some days of it. For part of a month the
+ * yard owner can set a daily charge; otherwise the days are worked out from the monthly fee.
+ */
+export function liveryLine(db: DB, h: Horse, month: string, days?: number, daily?: number): InvoiceLine {
   const monthly = db.yard.liveryPrices[h.livery];
   const all = daysInMonth(month);
   const part = days !== undefined && days < all;
+  if (part && daily !== undefined && daily > 0) {
+    return {
+      id: uid('l'),
+      description: `${h.livery} livery — ${h.name} (${days} days at ${money(daily)} a day, ${monthName(month, true)})`,
+      qty: days!,
+      unitPrice: daily,
+    };
+  }
   return {
     id: uid('l'),
     description: part
@@ -72,6 +89,8 @@ export type RunOptions = {
   ownerIds?: string[];
   /** Days to charge per horse, when less than the whole month (e.g. a horse that arrived mid-month). */
   days?: Record<string, number>;
+  /** A daily charge per horse for those part months, in place of the share of the monthly fee. */
+  daily?: Record<string, number>;
 };
 
 /** What each owner's invoice would hold, before anything is saved. */
@@ -83,7 +102,7 @@ export function planRun(db: DB, o: RunOptions) {
       const horses = db.horses.filter((h) => h.ownerId === u.id);
       const lines: InvoiceLine[] = horses
         .filter((h) => (o.days?.[h.id] ?? 1) > 0)
-        .map((h) => liveryLine(db, h, o.month, o.days?.[h.id]));
+        .map((h) => liveryLine(db, h, o.month, o.days?.[h.id], o.daily?.[h.id]));
       const services =
         o.extras && on(db, 'services')
           ? db.serviceRequests.filter((r) => r.ownerId === u.id && !r.invoiced && r.status !== 'Not done')
@@ -107,14 +126,17 @@ export function planRun(db: DB, o: RunOptions) {
         const h = db.horses.find((x) => x.id === l.booking?.horseId);
         lines.push({
           id: uid('l'),
-          description: `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time)})`,
+          description: `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`,
           qty: 1,
-          unitPrice: db.yard.lessonPrice,
+          unitPrice: lessonCost(db.yard.lessonPrice, l.minutes),
         });
       }
+      const fee = !!u.setupFee && !u.setupFee.invoiceId;
+      if (fee) lines.push({ id: uid('l'), description: LIVERY_FEE_LINE, qty: 1, unitPrice: u.setupFee!.amount });
       return {
         owner: u,
         lines,
+        setupFee: fee,
         total: lines.reduce((s, l) => s + l.qty * l.unitPrice, 0),
         serviceIds: services.map((r) => r.id),
         lessonIds: lessons.map((l) => l.id),
@@ -154,6 +176,23 @@ export function notifyInvoice(d: DB, inv: Invoice, fromId?: string): void {
   }
 }
 
+/** The yard owner changed an invoice that was already sent: tell the owner, with the new total. */
+export function notifyInvoiceChanged(d: DB, inv: Invoice): void {
+  const total = invoiceTotal(inv);
+  d.notifications.push({
+    id: uid('n'),
+    userId: inv.ownerId,
+    kind: 'payment',
+    key: `inv-edit:${inv.id}:${Date.now()}`,
+    title: `Invoice ${inv.number} has been updated`,
+    body: `${d.yard.name} corrected your invoice. The total is now ${money(total)}, due ${formatDate(inv.due)}.`,
+    at: new Date().toISOString(),
+    href: `/invoice/${inv.id}`,
+    read: false,
+    delivered: false,
+  });
+}
+
 /** Sends a draft: marks it sent today and tells the owner. */
 export function sendInvoice(d: DB, id: string, fromId?: string): void {
   const inv = d.invoices.find((x) => x.id === id);
@@ -163,12 +202,25 @@ export function sendInvoice(d: DB, id: string, fromId?: string): void {
   notifyInvoice(d, inv, fromId);
 }
 
+/** A new livery's Hoof & Home set-up fee, to go on their first invoice. */
+export function newSetupFee(): NonNullable<User['setupFee']> {
+  return { amount: LIVERY_FEE, date: today() };
+}
+
+/** Marks an owner's set-up fee as billed on this invoice. */
+export function billSetupFee(d: DB, ownerId: string, invoiceId: string): void {
+  const u = d.users.find((x) => x.id === ownerId);
+  if (u?.setupFee && !u.setupFee.invoiceId) u.setupFee.invoiceId = invoiceId;
+}
+
 /** Deletes a draft, and frees the services and lessons it had pulled in so they can be billed again. */
 export function deleteDraft(d: DB, id: string): void {
   const inv = d.invoices.find((x) => x.id === id);
   if (!inv || inv.status !== 'Draft') return;
   for (const r of d.serviceRequests) if (inv.sources?.services.includes(r.id)) r.invoiced = false;
   for (const l of d.lessons) if (l.booking && inv.sources?.lessons.includes(l.id)) l.booking.invoiced = false;
+  const owner = d.users.find((u) => u.id === inv.ownerId);
+  if (owner?.setupFee?.invoiceId === inv.id) owner.setupFee.invoiceId = undefined;
   d.invoices = d.invoices.filter((x) => x.id !== id);
 }
 
@@ -187,9 +239,10 @@ export function runInvoices(d: DB, o: RunOptions, fromId?: string): { count: num
       lines: p.lines,
       status: o.send ? 'Sent' : 'Draft',
       period: o.month,
-      sources: { services: p.serviceIds, lessons: p.lessonIds },
+      sources: { services: p.serviceIds, lessons: p.lessonIds, setupFee: p.setupFee || undefined },
     };
     d.invoices.push(inv);
+    if (p.setupFee) billSetupFee(d, p.owner.id, inv.id);
     for (const r of d.serviceRequests) if (p.serviceIds.includes(r.id)) r.invoiced = true;
     for (const l of d.lessons) if (l.booking && p.lessonIds.includes(l.id)) l.booking.invoiced = true;
     if (o.send) notifyInvoice(d, inv, fromId);

@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Body, Button, Card, Empty, Eyebrow, Icon, Row, Screen, Spacer, Title, confirm } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
-import { formatDate, relativeDay } from '@/data/util';
+import { eventTime, formatDate, relativeDay } from '@/data/util';
 import { colors, space } from '@/theme';
 import { on } from '@/data/features';
 
@@ -31,9 +31,15 @@ export default function EventDetail() {
             <Icon name="calendar" color={colors.saddle} />
             <Body>
               {formatDate(e.date, { year: true })}
-              {e.time ? ` at ${e.time}` : ''}
+              {eventTime(e) ? ` · ${eventTime(e)}` : ''}
             </Body>
           </Row>
+          {!!e.arena && (
+            <Row>
+              <Icon name="square" color={colors.saddle} />
+              <Body>{e.arena}</Body>
+            </Row>
+          )}
           {!!e.location && (
             <Row>
               <Icon name="map-pin" color={colors.saddle} />

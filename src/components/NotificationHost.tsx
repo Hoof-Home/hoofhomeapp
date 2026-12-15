@@ -9,6 +9,7 @@ import { upcomingVaccineReminders } from '@/data/notify';
 import { dailyRules, hasRulesDue } from '@/data/rules';
 import { useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
+import { inQuietHours } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 import { on } from '@/data/features';
 
@@ -64,7 +65,10 @@ export function NotificationHost() {
     if (!ready || !pending.length) return;
     const ids = pending.map((n) => n.id);
     (async () => {
-      if (native) {
+      // In the person's quiet hours, notifications go quietly into the inbox: no push, no banner.
+      if (inQuietHours(me?.quiet)) {
+        // Silenced: marked delivered below, so it doesn't pop up later either.
+      } else if (native) {
         if (await canNotify()) {
           for (const n of pending) {
             await Notifications.scheduleNotificationAsync({
@@ -154,7 +158,9 @@ export function NotificationHost() {
                     ? 'user-plus'
                     : banner.kind === 'left'
                       ? 'user-minus'
-                      : 'user-check'
+                      : banner.kind === 'setup'
+                        ? 'clipboard'
+                        : 'user-check'
           }
           color={colors.cream}
           size={20}

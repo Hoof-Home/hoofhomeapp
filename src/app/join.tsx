@@ -3,20 +3,23 @@ import React, { useState } from 'react';
 
 import { Body, Button, Card, Field, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
+import { joinTarget } from '@/data/yards';
 import { homeFor } from '@/data/util';
 import { colors, space } from '@/theme';
 
 /** Join a yard with its code, or set up a new one. For new accounts with no yard yet, and anyone adding another yard. */
 export default function Join() {
-  const { account, myYards, joinYard, createYard, signOut } = useStore();
+  const { account, myYards, joinYard, createYard, signOut, yards, accounts } = useStore();
   const [code, setCode] = useState('');
   const [yardName, setYardName] = useState('');
   const [problem, setProblem] = useState('');
 
   const join = () => {
+    const role = joinTarget({ yards, accounts }, code)?.role;
     const p = joinYard(code);
     setProblem(p ?? '');
-    if (!p) router.replace(homeFor('owner'));
+    // New horse owners go straight to setting up their horse; staff to the yard.
+    if (!p) router.replace(role === 'staff' ? '/yard' : '/setup/horse');
   };
 
   return (
@@ -55,7 +58,7 @@ export default function Join() {
           onPress={() => {
             if (!yardName.trim()) return setProblem('Add the name of your yard.');
             createYard(yardName);
-            router.replace(homeFor('yard'));
+            router.replace('/setup/yard');
           }}
         />
       </Section>

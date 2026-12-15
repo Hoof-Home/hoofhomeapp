@@ -27,32 +27,11 @@ import type { Contact, ContactKind, Horse, LiveryType, TurnoutTime } from '@/dat
 import { barnsOf, horseBarn, today, uid } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
+import { blankHorse } from '@/data/setup';
 
 const SEXES = ['Mare', 'Gelding', 'Stallion', 'Filly', 'Colt'] as const;
 const LIVERIES = ['Full', 'Part', 'DIY', 'Grass', 'Retirement'] as const;
 const COLOURS = ['Bay', 'Dark bay', 'Chestnut', 'Grey', 'Black', 'Dun', 'Palomino', 'Skewbald', 'Piebald', 'Roan'] as const;
-
-function blankHorse(ownerId: string): Horse {
-  return {
-    id: uid('h'),
-    ownerId,
-    name: '',
-    breed: '',
-    sex: 'Gelding',
-    colour: 'Bay',
-    yearOfBirth: new Date().getFullYear() - 10,
-    heightHands: '',
-    livery: 'Full',
-    turnout: '',
-    underVetCare: false,
-    feeding: { am: '', pm: '', hay: '', supplements: '', notes: '' },
-    tack: { saddle: '', bridle: '', bit: '', rugs: '', boots: '', notes: '' },
-    quirks: '',
-    documents: [],
-    vaccinations: [],
-    training: [],
-  };
-}
 
 /** A date that may not have been recorded yet: an "Add date" button until it has, then the date with a way to clear it. */
 function OptionalDate({ label, value, onChange }: { label: string; value?: string; onChange: (v?: string) => void }) {
@@ -118,11 +97,6 @@ function EditHorse() {
         tidy[k] = { name: name || (k === 'vet' ? 'Vet' : k === 'farrier' ? 'Farrier' : 'Physio'), phone, practice };
     }
     const next: Horse = { ...h, contacts: tidy };
-    const em = h.emergency;
-    next.emergency =
-      em && (em.name.trim() || em.phone.trim())
-        ? { ...em, name: em.name.trim(), phone: em.phone.trim(), relation: em.relation?.trim() || undefined }
-        : undefined;
     // Only the yard owner sets livery, barn, stable and turnout field.
     if (!isYard) {
       next.livery = existing?.livery ?? 'Full';
@@ -146,53 +120,13 @@ function EditHorse() {
   const freeStables = db.stables.filter((s) => (!taken.has(s.id) || s.id === h.stableId) && (!barn || s.block === barn));
 
   const ownerUser = db.users.find((u) => u.id === h.ownerId);
-  const setEmergency = (patch: Partial<NonNullable<Horse['emergency']>>) =>
-    setH((p) => ({ ...p, emergency: { name: '', phone: '', ...p.emergency, ...patch } }));
 
   const contactsSection = (
     <Section title="Contacts">
-      <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink, marginBottom: space.sm }}>
-        Emergency contact for {h.name || 'this horse'}
-      </Text>
       <Small style={{ marginBottom: space.md }}>
-        Who the yard calls about {h.name || 'this horse'} if the owner can't be reached.
+        The emergency contact for {h.name || 'this horse'} is {ownerUser?.name ?? 'its owner'}. If they can't be reached, the yard
+        calls their next of kin, set on their profile.
       </Small>
-      {!!ownerUser?.emergency?.name && h.emergency?.name !== ownerUser.emergency.name && (
-        <View style={{ marginBottom: space.md }}>
-          <Button
-            small
-            variant="secondary"
-            icon="copy"
-            label={`Use ${ownerUser.emergency.name}`}
-            onPress={() => setEmergency({ ...ownerUser.emergency! })}
-          />
-        </View>
-      )}
-      <Field
-        label="Name"
-        value={h.emergency?.name ?? ''}
-        onChangeText={(v) => setEmergency({ name: v })}
-        placeholder="e.g. Kate Hughes"
-      />
-      <Field
-        label="Phone"
-        keyboardType="phone-pad"
-        value={h.emergency?.phone ?? ''}
-        onChangeText={(v) => setEmergency({ phone: v })}
-        placeholder="e.g. 07700 900 123"
-      />
-      <Field
-        label="Relationship"
-        value={h.emergency?.relation ?? ''}
-        onChangeText={(v) => setEmergency({ relation: v })}
-        placeholder="e.g. Sharer, Partner, Friend"
-      />
-      <Checkbox
-        label="Can agree vet treatment if the owner can't be reached"
-        value={!!h.emergency?.canAuthoriseVet}
-        onChange={(v) => setEmergency({ canAuthoriseVet: v })}
-      />
-      <Spacer h={space.lg} />
       {(
         [
           ['vet', 'Vet', 'Practice or vet', 'e.g. Ashby Equine Vets'],

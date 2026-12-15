@@ -84,6 +84,9 @@ const SIGNED_IN_ROUTES = [
   'notice',
   'noticeboard',
   'yard-settings',
+  'help',
+  'setup/horse',
+  'setup/yard',
 ];
 
 function AppStack() {

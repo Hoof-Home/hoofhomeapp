@@ -1,10 +1,11 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { requestsOn } from '@/data/requests';
 import { BrandHeader, HorseCard, NoticeTicker, Stat, UpcomingList, agendaFor, greeting } from '@/components/shared';
 import { attentionFor } from '@/components/attention';
-import { Button, Card, Icon, ListItem, Pill, Row, Screen, Section, Small } from '@/components/ui';
+import { Button, Card, Icon, ListItem, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { addDays, formatDate, money, today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
@@ -31,6 +32,7 @@ export default function YardToday() {
   const requestsLeft = requestsOn(db, t).filter((i) => !i.done && !i.notDone).length;
   return (
     <Screen edges={['top']}>
+      <Tip screen="home" />
       <BrandHeader
         greeting={greeting(me.name)}
         subtitle={`${db.yard.name} · ${formatDate(t)}`}
@@ -39,6 +41,17 @@ export default function YardToday() {
       />
 
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
+
+      {me.role === 'yard' && db.yard.setupDone === false && (
+        <Card tone="saddle" onPress={() => router.push('/setup/yard')} style={{ marginBottom: space.lg }}>
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.saddle }}>Finish setting up your yard</Text>
+          <Small style={{ marginTop: 2 }}>
+            Barns and stables, staff, billing, your price list and the code for horse owners.
+          </Small>
+          <Spacer h={space.sm} />
+          <Button small icon="arrow-right" label="Carry on" onPress={() => router.push('/setup/yard')} />
+        </Card>
+      )}
 
       <Arranged
         screen="home"

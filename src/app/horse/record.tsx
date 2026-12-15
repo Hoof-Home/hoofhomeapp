@@ -7,7 +7,7 @@ import { pickImage } from '@/data/images';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import type { DocKind, VisitKind } from '@/data/types';
-import { addDays, today, uid } from '@/data/util';
+import { addDays, tidyVaccinations, today, uid } from '@/data/util';
 import { radius, space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -20,7 +20,7 @@ const TITLES: Record<RecordType, string> = {
   document: 'Upload a document',
 };
 
-const VISIT_KINDS = ['Vet', 'Farrier', 'Physio', 'Dentist', 'Saddler', 'Other'] as const;
+const VISIT_KINDS = ['Vet', 'Farrier', 'Physio', 'Dentist', 'Saddle fitter', 'Other'] as const;
 const TRAINING_TYPES = ['Flatwork', 'Jumping', 'Hack', 'Lunge', 'Lesson', 'Groundwork', 'Polework', 'Competition'] as const;
 const VACC_TYPES = ['Equine flu & tetanus', 'Equine flu', 'Tetanus', 'Herpes (EHV)', 'Strangles'] as const;
 const DOC_KINDS = [
@@ -82,6 +82,8 @@ function AddRecord() {
           nextDue: nextDueSet ? addDays(date, 365) : undefined,
           vet: text1.trim() || undefined,
         });
+        // A new jab replaces an older one of the same vaccine, so that one stops being overdue.
+        tidyVaccinations(h);
       } else if (type === 'training') {
         h.training.push({
           id: uid('tr'),

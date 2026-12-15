@@ -1,3 +1,4 @@
+import { newSetupFee } from './billing';
 import { DB_VERSION, DEFAULT_PRICE_ITEMS, SEED_ARENAS, seed } from './seed';
 import type { Account, DB, User } from './types';
 import { setStableCount, uid } from './util';
@@ -23,7 +24,7 @@ export function codeProblem(world: World, code: string, yardId?: string): string
   const c = normalizeCode(code);
   if (c.length < 4) return 'Use at least 4 letters or numbers.';
   if (c.length > 16) return 'Keep it to 16 characters or fewer.';
-  if (world.yards.some((y) => y.yard.id !== yardId && y.yard.code === c))
+  if (world.yards.some((y) => (y.yard.id !== yardId && y.yard.code === c) || y.yard.staffCode === c))
     return 'Another yard already uses that code. Try another.';
   return undefined;
 }
@@ -40,10 +41,26 @@ export function makeCode(world: World, yardName: string, yardId?: string): strin
   }
 }
 
-/** The yard a code opens, if any. */
+/** The yard a code opens, if any: the yard code joins as a horse owner, the staff invite code as staff. */
 export function yardByCode(world: World, code: string): DB | undefined {
+  return joinTarget(world, code)?.yard;
+}
+
+export function joinTarget(world: World, code: string): { yard: DB; role: 'owner' | 'staff' } | undefined {
   const c = normalizeCode(code);
-  return c ? world.yards.find((y) => y.yard.code === c) : undefined;
+  if (!c) return undefined;
+  const owner = world.yards.find((y) => y.yard.code === c);
+  if (owner) return { yard: owner, role: 'owner' };
+  const staff = world.yards.find((y) => y.yard.staffCode === c);
+  return staff ? { yard: staff, role: 'staff' } : undefined;
+}
+
+/** A staff invite code, e.g. "STAFF-482915", that no other yard uses. */
+export function makeStaffCode(world: World): string {
+  for (;;) {
+    const c = `STAFF-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (!world.yards.some((y) => y.yard.staffCode === c || y.yard.code === c)) return c;
+  }
 }
 
 /** The yards a person belongs to, with their role in each. */
@@ -72,8 +89,10 @@ export function blankYard(world: World, name: string, owner: Account): DB {
       barns: ['Main Barn'],
       features: undefined,
       payment: {},
+      staffCode: makeStaffCode(world),
+      setupDone: false,
     },
-    users: [{ ...owner, role: 'yard' }],
+    users: [{ ...owner, role: 'yard', tips: { on: true, seen: [] } }],
     horses: [],
     stables: [],
     paddocks: [],
@@ -94,18 +113,30 @@ export function blankYard(world: World, name: string, owner: Account): DB {
   return d;
 }
 
-/** Puts a person into a yard as a horse owner, and lets the yard owner know. Does nothing if they're already there. */
-export function addOwner(yard: DB, person: Account): void {
+/**
+ * Puts a person into a yard as a horse owner (or staff, from a staff invite), and lets the yard owner know.
+ * New owners go through setting up their horse; both get the how-to tips. Does nothing if they're already there.
+ */
+export function addOwner(yard: DB, person: Account, role: 'owner' | 'staff' = 'owner'): void {
   if (yard.users.some((u) => u.id === person.id)) return;
-  yard.users.push({ ...person, role: 'owner' });
+  yard.users.push({
+    ...person,
+    role,
+    setupDue: role === 'owner' ? true : undefined,
+    setupFee: role === 'owner' ? newSetupFee() : undefined,
+    tips: { on: true, seen: [] },
+  });
   for (const u of yard.users.filter((x) => x.role === 'yard')) {
     yard.notifications.unshift({
       id: uid('n'),
       userId: u.id,
       kind: 'join',
       key: `join:${person.id}`,
-      title: `${person.name} joined ${yard.yard.name}`,
-      body: 'They signed up with your yard code. They can add their horses now; you set the livery, stable and field.',
+      title: `${person.name} joined ${yard.yard.name}${role === 'staff' ? ' as staff' : ''}`,
+      body:
+        role === 'staff'
+          ? 'They joined with your staff invite. They see horse care and requests, but not passports, vaccinations or billing.'
+          : 'They signed up with your yard code. They can add their horses now; you set the livery, stable and field.',
       at: new Date().toISOString(),
       href: '/yard-settings?tab=Users',
       read: false,
@@ -134,6 +165,11 @@ export function seedWorld(): World {
   oakfield.yard.about = 'A quiet DIY and part livery yard with hacking straight off the yard.';
   oakfield.users.push({ id: 'u_ella', role: 'owner', name: 'Ella Price', email: 'ella@example.com', phone: '07700 900401' });
   oakfield.notifications = [];
+  // The sample yards are already set up, and their people have seen the tips.
+  oakfield.yard.setupDone = undefined;
+  oakfield.users[0].tips = undefined;
+  willowbrook.yard.staffCode = 'STAFF-204816';
+  oakfield.yard.staffCode = 'STAFF-731052';
   const yards = [willowbrook, oakfield];
   return { yards, accounts: accountsFrom(yards) };
 }

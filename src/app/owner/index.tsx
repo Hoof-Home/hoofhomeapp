@@ -1,10 +1,14 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
 import { BalanceCard, BrandHeader, HorseCard, NoticeTicker, UpcomingList, agendaFor, greeting } from '@/components/shared';
-import { Button, Card, ListItem, Pill, Row, Screen, Section, Spacer } from '@/components/ui';
+import { Button, Card, ListItem, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { balance, careLabel, relativeDay, today } from '@/data/util';
-import { space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
+import { Text } from 'react-native';
+import { gapsText, setupGaps } from '@/data/setup';
+import { requestStatusForOwner } from '@/data/requests';
 import { on } from '@/data/features';
 import { Arranged } from '@/components/Arranged';
 
@@ -16,9 +20,12 @@ export default function OwnerHome() {
     .filter((r) => r.ownerId === me.id && r.date >= today())
     .sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1));
   const items = agendaFor(db, { horseIds: horses.map((h) => h.id), ownerId: me.id });
+  // New owners: what's left of setting up, until it's done.
+  const gaps = me.setupDue ? setupGaps(db, me) : [];
 
   return (
     <Screen edges={['top']}>
+      <Tip screen="home" />
       <BrandHeader
         greeting={greeting(me.name)}
         subtitle={`${db.yard.name} · ${horses.length} ${horses.length === 1 ? 'horse' : 'horses'}`}
@@ -30,6 +37,22 @@ export default function OwnerHome() {
       />
 
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
+
+      {gaps.length > 0 && (
+        <Card tone="saddle" onPress={() => router.push('/setup/horse')} style={{ marginBottom: space.lg }}>
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.saddle }}>
+            {horses.length ? `Finish setting up ${gaps.find((g) => g.horseId)?.label ?? 'your details'}` : 'Add your horse'}
+          </Text>
+          <Small style={{ marginTop: 2 }}>{gapsText(gaps)}</Small>
+          <Spacer h={space.sm} />
+          <Button
+            small
+            icon="arrow-right"
+            label={horses.length ? 'Carry on' : 'Set up your horse'}
+            onPress={() => router.push('/setup/horse')}
+          />
+        </Card>
+      )}
 
       <Arranged
         screen="home"
@@ -76,7 +99,7 @@ export default function OwnerHome() {
             key: 'horses',
             title: 'Your horses',
             node: (
-              <Section title="Your horses" action={{ label: 'Add a horse', onPress: () => router.push('/horse/edit') }}>
+              <Section title="Your horses" action={{ label: 'Add a horse', onPress: () => router.push('/setup/horse?fresh=1') }}>
                 {horses.map((h) => (
                   <HorseCard key={h.id} horse={h} db={db} />
                 ))}
@@ -99,7 +122,7 @@ export default function OwnerHome() {
                         right={
                           <Pill
                             tone={r.status === 'Done' ? 'moss' : r.status === 'Not done' ? 'rose' : 'saddle'}
-                            label={r.status}
+                            label={requestStatusForOwner(r.status)}
                           />
                         }
                       />

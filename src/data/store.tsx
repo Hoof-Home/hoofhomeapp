@@ -12,7 +12,7 @@ import {
   seedLessons,
 } from './seed';
 import type { Account, DB, Role, User } from './types';
-import { fixArticlePrefixes, today, uid } from './util';
+import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
   type World,
   accountsFrom,
@@ -22,7 +22,8 @@ import {
   normalizeCode,
   removeFromYard,
   seedWorld,
-  yardByCode,
+  joinTarget,
+  makeStaffCode,
   yardsOf,
 } from './yards';
 
@@ -110,6 +111,14 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Barns came after version 5: older saves get one barn per existing stable block.
     if (!parsed.yard.barns) parsed.yard.barns = [...new Set(parsed.stables.map((s) => s.block))];
     fixArticlePrefixes(parsed);
+    // Staff invites came later: older yards get a staff code.
+    parsed.yard.staffCode ||= `STAFF-${Math.floor(100000 + Math.random() * 900000)}`;
+    for (const h of parsed.horses) {
+      // A newer jab of the same vaccine clears the older one's overdue booster.
+      tidyVaccinations(h);
+    }
+    // "Saddler" visits became "Saddle fitter".
+    for (const v of parsed.visits) if ((v.kind as string) === 'Saddler') v.kind = 'Saddle fitter';
     // Winter and summer turnout came later: sample horses pick up their sample routine.
     if (parsed.horses.some((h) => !h.turnoutWinter && !h.turnoutSummer)) {
       const sample = seed().horses;
@@ -292,11 +301,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   /** Adds a person to a yard (by code) inside a world being changed. */
   const join = (w: World, person: Account, code: string): { world: World; yardId: string } | string => {
-    const target = yardByCode(w, code);
-    if (!target) return "No yard has that code. Check it with your yard owner; it's not case sensitive.";
+    const found = joinTarget(w, code);
+    if (!found) return "No yard has that code. Check it with your yard owner; it's not case sensitive.";
+    const target = found.yard;
     if (target.users.some((u) => u.id === person.id)) return `You're already part of ${target.yard.name}.`;
     const copy = structuredClone(target);
-    addOwner(copy, person);
+    addOwner(copy, person, found.role);
     return { world: { ...w, yards: w.yards.map((y) => (y === target ? copy : y)) }, yardId: copy.yard.id };
   };
 

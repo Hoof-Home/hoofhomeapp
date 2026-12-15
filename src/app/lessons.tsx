@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -7,6 +8,7 @@ import {
   Body,
   Button,
   Card,
+  Checkbox,
   Chips,
   Empty,
   Field,
@@ -21,12 +23,12 @@ import {
 } from '@/components/ui';
 import { notifyLessonsAdded } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
-import type { DB, Lesson } from '@/data/types';
-import { addDays, formatDate, halfHours, lessonLabel, money, relativeDay, today, uid } from '@/data/util';
+import { LESSON_STYLES, type DB, type Lesson, type LessonStyle } from '@/data/types';
+import { addDays, formatDate, lessonCost, lessonLabel, lessonSlots, money, relativeDay, today, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 import { only } from '@/components/guards';
 
-/** Lessons: the yard owner opens 30-minute slots; horse owners book them. */
+/** Lessons: the yard owner opens 30, 45 or 60-minute slots for flatwork, jumping or both; horse owners book them. */
 function Lessons() {
   const me = useMe();
   return (
@@ -50,7 +52,11 @@ function tell(d: DB, ownerId: string, fromId: string, body: string, fromYard: bo
   else t.lastReadByOwner = now;
 }
 
-const when = (l: Lesson) => `${formatDate(l.date)}, ${lessonLabel(l.time)}`;
+const when = (l: Lesson) => `${formatDate(l.date)}, ${lessonLabel(l.time, l.minutes)}`;
+const LENGTHS = ['30 min', '45 min', '60 min'] as const;
+/** What a lesson is offered for: "Flat", "Jumping" or "Flat or jumping". */
+const styleText = (l: Lesson) => (l.styles?.length === 1 ? l.styles[0] : 'Flat or jumping');
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /** A lesson is still ahead if its day is later, or it starts later today. */
 function upcoming(l: Lesson): boolean {
@@ -68,8 +74,19 @@ function YardLessons() {
   const { db, mutate } = useStore();
   const me = useMe();
   const [date, setDate] = useState(params.date ?? today());
-  const times = halfHours(db.yard.arenaOpenHour, db.yard.arenaCloseHour);
+  const minutes = db.yard.lessonMinutes ?? 30;
+  const [styles, setStyles] = useState<LessonStyle[]>([...LESSON_STYLES]);
   const dayLessons = db.lessons.filter((l) => l.date === date);
+  // Back-to-back start times for the chosen length, plus any lesson already on the day at another time.
+  const times = [
+    ...new Set([...lessonSlots(db.yard.arenaOpenHour, db.yard.arenaCloseHour, minutes), ...dayLessons.map((l) => l.time)]),
+  ].sort();
+  // A free time that would run into a lesson already offered.
+  const clash = (time: string) =>
+    dayLessons.find(
+      (l) => l.time !== time && toMin(time) < toMin(l.time) + (l.minutes ?? 30) && toMin(l.time) < toMin(time) + minutes,
+    );
+  const newLesson = (d: string, time: string): Lesson => ({ id: uid('ls'), date: d, time, minutes, styles: [...styles] });
   const openCount = (d: string) => db.lessons.filter((l) => l.date === d && !l.booking && upcoming(l)).length;
   const marked = Object.fromEntries(Array.from({ length: 21 }, (_, i) => addDays(today(), i)).map((d) => [d, openCount(d)]));
   const booked = db.lessons.filter((l) => l.booking && upcoming(l)).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
@@ -86,7 +103,7 @@ function YardLessons() {
         `The ${db.yard.lessonArena.toLowerCase()} is blocked at ${time} (${blocked.note ?? 'yard use'}). Offer a lesson anyway?`,
         () =>
           mutate((d) => {
-            d.lessons.push({ id: uid('ls'), date, time });
+            d.lessons.push(newLesson(date, time));
             notifyLessonsAdded(d, [date]);
           }),
         'Offer lesson',
@@ -117,7 +134,8 @@ function YardLessons() {
     mutate((d) => {
       if (existing) d.lessons = d.lessons.filter((l) => l.id !== existing.id);
       else {
-        d.lessons.push({ id: uid('ls'), date, time });
+        if (clash(time)) return;
+        d.lessons.push(newLesson(date, time));
         notifyLessonsAdded(d, [date]);
       }
     });
@@ -125,13 +143,13 @@ function YardLessons() {
 
   const repeatWeekly = (weeks: number) =>
     mutate((d) => {
-      const open = d.lessons.filter((l) => l.date === date).map((l) => l.time);
+      const open = d.lessons.filter((l) => l.date === date);
       const added = new Set<string>();
       for (let w = 1; w <= weeks; w++) {
         const target = addDays(date, 7 * w);
-        for (const time of open) {
-          if (!d.lessons.some((l) => l.date === target && l.time === time)) {
-            d.lessons.push({ id: uid('ls'), date: target, time });
+        for (const o of open) {
+          if (!d.lessons.some((l) => l.date === target && l.time === o.time)) {
+            d.lessons.push({ id: uid('ls'), date: target, time: o.time, minutes: o.minutes, styles: o.styles });
             added.add(target);
           }
         }
@@ -146,6 +164,7 @@ function YardLessons() {
 
   return (
     <Screen>
+      <Tip screen="lessons" />
       <Section title="Booked lessons">
         {booked.length === 0 ? (
           <Empty icon="user-check" text="No lessons booked yet." />
@@ -158,8 +177,8 @@ function YardLessons() {
                 <ListItem
                   key={l.id}
                   last={i === booked.length - 1}
-                  title={`${relativeDay(l.date)} · ${lessonLabel(l.time)}`}
-                  subtitle={[who?.name, horse?.name, l.booking!.notes].filter(Boolean).join(' · ')}
+                  title={`${relativeDay(l.date)} · ${lessonLabel(l.time, l.minutes)}`}
+                  subtitle={[who?.name, horse?.name, l.booking!.style, l.booking!.notes].filter(Boolean).join(' · ')}
                   onPress={() => setDate(l.date)}
                   right={l.booking!.invoiced ? <Pill tone="moss" label="Invoiced" /> : undefined}
                 />
@@ -173,15 +192,48 @@ function YardLessons() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>
-              30-minute lessons · {money(db.yard.lessonPrice)}
+              {money(db.yard.lessonPrice)} per 30 minutes
             </Text>
             <Small>
-              With {db.yard.instructor || 'the yard'} in the {db.yard.lessonArena.toLowerCase()} · on the hour or half past
+              With {db.yard.instructor || 'the yard'} in the {db.yard.lessonArena.toLowerCase()}
             </Small>
           </View>
           <Button small variant="secondary" label="Change" onPress={() => router.push('/yard-settings?tab=Lessons')} />
         </Row>
       </Card>
+
+      <Section title="New lessons">
+        <Chips
+          label="Lesson length"
+          options={LENGTHS}
+          value={`${minutes} min` as (typeof LENGTHS)[number]}
+          onChange={(v) =>
+            mutate((d) => {
+              d.yard.lessonMinutes = Number(v.slice(0, 2));
+            })
+          }
+        />
+        <Small style={{ marginBottom: space.sm }}>Offered for</Small>
+        <Row style={{ flexWrap: 'wrap' }} gap={space.lg}>
+          {LESSON_STYLES.map((st) => (
+            <Checkbox
+              key={st}
+              label={st}
+              value={styles.includes(st)}
+              onChange={(v) =>
+                setStyles((cur) => {
+                  const next = v ? [...cur, st] : cur.filter((x) => x !== st);
+                  return next.length ? LESSON_STYLES.filter((x) => next.includes(x)) : cur;
+                })
+              }
+            />
+          ))}
+        </Row>
+        <Small style={{ marginTop: space.xs }}>
+          {minutes}-minute lessons for {styles.length === 2 ? 'flat or jumping' : styles[0].toLowerCase()} ·{' '}
+          {money(lessonCost(db.yard.lessonPrice, minutes))} each. Times you add below use these.
+        </Small>
+      </Section>
 
       <DayStrip value={date} onChange={setDate} marked={marked} />
 
@@ -194,12 +246,14 @@ function YardLessons() {
             const l = dayLessons.find((x) => x.time === time);
             const who = l?.booking ? db.users.find((u) => u.id === l.booking!.ownerId) : undefined;
             const arenaBusy = !!arenaBlock(time);
+            const blockedBy = !l ? clash(time) : undefined;
             const bg = l?.booking ? colors.saddle : l ? colors.forest : colors.paper;
             const fg = l ? colors.cream : colors.ink;
             return (
               <Pressable
                 key={time}
                 onPress={() => toggle(time)}
+                disabled={!!blockedBy}
                 style={({ pressed }) => ({
                   width: '31.5%',
                   paddingVertical: 10,
@@ -213,7 +267,15 @@ function YardLessons() {
               >
                 <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: fg }}>{time}</Text>
                 <Text numberOfLines={1} style={{ fontFamily: fonts.sans, fontSize: 11, color: l ? colors.cream : colors.faint }}>
-                  {who ? who.name.split(' ')[0] : l ? 'Open' : arenaBusy ? 'Arena blocked' : 'Closed'}
+                  {who
+                    ? `${who.name.split(' ')[0]}${l?.booking?.style ? ` · ${l.booking.style}` : ''}`
+                    : l
+                      ? `${l.minutes ?? 30} min · ${l.styles?.length === 1 ? l.styles[0] : 'F/J'}`
+                      : blockedBy
+                        ? `In ${blockedBy.time} lesson`
+                        : arenaBusy
+                          ? 'Arena blocked'
+                          : 'Closed'}
                 </Text>
               </Pressable>
             );
@@ -255,6 +317,7 @@ function OwnerLessons() {
   const [chosen, setChosen] = useState<string | undefined>();
   const [horseId, setHorseId] = useState<string | undefined>(horses[0]?.id);
   const [notes, setNotes] = useState('');
+  const [style, setStyle] = useState<LessonStyle | undefined>();
 
   const marked = Object.fromEntries(Array.from({ length: 21 }, (_, i) => addDays(today(), i)).map((d) => [d, openOn(d).length]));
   const offered = db.lessons.filter((l) => l.date === date && upcoming(l)).sort((a, b) => (a.time < b.time ? -1 : 1));
@@ -262,16 +325,20 @@ function OwnerLessons() {
     .filter((l) => l.booking?.ownerId === me.id && upcoming(l))
     .sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
   const lesson = db.lessons.find((l) => l.id === chosen);
+  const offeredStyles: LessonStyle[] = lesson?.styles?.length ? lesson.styles : [...LESSON_STYLES];
+  // One kind on offer: it's ticked already. Both: the owner ticks flat or jumping.
+  const pickedStyle = offeredStyles.length === 1 ? offeredStyles[0] : style;
   const horseName = (id?: string) => db.horses.find((h) => h.id === id)?.name;
 
   const book = () => {
-    if (!lesson) return;
+    if (!lesson || !pickedStyle) return;
     mutate((d) => {
       const l = d.lessons.find((x) => x.id === lesson.id);
       if (!l || l.booking) return; // someone else got there first
       l.booking = {
         ownerId: me.id,
         horseId,
+        style: pickedStyle,
         notes: notes.trim() || undefined,
         bookedAt: new Date().toISOString(),
         invoiced: false,
@@ -280,12 +347,13 @@ function OwnerLessons() {
         d,
         me.id,
         me.id,
-        `Lesson booked: ${when(l)}${horseId ? ` with ${horseName(horseId)}` : ''}${notes.trim() ? ` — ${notes.trim()}` : ''}`,
+        `Lesson booked (${pickedStyle.toLowerCase()}): ${when(l)}${horseId ? ` with ${horseName(horseId)}` : ''}${notes.trim() ? ` — ${notes.trim()}` : ''}`,
         false,
       );
     });
     setChosen(undefined);
     setNotes('');
+    setStyle(undefined);
   };
 
   const cancel = (l: Lesson) =>
@@ -303,9 +371,10 @@ function OwnerLessons() {
 
   return (
     <Screen>
+      <Tip screen="lessons" />
       <Card tone="moss" style={{ marginBottom: space.lg }}>
         <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>
-          30-minute lessons · {money(db.yard.lessonPrice)}
+          Flat and jumping lessons · {money(db.yard.lessonPrice)} per 30 minutes
         </Text>
         <Small>
           With {db.yard.instructor || 'the yard'} in the {db.yard.lessonArena.toLowerCase()}. Added to your next invoice.
@@ -319,9 +388,9 @@ function OwnerLessons() {
               <ListItem
                 key={l.id}
                 last={i === mine.length - 1}
-                title={`${relativeDay(l.date)} · ${lessonLabel(l.time)}`}
+                title={`${relativeDay(l.date)} · ${lessonLabel(l.time, l.minutes)}`}
                 subtitle={
-                  [horseName(l.booking!.horseId), l.booking!.notes].filter(Boolean).join(' · ') ||
+                  [l.booking!.style, horseName(l.booking!.horseId), l.booking!.notes].filter(Boolean).join(' · ') ||
                   formatDate(l.date, { year: true })
                 }
                 right={<Button small variant="secondary" label="Cancel" onPress={() => cancel(l)} />}
@@ -355,7 +424,10 @@ function OwnerLessons() {
                 <Pressable
                   key={l.id}
                   disabled={taken}
-                  onPress={() => setChosen(sel ? undefined : l.id)}
+                  onPress={() => {
+                    setChosen(sel ? undefined : l.id);
+                    setStyle(undefined);
+                  }}
                   style={{
                     width: '31.5%',
                     paddingVertical: 12,
@@ -383,7 +455,7 @@ function OwnerLessons() {
                       color: sel ? colors.cream : yours ? colors.forest : colors.faint,
                     }}
                   >
-                    {yours ? 'Your lesson' : taken ? 'Booked' : '30 min · free'}
+                    {yours ? 'Your lesson' : taken ? 'Booked' : `${l.minutes ?? 30} min · ${styleText(l)}`}
                   </Text>
                 </Pressable>
               );
@@ -395,11 +467,20 @@ function OwnerLessons() {
       {lesson && (
         <Section title="Your booking">
           <Card>
-            <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.ink }}>{lessonLabel(lesson.time)}</Text>
+            <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.ink }}>
+              {lessonLabel(lesson.time, lesson.minutes)}
+            </Text>
             <Body muted>
-              {formatDate(lesson.date, { year: true })} · {money(db.yard.lessonPrice)}
+              {formatDate(lesson.date, { year: true })} · {lesson.minutes ?? 30} minutes ·{' '}
+              {money(lessonCost(db.yard.lessonPrice, lesson.minutes))}
             </Body>
             <Spacer h={space.md} />
+            <Small style={{ marginBottom: space.sm }}>Flat or jumping?</Small>
+            <Row style={{ flexWrap: 'wrap', marginBottom: space.sm }} gap={space.lg}>
+              {LESSON_STYLES.filter((st) => offeredStyles.includes(st)).map((st) => (
+                <Checkbox key={st} label={st} value={pickedStyle === st} onChange={(v) => setStyle(v ? st : undefined)} />
+              ))}
+            </Row>
             {horses.length > 1 && (
               <Chips
                 label="Horse"
@@ -414,7 +495,8 @@ function OwnerLessons() {
               onChangeText={setNotes}
               placeholder="e.g. Canter transitions, jumping a course"
             />
-            <Button icon="check" label={`Book ${lesson.time} lesson`} onPress={book} />
+            <Button icon="check" label={`Book ${lesson.time} lesson`} onPress={book} disabled={!pickedStyle} />
+            {!pickedStyle && <Small style={{ marginTop: space.xs }}>Tick flat or jumping to book.</Small>}
           </Card>
         </Section>
       )}

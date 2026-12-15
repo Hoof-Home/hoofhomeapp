@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
 import { Diary, agendaFor } from '@/components/shared';
@@ -12,6 +13,7 @@ export default function YardDiary() {
   const staff = me.role === 'staff';
   return (
     <Screen>
+      <Tip screen="diary" />
       <Diary
         items={agendaFor(db, { yardView: staff ? 'staff' : 'yard' })}
         onRequests={(date) => router.push({ pathname: '/requests', params: { date } })}

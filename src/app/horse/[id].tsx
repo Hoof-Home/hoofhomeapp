@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
@@ -20,6 +21,8 @@ import {
   Spacer,
   Title,
   confirm,
+  Checkbox,
+  Eyebrow,
 } from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { useMe, useStore } from '@/data/store';
@@ -31,7 +34,15 @@ import { on } from '@/data/features';
 import { MoveHorse } from '@/components/MoveHorse';
 import { Arranged } from '@/components/Arranged';
 
-export const CONTACT_KINDS: { key: ContactKind; label: string; icon: 'plus-circle' | 'tool' | 'activity' }[] = [
+export // The visits the profile shows the last date for.
+const PAPERWORK = [
+  ['induction', 'Yard induction done'],
+  ['contract', 'Livery contract signed'],
+] as const;
+
+const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
+
+const CONTACT_KINDS: { key: ContactKind; label: string; icon: 'plus-circle' | 'tool' | 'activity' }[] = [
   { key: 'vet', label: 'Vet', icon: 'plus-circle' },
   { key: 'farrier', label: 'Farrier', icon: 'tool' },
   { key: 'physio', label: 'Physio', icon: 'activity' },
@@ -55,6 +66,7 @@ export default function HorseProfile() {
   if (!horse) {
     return (
       <Screen>
+        <Tip screen="horse" />
         <Empty text="This horse isn't on the yard any more." />
       </Screen>
     );
@@ -158,6 +170,38 @@ export default function HorseProfile() {
           )}
         </View>
         {moving && <MoveHorse horseId={horse.id} onClose={() => setMoving(false)} />}
+
+        {/* Paperwork for a new arrival: only the yard owner sees and ticks it. */}
+        {me.role === 'yard' && (
+          <Card style={{ marginBottom: space.xl }}>
+            <Eyebrow style={{ marginBottom: space.sm }}>Paperwork</Eyebrow>
+            {PAPERWORK.map(([key, label]) => {
+              const done = horse.paperwork?.[key];
+              const by = done && db.users.find((u) => u.id === done.by);
+              return (
+                <View key={key}>
+                  <Checkbox
+                    label={label}
+                    value={!!done}
+                    onChange={(v) =>
+                      mutate((d) => {
+                        const h = d.horses.find((x) => x.id === horse.id);
+                        if (!h) return;
+                        h.paperwork = { ...h.paperwork, [key]: v ? { at: today(), by: me.id } : undefined };
+                      })
+                    }
+                  />
+                  {done && (
+                    <Small style={{ marginTop: -6, marginBottom: space.sm, marginLeft: 32 }}>
+                      Ticked {formatDate(done.at)}
+                      {by ? ` by ${by.name}` : ''}
+                    </Small>
+                  )}
+                </View>
+              );
+            })}
+          </Card>
+        )}
 
         {/* Vet care */}
         {horse.underVetCare ? (
@@ -314,15 +358,16 @@ export default function HorseProfile() {
                 >
                   <Card style={{ paddingVertical: 0, marginBottom: space.sm }}>
                     {[
+                      // A horse's emergency contact is its owner; if they can't be reached, the owner's next of kin.
                       {
                         key: 'horse',
                         title: 'Emergency contact for ' + horse.name,
-                        e: horse.emergency,
-                        extra: horse.emergency?.canAuthoriseVet ? 'Can agree vet treatment' : '',
+                        e: horseOwner ? { name: horseOwner.name, phone: horseOwner.phone, relation: 'Owner' } : undefined,
+                        extra: '',
                       },
                       {
                         key: 'owner',
-                        title: `${horseOwner?.name.split(' ')[0] ?? 'Owner'}'s emergency contact`,
+                        title: `${horseOwner?.name.split(' ')[0] ?? 'Owner'}'s next of kin`,
                         e: horseOwner?.emergency,
                         extra: '',
                       },
@@ -432,6 +477,55 @@ export default function HorseProfile() {
                       ))}
                     </Card>
                   )}
+                </Section>
+              ),
+            },
+            {
+              key: 'lastseen',
+              title: 'Last seen',
+              node: (
+                <Section
+                  title="Last seen"
+                  action={canEdit ? { label: 'Add a visit', onPress: () => record('visit') } : undefined}
+                >
+                  <Card style={{ paddingVertical: 4 }}>
+                    {LAST_SEEN.filter((k) => k !== 'Vaccinations' || !staff).map((k, i, all) => {
+                      // The latest date it happened (on or before today), and the next one booked.
+                      let last: string | undefined;
+                      let next: string | undefined;
+                      if (k === 'Vaccinations') {
+                        last = horse.vaccinations
+                          .map((v) => v.date)
+                          .filter((d) => d <= t)
+                          .sort()
+                          .pop();
+                      } else {
+                        const mine = db.visits.filter((v) => v.horseId === horse.id && v.kind === k);
+                        last = mine
+                          .map((v) => v.date)
+                          .filter((d) => d <= t)
+                          .sort()
+                          .pop();
+                        next = mine
+                          .map((v) => v.date)
+                          .filter((d) => d > t)
+                          .sort()[0];
+                      }
+                      return (
+                        <KeyValue
+                          key={k}
+                          label={k}
+                          value={[
+                            last ? formatDate(last, { weekday: false, year: true }) : 'Not recorded',
+                            next ? `next ${formatDate(next, { weekday: false })}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          last={i === all.length - 1}
+                        />
+                      );
+                    })}
+                  </Card>
                 </Section>
               ),
             },
@@ -576,7 +670,7 @@ export default function HorseProfile() {
                       />
                       <ListItem
                         last
-                        title="Owner's emergency contact"
+                        title="Owner's next of kin"
                         subtitle={emergencyLabel(owner.emergency, owner.emergencyContact) || 'Not given'}
                       />
                     </Card>

@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { notifyRequestOutcome } from '@/data/notify';
-import { setYardNote } from '@/data/requests';
+import { acceptRequest, requestStatusForOwner, setYardNote } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import { careLabel, formatDate, horseWhere, isYardSide, relativeDay } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -35,7 +35,9 @@ export default function RequestScreen() {
   const owner = db.users.find((u) => u.id === r.ownerId);
   const first = owner?.name.split(' ')[0] ?? 'the owner';
   const what = care ? careLabel(care) : (db.services.find((s) => s.id === service!.serviceId)?.name ?? 'Extra service');
-  const status = care ? (care.status === 'Sent' ? 'Waiting' : care.status) : service!.status;
+  const raw = care ? care.status : service!.status;
+  const status = yardSide ? (raw === 'Sent' || raw === 'Requested' ? 'New' : raw) : requestStatusForOwner(raw);
+  const pending = raw === 'Sent' || raw === 'Requested';
   const tone = status === 'Done' ? 'moss' : status === 'Not done' ? 'rose' : 'saddle';
   const handler = care?.handledBy ? db.users.find((u) => u.id === care.handledBy)?.name : undefined;
 
@@ -73,7 +75,10 @@ export default function RequestScreen() {
         {yardSide && <KeyValue label="From" value={owner?.name} />}
         {care && <KeyValue label="Sent" value={when(care.at)} />}
         {service?.notes && <KeyValue label="Notes" value={service.notes} />}
-        {care && care.status !== 'Sent' && (
+        {care?.acceptedBy && (
+          <KeyValue label="Accepted by" value={db.users.find((u) => u.id === care.acceptedBy)?.name ?? 'The yard'} />
+        )}
+        {care && (care.status === 'Done' || care.status === 'Not done') && (
           <KeyValue
             label={care.status === 'Done' ? 'Done by' : 'Marked not done by'}
             value={[handler, when(care.handledAt)].filter(Boolean).join(' · ')}
@@ -81,6 +86,11 @@ export default function RequestScreen() {
           />
         )}
 
+        {yardSide && pending && (
+          <Row style={{ marginTop: space.md }}>
+            <Button icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
+          </Row>
+        )}
         {yardSide && care && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
             {care.status !== 'Done' && <Button small icon="check" label="Done" onPress={() => answer('Done')} />}
@@ -97,14 +107,14 @@ export default function RequestScreen() {
         )}
         {yardSide && service && service.status !== 'Done' && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-            {me.role === 'yard' && service.status === 'Requested' && (
-              <Button small variant="secondary" label="Confirm" onPress={() => setService('Confirmed')} />
-            )}
             <Button small icon="check" label="Mark done" onPress={() => setService('Done')} />
           </Row>
         )}
-        {!yardSide && care?.status === 'Sent' && (
-          <Small style={{ marginTop: space.md }}>The yard will let you know when it's done.</Small>
+        {!yardSide && pending && (
+          <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it's done.</Small>
+        )}
+        {!yardSide && raw === 'Accepted' && (
+          <Small style={{ marginTop: space.md }}>The yard has accepted this and will let you know when it's done.</Small>
         )}
       </Card>
       {yardSide && (

@@ -24,11 +24,26 @@ import {
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import { makeCode } from '@/data/yards';
-import { checklistSummary, confirmRemove } from '@/components/people';
+import { StaffInvite, checklistSummary, confirmRemove } from '@/components/people';
+import { Support } from '@/components/help';
+import { QuietHours } from '@/components/QuietHours';
+import { Subscription } from '@/components/Subscription';
+import { newSetupFee } from '@/data/billing';
 import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
-export const SETTINGS_TABS = ['About', 'Users', 'Livery Types', 'Barns', 'Turnout', 'Lessons', 'Services'] as const;
+export const SETTINGS_TABS = [
+  'About',
+  'Users',
+  'Livery Types',
+  'Barns',
+  'Turnout',
+  'Lessons',
+  'Services',
+  'Notifications',
+  'Subscription',
+  'Support',
+] as const;
 type Tab = (typeof SETTINGS_TABS)[number];
 
 /** A row of tabs along the top of the settings page; scrolls sideways on narrow phones. */
@@ -263,7 +278,7 @@ const ACCESS = {
 
 /** Everyone at the yard: change a person's access level, add people and remove them. */
 /** The code horse owners type in to join this yard: shown big, shareable, and changeable by the yard owner. */
-function JoiningCode() {
+export function JoiningCode() {
   const { db, yards, accounts, setYardCode } = useStore();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(db.yard.code);
@@ -445,6 +460,7 @@ function Users() {
   return (
     <>
       <JoiningCode />
+      <StaffInvite db={db} />
       <ChecklistSettings />
       <Small style={{ marginBottom: space.md }}>
         Choose each person's access level. Only you, the yard owner, can change these.
@@ -535,7 +551,14 @@ function Users() {
               return;
             }
             mutate((d) => {
-              d.users.push({ id: uid('u'), name, email: person.email.trim(), phone: person.phone.trim(), role: person.role });
+              d.users.push({
+                id: uid('u'),
+                name,
+                email: person.email.trim(),
+                phone: person.phone.trim(),
+                role: person.role,
+                setupFee: person.role === 'owner' ? newSetupFee() : undefined,
+              });
             });
             setPerson({ name: '', email: '', phone: '', role: 'owner' });
             setProblem('');
@@ -551,7 +574,7 @@ function Users() {
 }
 
 /** Add and remove barns. */
-function Barns() {
+export function Barns() {
   const { db, mutate } = useStore();
   const [barnName, setBarnName] = useState('');
   const barns = barnsOf(db);
@@ -725,6 +748,15 @@ function YardSettings() {
               Extras you charge for. They fill in invoices with one tap; ones marked “owners can request” appear for owners.
             </Small>
             <ServicePrices />
+          </>
+        )}
+        {tab === 'Notifications' && <QuietHours />}
+        {tab === 'Subscription' && <Subscription />}
+        {tab === 'Support' && (
+          <>
+            <Support />
+            <Spacer h={space.md} />
+            <Button variant="secondary" icon="help-circle" label="How to use & FAQs" onPress={() => router.push('/help')} />
           </>
         )}
         <Spacer h={space.xl} />

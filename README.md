@@ -16,6 +16,10 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Each yard has its own horses, stables, diary, invoices and people. Nobody sees another yard's data.
 - Each yard has a yard code (e.g. `WILLOWBROOK`). Horse owners create an account and enter the code to join. The yard owner shares the code from *Settings → Users*, and can change it or have one made up at any time. People already in the yard stay; the old code stops working for new sign-ups. Codes are unique and not case sensitive.
 - The yard owner gets a notification when someone joins.
+- **Staff invite:** staff join with a separate staff code. The yard owner shares it from *Settings → Users* (or during yard set-up) with "Share staff invite".
+- **Set-up guides:** a new yard owner is taken through their yard, barns and stables, staff, billing, services and the horse owners' code. A new horse owner is taken through their horse: details, feeding, bedding and turnout, health (vaccination, farrier, vet), tack and quirks, and their own mobile and next of kin. Until it's complete they get a reminder once a day.
+- **How-to tips:** people new to the app see a short pop-up the first time they open each main screen (they can turn them off). *My profile → Help & support* has the how-to guide, FAQs and a contact form.
+- **Support:** *Settings → Support* (and Help & support for everyone) sends a message to Hoof & Home with the type of issue, using the email from the person's profile.
 - Anyone can set up a new yard when they sign up. It starts with one barn of ten stables, the usual price list and its own code.
 - One person can be in more than one yard (say, a horse at two yards). They switch between them under *My profile → Your yards*, or add another with *Join another yard*.
 - Horse owners and staff can leave a yard from *My profile → Leave yard*; the yard owner is told. The yard owner can remove anyone, from *Settings → Users* or the owner's page. Either way, that person's horses come off the yard's list with their care records, and their invoices stay in Billing under their name.
@@ -33,7 +37,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Book vet, farrier, physio, dentist and saddler visits.
 - Flag a horse as **under vet care**, with care instructions. The yard team sees this flag everywhere.
 - See in the diary when an arena is unavailable (hired out, maintenance). Horse owners don't book arenas.
-- Book 30-minute lessons in the indoor arena. Times other people have booked show as taken. Pick a day, choose any open time on the hour or half past, choose a horse and add a note. You can cancel later, and the yard is told either way.
+- Book lessons (30, 45 or 60 minutes, as the yard sets them) and tick flat or jumping. Times other people have booked show as taken. Pick a day and time, choose a horse and add a note. You can cancel later, and the yard is told either way.
 - Request extra services, such as rug changes, clipping or holding for the farrier.
 - Message the yard team. A ticker at the top of Home shows the latest notices; tap it for the noticeboard page.
 - Feeding: hay and haylage are tick boxes (a horse can have both), plus how much.
@@ -43,6 +47,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Tack & rugs includes the horse's peg number, which owners can update.
 - Contacts: each horse has its own vet, farrier and physio, with tap-to-call numbers. Staff can see them.
 - Livery, barn, stable and turnout field are set by the yard owner only; owners see them read-only.
+- Requests show as **Pending** until the yard owner or staff accept them, then Accepted, then Done or Not done.
 - Tell the yard: ask for full livery for the day, the horse to be kept in, to be ready for the farrier, a haynet in the morning or evening, or something else (a short note). The owner is told when the yard marks it done or not done.
 - Notifications (bell on the home screen, and pushed to the phone): new lesson times to book, answers to requests, and vaccination reminders 30 and 14 days before a booster is due, 48 and 24 hours before, then every day while it's overdue.
 - See their account: a running statement of invoices and payments, with the balance after each.
@@ -53,22 +58,28 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Yard view with a stable map grouped by barn, turnout fields (including resting fields), turnout routines and livery clients.
 - Message one owner, or several or all of them at once. Each person receives it in their own private conversation.
 - Post updates to the noticeboard page (pinned or not). A ticker at the top of Today cycles through the latest.
-- Add yard events (competitions, clinics, socials, yard closures) to the diary, with an optional announcement to everyone.
+- Add yard events to the diary, with a start and end time, an optional arena (which then shows as booked in the arena diary) and an optional announcement to everyone. Add your own event types or rename them.
+- Calendars: tap the month name (or "Month view") to open the whole month.
+- Horse profile: a **Last seen** section with the last farrier, dentist, physio, saddle fitter and vaccination dates. Adding a newer vaccination clears the older one's overdue warning.
+- **Paperwork** on each horse's page: tick "Yard induction done" and "Livery contract signed". It records who ticked it and when. Only the yard owner sees it.
 - Owner requests (Tell the yard and extra services) show in the diary under "Requests" on the day they're for, listing every horse's requests with who sent them and whether they're waiting, done or not done. Tap one to open that request, with Done / Not done. Staff see the same list, and horse owners see their own requests in their diary.
 - Owner requests list (yard owner and staff): open "Today's requests" on Today, or "Tick off & add notes" in the diary, to see every request for a day. Tick each one when it's done (the owner is told), untick it if it still needs doing, and add a yard note that only the yard owner and staff can see.
 - Arenas (indoor, outdoor and isolation): block hours as hired out, maintenance or yard use, with details. The lesson arena shows lesson times.
-- Lesson diary: tap half-hour times to offer them as lessons, repeat a day's times weekly for the next 4 weeks, and see who has booked. Cancelling a booked lesson messages the owner.
+- Lesson diary: choose the lesson length (30, 45 or 60 minutes) and whether they're for flat, jumping or both, then tap times to offer them as lessons, repeat a day's times weekly for the next 4 weeks, and see who has booked. Cancelling a booked lesson messages the owner.
 - Raise invoices. Livery charges come from your monthly livery prices, and requested services and booked lessons can be pulled straight in. Then send the invoice and record payments.
 - **Invoice everyone** (Billing): one invoice per horse owner for the month, with each horse's livery and any extras and lessons not yet billed. Change a horse's days if it arrived or left part way through and the price is worked out from the monthly fee. Untick anyone to leave them out, set the invoice and due dates, then send them all or save them as drafts to check. Owners already invoiced for that month are skipped.
 - **Automatic monthly invoices:** choose the day of the month, when payment is due (7, 14, 28 or 30 days), and whether they go straight to owners or wait as drafts for you. You get a notification either way. In this demo the run happens when the app is next opened on or after that day; with a server it runs at the start of the day.
-- **Part month** on a single invoice: enter the days to charge for a horse and the app works out the livery.
+- **Part month** on a single invoice or in Invoice everyone: enter the days to charge for a horse and the app works out the livery, or enter your own daily charge.
+- **Edit invoices** after sending, to fix mistakes. The owner is told it was updated.
 - Owners get a push notification as soon as an invoice is sent to them, as well as a note in their messages.
 - See a running tally for each owner and the total owed to the yard, in Billing (the Today screen keeps money off it).
 - Opening lesson times notifies every horse owner (times added in one go are sent as one notification).
-- Yard settings has tabs: About, Livery Types, Barns, Turnout (fields), Lessons and Services.
+- Yard settings has tabs: About, Users, Livery Types, Barns, Turnout (fields), Lessons, Services, Notifications, Subscription and Support.
+- **Quiet hours** (*Settings → Notifications*): choose times (e.g. 21:00 to 07:00) when nothing pops up on your phone. Notifications still go in your inbox.
+- **Subscription** (*Settings → Subscription*): a one-off fee for the yard, then £2.99 for each new livery (horse owner) who joins. The livery fee is added to that owner's first invoice as "Hoof & Home set-up fee", so the yard passes it on. Horse owners already at the yard aren't charged. Prices are set in `src/data/plan.ts`.
 - Horses tab (yard owner and staff): every horse on the yard, searchable by horse or owner, filtered by barn or vet care; tap to open the profile.
 - Needs attention: Today shows just the count; tap it for the full list (owner requests with Done / Not done, overdue vaccinations, service requests and payments to confirm).
-- Usage reports: the number of horses on hay, haylage, straw, shavings and other bedding, filtered by barn. Tap a count to list those horses; tap a horse to open it. CSV export for ordering.
+- Reports: total horses, with mares and geldings; the number of horses on hay, haylage, straw, shavings and other bedding, filtered by barn. Tap a count to list those horses; tap a horse to open it. CSV export for ordering.
 - Users: the yard owner adds people and sets each one's access (Horse owner or Staff) from the Users tab in settings. Horse owners only ever see and edit their own horses and invoices.
 - Barns: type the number of stables in each barn and they're numbered for you; pick each horse's stable from a drop-down.
 - Pay now: owners pay an invoice by card (the yard's own payment link, or a demo card payment) or by bank transfer using the yard's details, then tap "I've sent the payment" so the yard is told and can confirm it.
@@ -76,13 +87,13 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Farrier: horse owners get a push notification when a farrier visit is booked and again the day before. Owners pay the farrier direct and upload a screenshot of the payment on the visit, which the yard owner and staff can see. Screenshots are deleted 4 days after the appointment.
 - Arrange sections: the yard owner and staff can move the sections of a horse profile up or down ("Arrange sections" at the bottom), and everyone can do the same on their home page. Each person's order is saved for them.
 - Getting around: the bar of tabs at the bottom stays on every page, with the tab you're working under highlighted. On Today, the Vet care box opens the horse when only one is under vet care, or the Horses list filtered to vet care.
-- Emergency contacts: each owner has one, and each horse has its own (with whether they can agree vet treatment), shown with tap-to-call on the horse's page.
+- Emergency contacts: a horse's emergency contact is its owner, and each owner adds a next of kin for when they can't be reached. Both show with tap-to-call on the horse's page.
 - Pricing: one page for livery prices (Full, Part, DIY and more), the lesson price and a price list by category (Clipping: Full, Hunter and Trace Clip; Grooming: Tidy up & Trim; extras). Invoices add any item with one tap, and items marked "owners can request" show up for owners.
 - Features: switch parts of the app on or off for the yard (lessons, arena diary, owner requests, extra services, invoices, messaging, noticeboard, events, vaccination reminders). Anything switched off disappears for everyone, and nothing is deleted.
 - Settings: yard details, barns, arenas and opening hours, instructor and lesson arena.
 
 **Yard staff**
-- Open any livery's contact page (phone, email, emergency contact, horses) and call or email them. Billing, the checklist and removing people stay with the yard owner.
+- Open any livery's contact page (phone, email, next of kin, horses) and call or email them. Billing, the checklist and removing people stay with the yard owner.
 - See the turnout plan: each field with the horses that go in it and when, for winter or summer, and the horses with no field yet.
 - The same Today, Yard and Diary screens, and full horse care details. Staff can't see passports, vaccinations, billing or messages, and can't plan lessons, arenas or events.
 - Answer owner requests with Done / Not done, and post noticeboard updates.
@@ -139,5 +150,6 @@ Checks: `npm run typecheck`.
 1. **Real accounts and shared data.** Right now each device keeps its own copy of the data, so yard codes only work on one device. Connect a backend such as [Supabase](https://supabase.com), which provides sign-in with passwords, a database and file storage for passport photos and has a free tier. Each yard becomes its own set of records, guarded so people only reach the yards they belong to, and joining by code becomes a server call. All data access goes through `src/data/store.tsx` (with the yard rules in `src/data/yards.ts`), so that's where the backend gets connected.
 2. **Invite links.** A link that fills in the yard code for the horse owner.
 3. **Push from a server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. With the backend, the same rules run on the server and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
-4. **Online payments.** For example Stripe or GoCardless, so invoices can be paid in the app.
-5. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).
+4. **Online payments.** For example Stripe or GoCardless, so invoices can be paid in the app, and so the Hoof & Home subscription takes a real card payment (it's a demo button for now).
+5. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, a placeholder for now), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
+6. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

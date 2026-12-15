@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DB, Horse } from '@/data/types';
 import {
   addDays,
   careLabel,
+  eventTime,
   formatDate,
   horseBarn,
   horseWhere,
@@ -23,6 +24,7 @@ import { colors, fonts, radius, space } from '@/theme';
 
 import { Body, Card, Empty, Eyebrow, Heading, HorseAvatar, Icon, IconName, ListItem, Pill, Row, Small, Title } from './ui';
 import { on } from '@/data/features';
+import { requestStatusForOwner } from '@/data/requests';
 
 /* ---------- Brand header for the home tabs ---------- */
 
@@ -164,9 +166,18 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `e-${e.id}`,
       date: e.date,
       sortKey: e.time ?? '00:00',
-      icon: e.kind === 'Competition' ? 'award' : e.kind === 'Clinic' ? 'book-open' : e.kind === 'Social' ? 'coffee' : 'flag',
+      icon:
+        e.kind === 'Competition'
+          ? 'award'
+          : e.kind === 'Clinic'
+            ? 'book-open'
+            : e.kind === 'Social'
+              ? 'coffee'
+              : e.kind === 'Yard'
+                ? 'flag'
+                : 'calendar',
       title: e.title,
-      subtitle: [e.kind, e.time, e.location].filter(Boolean).join(' · '),
+      subtitle: [e.kind, eventTime(e), e.arena, e.location !== e.arena ? e.location : undefined].filter(Boolean).join(' · '),
       tone: 'saddle',
       onPress: () => router.push(`/event/${e.id}`),
     });
@@ -228,7 +239,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       date: l.date,
       sortKey: l.time,
       icon: 'user-check',
-      title: `Lesson · ${lessonLabel(l.time)}`,
+      title: `Lesson · ${lessonLabel(l.time, l.minutes)}${l.booking?.style ? ` · ${l.booking.style}` : ''}`,
       subtitle: [opts.ownerId ? db.yard.instructor : who, horseName(l.booking.horseId)].filter(Boolean).join(' · '),
       tone: 'forest',
       onPress: opts.yardView === 'staff' ? undefined : () => router.push({ pathname: '/lessons', params: { date: l.date } }),
@@ -249,7 +260,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
-        r.status === 'Sent' ? 'Waiting' : r.status,
+        opts.ownerId ? requestStatusForOwner(r.status) : r.status === 'Sent' ? 'New' : r.status,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,
       ]
         .filter(Boolean)
@@ -447,6 +458,108 @@ export function MonthCalendar({
   );
 }
 
+/** One week (Monday to Sunday) around the chosen day, with the month name to tap for the whole month. */
+export function WeekCalendar({
+  selected,
+  onSelect,
+  marked,
+}: {
+  selected: string;
+  onSelect: (d: string) => void;
+  marked: Record<string, string[]>;
+}) {
+  const [open, setOpen] = useState(false);
+  const sel = parseDate(selected);
+  const monday = addDays(selected, -((sel.getDay() + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const t = today();
+  if (open)
+    return (
+      <View>
+        <MonthCalendar
+          selected={selected}
+          onSelect={(d) => {
+            onSelect(d);
+            setOpen(false);
+          }}
+          marked={marked}
+        />
+        <Pressable
+          onPress={() => setOpen(false)}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={{ alignSelf: 'center', marginTop: 6 }}
+        >
+          <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>Show one week</Small>
+        </Pressable>
+      </View>
+    );
+  return (
+    <Card style={{ padding: space.md }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+        <Pressable
+          onPress={() => onSelect(addDays(selected, -7))}
+          hitSlop={10}
+          style={{ padding: 6 }}
+          accessibilityLabel="Previous week"
+        >
+          <Icon name="chevron-left" color={colors.forest} />
+        </Pressable>
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Open month view" hitSlop={8}>
+          <Row gap={6}>
+            <Heading>
+              {MONTHS_LONG[sel.getMonth()]} {sel.getFullYear()}
+            </Heading>
+            <Icon name="chevron-down" size={18} color={colors.forest} />
+          </Row>
+        </Pressable>
+        <Pressable
+          onPress={() => onSelect(addDays(selected, 7))}
+          hitSlop={10}
+          style={{ padding: 6 }}
+          accessibilityLabel="Next week"
+        >
+          <Icon name="chevron-right" color={colors.forest} />
+        </Pressable>
+      </Row>
+      <View style={{ flexDirection: 'row' }}>
+        {week.map((d, i) => {
+          const isSel = d === selected;
+          return (
+            <Pressable key={d} onPress={() => onSelect(d)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
+              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11, color: colors.faint }}>
+                {['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}
+              </Text>
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  marginTop: 4,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isSel ? colors.forest : 'transparent',
+                  borderWidth: d === t && !isSel ? 1 : 0,
+                  borderColor: colors.forest,
+                }}
+              >
+                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: isSel ? colors.cream : colors.ink }}>
+                  {parseDate(d).getDate()}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 2, height: 6, marginTop: 2 }}>
+                {(marked[d] ?? []).slice(0, 3).map((col, j) => (
+                  <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
+                ))}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
 export function markedDays(items: AgendaItem[]): Record<string, string[]> {
   const col = { moss: colors.forestSoft, saddle: colors.saddle, rose: colors.rose, oat: colors.faint, forest: colors.forest };
   const out: Record<string, string[]> = {};
@@ -477,7 +590,7 @@ export function Diary({
   const dayRequests = items.filter((i) => i.date === day && i.group === 'requests');
   return (
     <>
-      <MonthCalendar selected={day} onSelect={setDay} marked={marked} />
+      <WeekCalendar selected={day} onSelect={setDay} marked={marked} />
       <Row style={{ marginTop: space.md, marginBottom: space.lg, flexWrap: 'wrap' }}>{actions}</Row>
       <Eyebrow style={{ marginBottom: space.sm }}>
         {relativeDay(day) === formatDate(day) ? formatDate(day) : `${relativeDay(day)} · ${formatDate(day)}`}
@@ -538,43 +651,79 @@ export function DayStrip({
   marked?: Record<string, number>; // date -> count shown as a small figure
   markLabel?: string;
 }) {
+  const [month, setMonth] = useState(false);
   const list = Array.from({ length: days }, (_, i) => addDays(today(), i));
+  const dots = Object.fromEntries(
+    Object.entries(marked)
+      .filter(([, n]) => n > 0)
+      .map(([d]) => [d, [colors.saddle]]),
+  );
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }}
-    >
-      {list.map((d) => {
-        const sel = d === value;
-        const n = marked[d] ?? 0;
-        return (
-          <Pressable
-            key={d}
-            onPress={() => onChange(d)}
-            style={{
-              width: 56,
-              paddingVertical: 8,
-              alignItems: 'center',
-              borderRadius: radius.md,
-              backgroundColor: sel ? colors.forest : colors.paper,
-              borderWidth: 0.5,
-              borderColor: sel ? colors.forest : colors.stone,
-            }}
-          >
-            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11, color: sel ? colors.cream : colors.muted }}>
-              {formatDate(d).split(' ')[0]}
-            </Text>
-            <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: sel ? colors.cream : colors.ink }}>
-              {parseDate(d).getDate()}
-            </Text>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, color: sel ? colors.cream : colors.saddle, height: 13 }}>
-              {n ? `${n} ${markLabel}` : ''}
-            </Text>
+    <>
+      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+        <Small style={{ fontFamily: fonts.sansMedium }}>
+          {MONTHS_LONG[parseDate(value).getMonth()]} {parseDate(value).getFullYear()}
+        </Small>
+        <Pressable onPress={() => setMonth(true)} accessibilityRole="button" hitSlop={8}>
+          <Row gap={4}>
+            <Icon name="calendar" size={14} color={colors.saddle} />
+            <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>Month view</Small>
+          </Row>
+        </Pressable>
+      </Row>
+      <Modal transparent visible={month} animationType="fade" onRequestClose={() => setMonth(false)}>
+        <Pressable
+          onPress={() => setMonth(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(27,53,38,0.45)', justifyContent: 'center', padding: space.lg }}
+        >
+          <Pressable style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+            <MonthCalendar
+              selected={value}
+              onSelect={(d) => {
+                onChange(d);
+                setMonth(false);
+              }}
+              marked={dots}
+            />
           </Pressable>
-        );
-      })}
-    </ScrollView>
+        </Pressable>
+      </Modal>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }}
+      >
+        {list.map((d) => {
+          const sel = d === value;
+          const n = marked[d] ?? 0;
+          return (
+            <Pressable
+              key={d}
+              onPress={() => onChange(d)}
+              style={{
+                width: 56,
+                paddingVertical: 8,
+                alignItems: 'center',
+                borderRadius: radius.md,
+                backgroundColor: sel ? colors.forest : colors.paper,
+                borderWidth: 0.5,
+                borderColor: sel ? colors.forest : colors.stone,
+              }}
+            >
+              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11, color: sel ? colors.cream : colors.muted }}>
+                {formatDate(d).split(' ')[0]}
+              </Text>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: sel ? colors.cream : colors.ink }}>
+                {parseDate(d).getDate()}
+              </Text>
+              <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, color: sel ? colors.cream : colors.saddle, height: 13 }}>
+                {n ? `${n} ${markLabel}` : ''}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </>
   );
 }
 

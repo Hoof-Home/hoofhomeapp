@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -36,6 +37,7 @@ export default function YardScreen() {
   const [q, setQ] = useState('');
   return (
     <Screen>
+      <Tip screen="yard" />
       <Row style={{ marginBottom: space.md }}>
         {(['Stables', 'Turnout', 'Liveries'] as const).map((t) => (
           <Chip key={t} label={t} active={tab === t} onPress={() => setTab(t)} />

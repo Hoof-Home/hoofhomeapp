@@ -80,7 +80,9 @@ export default function NotificationsScreen() {
                                 ? 'user-plus'
                                 : n.kind === 'left'
                                   ? 'user-minus'
-                                  : 'user-check'
+                                  : n.kind === 'setup'
+                                    ? 'clipboard'
+                                    : 'user-check'
                       }
                       size={16}
                       color={n.kind === 'vaccination' ? colors.rose : colors.forest}

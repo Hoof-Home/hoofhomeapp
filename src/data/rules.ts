@@ -1,4 +1,5 @@
 import { autoInvoices } from './billing';
+import { gapsText, setupGaps } from './setup';
 import { on } from './features';
 import { daysUntil, vaccineReminders } from './notify';
 import type { AppNotification, DB } from './types';
@@ -87,6 +88,32 @@ export function clearOldProofs(d: DB, now = today()): boolean {
   return changed;
 }
 
+/** New horse owners: a reminder each day until their horse's set-up is complete, then no more. */
+export function setupReminders(d: DB, now = today()): boolean {
+  let changed = false;
+  for (const u of d.users) {
+    if (u.role !== 'owner' || !u.setupDue) continue;
+    const gaps = setupGaps(d, u);
+    if (!gaps.length) {
+      u.setupDue = false;
+      changed = true;
+      continue;
+    }
+    const n = gaps.reduce((s, g) => s + g.missing.length, 0);
+    const horse = gaps.find((g) => g.horseId)?.label;
+    changed =
+      add(d, {
+        userId: u.id,
+        kind: 'setup',
+        key: `setup:${u.id}:${now}`,
+        title: horse ? `Finish setting up ${horse}` : `Add your horse to ${d.yard.name}`,
+        body: `${n} thing${n === 1 ? '' : 's'} left: ${gapsText(gaps)}. It only takes a few minutes.`,
+        href: '/setup/horse',
+      }) || changed;
+  }
+  return changed;
+}
+
 /** Runs every calendar rule. Returns true if anything changed. */
 export function dailyRules(d: DB, now = today()): boolean {
   let changed = false;
@@ -95,6 +122,7 @@ export function dailyRules(d: DB, now = today()): boolean {
   changed = invoiceReminders(d, now) || changed;
   changed = farrierNotices(d, now) || changed;
   changed = clearOldProofs(d, now) || changed;
+  changed = setupReminders(d, now) || changed;
   return changed;
 }
 

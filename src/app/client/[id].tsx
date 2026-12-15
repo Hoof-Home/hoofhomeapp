@@ -65,7 +65,7 @@ function Client() {
           <Card style={{ paddingVertical: 4 }}>
             <KeyValue label="Mobile" value={owner.phone} />
             <KeyValue label="Email" value={owner.email} />
-            <KeyValue label="Emergency" value={emergencyLabel(owner.emergency, owner.emergencyContact)} last />
+            <KeyValue label="Next of kin" value={emergencyLabel(owner.emergency, owner.emergencyContact)} last />
           </Card>
         </Section>
         {!staff && owner.role === 'owner' && (

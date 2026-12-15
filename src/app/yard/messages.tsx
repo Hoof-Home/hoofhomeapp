@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
@@ -21,6 +22,7 @@ function YardMessages() {
 
   return (
     <Screen>
+      <Tip screen="messages" />
       <Button icon="radio" label="Message all liveries" onPress={() => router.push('/broadcast')} />
       <Spacer h={space.lg} />
       <Card style={{ paddingVertical: 0 }}>

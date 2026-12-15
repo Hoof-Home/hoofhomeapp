@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 
@@ -29,6 +30,7 @@ export default function AllHorses() {
 
   return (
     <Screen>
+      <Tip screen="horses" />
       <SearchBox value={query} onChange={setQuery} placeholder="Search horses or owners" />
       <Chips options={[ALL, ...barnsOf(db), VET]} value={filter} onChange={setFilter} />
       <Small style={{ marginBottom: space.md }}>

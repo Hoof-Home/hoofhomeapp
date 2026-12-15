@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { Button, Card, Empty, ListItem, Pill, Row, Small, confirm } from '@/components/ui';
 import { on } from '@/data/features';
 import { notifyRequestOutcome, overdueVaccinations } from '@/data/notify';
-import { answerBooster, answerPaymentClaim, answerService } from '@/data/requests';
+import { acceptRequest, answerBooster, answerPaymentClaim, answerService } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import type { CareRequest, DB, Role } from '@/data/types';
 import {
@@ -26,7 +26,7 @@ export function attentionFor(db: DB, role: Role) {
   const t = today();
   const staff = role === 'staff';
   const asks = (on(db, 'requests') ? db.careRequests : [])
-    .filter((r) => r.status === 'Sent' && r.date <= addDays(t, 1))
+    .filter((r) => (r.status === 'Sent' || r.status === 'Accepted') && r.date <= addDays(t, 1))
     .sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1));
   const overdue =
     !staff && on(db, 'vaccineReminders')
@@ -73,10 +73,14 @@ export function AttentionList() {
                 {!!horseWhere(db, r.horseId) && <Small>{horseWhere(db, r.horseId)}</Small>}
                 <Small>From {o?.name ?? 'owner'}</Small>
               </View>
-              <Pill tone="saddle" label="Owner request" />
+              <Pill tone="saddle" label={r.status === 'Sent' ? 'New request' : 'Accepted'} />
             </Row>
             <Row style={{ marginTop: space.md }}>
-              <Button small icon="check" label="Done" onPress={() => answer(r, 'Done')} />
+              {r.status === 'Sent' ? (
+                <Button small icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
+              ) : (
+                <Button small icon="check" label="Done" onPress={() => answer(r, 'Done')} />
+              )}
               <Button
                 small
                 variant="secondary"

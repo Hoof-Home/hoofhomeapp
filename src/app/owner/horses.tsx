@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 
@@ -14,13 +15,14 @@ export default function MyHorses() {
   const horses = mine.filter((h) => matches(q, h.name, h.stableName));
   return (
     <Screen>
+      <Tip screen="horses" />
       {mine.length > 1 && <SearchBox value={q} onChange={setQ} />}
       {mine.length === 0 && <Empty icon="heart" text="Add your first horse to get started." />}
       {mine.length > 0 && !horses.length && <Small style={{ marginBottom: space.md }}>No horses match “{q.trim()}”.</Small>}
       {horses.map((h) => (
         <HorseCard key={h.id} horse={h} db={db} />
       ))}
-      <Button icon="plus" label="Add a horse" onPress={() => router.push('/horse/edit')} />
+      <Button icon="plus" label="Add a horse" onPress={() => router.push('/setup/horse?fresh=1')} />
     </Screen>
   );
 }

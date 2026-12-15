@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
@@ -28,6 +29,7 @@ function Billing() {
 
   return (
     <Screen>
+      <Tip screen="billing" />
       <BalanceCard amount={total} label="Owed to the yard" />
       <Spacer h={space.md} />
       <Button icon="layers" label="Invoice everyone" onPress={() => router.push('/invoice/run')} />

@@ -114,7 +114,7 @@ export function LiveryPrices() {
   );
 }
 
-/** The price of a 30-minute lesson. */
+/** The lesson price, per 30 minutes. */
 export function LessonPrice() {
   const { db, mutate } = useStore();
   return (
@@ -122,7 +122,7 @@ export function LessonPrice() {
       <Card style={{ paddingVertical: 0 }}>
         <PriceRow
           title="Lesson"
-          sub="Per 30 minutes"
+          sub="Per 30 minutes · 45 and 60-minute lessons cost more to match"
           price={db.yard.lessonPrice}
           onPrice={(n) =>
             mutate((d) => {

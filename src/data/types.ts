@@ -14,6 +14,14 @@ export type User = {
   layout?: Partial<Record<LayoutScreen, string[]>>;
   /** Checklist items the yard has ticked for this person, by item id: when and by whom. Only the yard side sees them. */
   checks?: Record<string, { at: string; by: string }>;
+  /** A horse owner who joined with the yard code: reminded daily until their horse's set-up is complete. */
+  setupDue?: boolean;
+  /** How-to tips: on for people who signed up in the app; the tips they've already seen. */
+  tips?: { on: boolean; seen: string[] };
+  /** The Hoof & Home set-up fee for a new livery: added once to this owner's first invoice. */
+  setupFee?: { amount: number; date: string; invoiceId?: string };
+  /** Quiet hours: no push notifications between these times (HH:MM), e.g. 21:00 to 07:00. They still go in the inbox. */
+  quiet?: { from: string; to: string };
 };
 
 /** A person's sign-in, which can belong to more than one yard (they have a User record, with a role, in each). */
@@ -64,7 +72,7 @@ export type TrainingEntry = {
   notes?: string;
 };
 
-export type VisitKind = 'Vet' | 'Farrier' | 'Physio' | 'Dentist' | 'Saddler' | 'Other';
+export type VisitKind = 'Vet' | 'Farrier' | 'Physio' | 'Dentist' | 'Saddle fitter' | 'Other';
 
 export type Visit = {
   id: string;
@@ -103,6 +111,8 @@ export type ContactKind = 'vet' | 'farrier' | 'physio';
 export type Horse = {
   id: string;
   ownerId: string;
+  /** Yard paperwork for a new arrival, ticked by the yard owner: when and by whom. */
+  paperwork?: Partial<Record<'induction' | 'contract', { at: string; by: string }>>;
   name: string;
   stableName?: string; // passport / show name
   breed: string;
@@ -151,7 +161,9 @@ export type Booking = {
   note?: string;
 };
 
-export type EventKind = 'Competition' | 'Clinic' | 'Social' | 'Yard';
+/** The yard's own list of event types; these four to start with. */
+export const DEFAULT_EVENT_KINDS = ['Competition', 'Clinic', 'Social', 'Yard'];
+export type EventKind = string;
 
 export type YardEvent = {
   id: string;
@@ -159,6 +171,8 @@ export type YardEvent = {
   kind: EventKind;
   date: string;
   time?: string;
+  endTime?: string; // HH:MM
+  arena?: string; // one of the yard's arenas
   location?: string;
   description?: string;
 };
@@ -210,7 +224,9 @@ export type CareRequest = {
   haynetPM: boolean;
   other?: string;
   at: string;
-  status: 'Sent' | 'Done' | 'Not done';
+  /** Sent: pending until the yard owner or staff accept it. */
+  status: 'Sent' | 'Accepted' | 'Done' | 'Not done';
+  acceptedBy?: string;
   /** Private note for the yard owner and staff; never shown to the horse owner. */
   yardNote?: string;
   handledBy?: string;
@@ -246,7 +262,9 @@ export type Invoice = {
   /** The month (YYYY-MM) this is the livery invoice for, when made by the monthly run. */
   period?: string;
   /** The requested services and lessons it billed, so deleting a draft frees them up again. */
-  sources?: { services: string[]; lessons: string[] };
+  sources?: { services: string[]; lessons: string[]; setupFee?: boolean };
+  /** When the yard owner last changed it after sending (YYYY-MM-DD). */
+  edited?: string;
 };
 
 export type Payment = {
@@ -268,6 +286,12 @@ export type YardPayment = {
 
 export type Yard = {
   id: string;
+  /** The code staff type in to join this yard as staff, from the invite the yard owner shares. */
+  staffCode?: string;
+  /** False while a new yard owner is still going through set-up. */
+  setupDone?: boolean;
+  /** The yard's Hoof & Home subscription: the one-off fee, and when it was paid. */
+  subscription?: { paid?: string; amount?: number };
   /** The code horse owners type in to join this yard. The yard owner can change it; it's unique across all yards. */
   code: string;
   name: string;
@@ -277,7 +301,9 @@ export type Yard = {
   arenaOpenHour: number;
   arenaCloseHour: number;
   liveryPrices: Record<LiveryType, number>; // monthly
-  lessonPrice: number; // per 30-minute lesson
+  lessonPrice: number; // per 30 minutes: a 45-minute lesson costs 1.5 times this
+  /** Length of new lessons, in minutes: 30, 45 or 60. */
+  lessonMinutes?: number;
   instructor: string;
   lessonArena: string; // lessons are always held here
   barns?: string[]; // e.g. Top Barn, Mews Stables, in the order the yard likes
@@ -285,6 +311,8 @@ export type Yard = {
   payment?: YardPayment; // how owners pay invoices
   /** Things the yard ticks off for each new horse owner: induction, contract signed… */
   checklist?: ChecklistItem[];
+  /** Types of yard event the yard owner can pick from, add to and rename. */
+  eventKinds?: string[];
   /** Monthly invoices made automatically on a set day. */
   autoInvoice?: AutoInvoice;
 };
@@ -294,7 +322,7 @@ export type Yard = {
 export type AppNotification = {
   id: string;
   userId: string;
-  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left';
+  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left' | 'setup';
   key: string; // stops the same reminder being sent twice
   title: string;
   body: string;
@@ -305,14 +333,23 @@ export type AppNotification = {
   dates?: string[]; // lesson alerts: the days that gained new times
 };
 
+export const LESSON_STYLES = ['Flat', 'Jumping'] as const;
+export type LessonStyle = (typeof LESSON_STYLES)[number];
+
 export type Lesson = {
   id: string;
   date: string; // YYYY-MM-DD
-  time: string; // HH:MM, minutes 00 or 30
+  time: string; // HH:MM
+  /** How long it is: 30, 45 or 60 minutes (30 for older lessons). */
+  minutes?: number;
+  /** What it's offered for: flatwork, jumping or both (both when not set). */
+  styles?: LessonStyle[];
   booking?: {
     ownerId: string;
     horseId?: string;
     notes?: string;
+    /** Flat or jumping, picked by the owner when booking. */
+    style?: LessonStyle;
     bookedAt: string; // ISO timestamp
     invoiced: boolean;
   };

@@ -1,9 +1,11 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 import { Text } from 'react-native';
 
 import { BalanceCard, LedgerList } from '@/components/shared';
 import { Body, Button, Card, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
+import { requestStatusForOwner } from '@/data/requests';
 import { balance, formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
@@ -19,6 +21,7 @@ function OwnerAccount() {
 
   return (
     <Screen>
+      <Tip screen="account" />
       <BalanceCard amount={balance(db, me.id)} label={`With ${db.yard.name}`} />
       <Spacer h={space.xl} />
 
@@ -62,7 +65,7 @@ function OwnerAccount() {
                     <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink, flex: 1 }}>
                       {s?.name} · {h?.name}
                     </Text>
-                    <Pill tone={r.status === 'Requested' ? 'saddle' : 'moss'} label={r.status} />
+                    <Pill tone={r.status === 'Requested' ? 'saddle' : 'moss'} label={requestStatusForOwner(r.status)} />
                   </Row>
                   <Small>
                     {formatDate(r.date)} · {s ? `${money(s.price)} ${s.unit}` : ''}

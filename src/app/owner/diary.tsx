@@ -1,3 +1,4 @@
+import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
 import { Diary, agendaFor } from '@/components/shared';
@@ -13,6 +14,7 @@ export default function OwnerDiary() {
   const items = agendaFor(db, { horseIds, ownerId: me.id });
   return (
     <Screen>
+      <Tip screen="diary" />
       <Diary
         items={items}
         upcoming

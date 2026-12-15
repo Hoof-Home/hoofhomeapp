@@ -57,8 +57,10 @@ export default function Profile() {
           <Field label="Mobile" keyboardType="phone-pad" value={form.phone} onChangeText={set('phone')} />
         </Section>
         {me.role === 'owner' && (
-          <Section title="Your emergency contact">
-            <Small style={{ marginBottom: space.md }}>Who the yard should call if they can't reach you.</Small>
+          <Section title="Your next of kin">
+            <Small style={{ marginBottom: space.md }}>
+              You're the emergency contact for your horses. If the yard can't reach you, they'll call your next of kin.
+            </Small>
             <Field label="Name" value={emergency.name} onChangeText={(v) => setEmergency({ ...emergency, name: v })} />
             <Field
               label="Phone"
@@ -87,7 +89,7 @@ export default function Profile() {
               onPress={() => router.push('/yard-settings?tab=Users')}
             />
             <Spacer h={space.md} />
-            <Button variant="secondary" icon="bar-chart-2" label="Usage reports" onPress={() => router.push('/reports')} />
+            <Button variant="secondary" icon="bar-chart-2" label="Reports" onPress={() => router.push('/reports')} />
             <Spacer h={space.md} />
             <Button variant="secondary" icon="tag" label="Pricing" onPress={() => router.push('/pricing')} />
             <Spacer h={space.md} />
@@ -95,6 +97,8 @@ export default function Profile() {
             <Spacer h={space.md} />
           </>
         )}
+        <Button variant="secondary" icon="help-circle" label="Help & support" onPress={() => router.push('/help')} />
+        <Spacer h={space.md} />
         <Section title="Your yards">
           <Card style={{ paddingVertical: 0, marginBottom: space.md }}>
             {myYards.map((y, i) => (

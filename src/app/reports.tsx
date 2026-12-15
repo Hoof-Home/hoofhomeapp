@@ -35,6 +35,13 @@ function Reports() {
     })),
     { label: 'Not set', horses: horses.filter((h) => !h.bedding?.length), detail: () => '' },
   ];
+  // Mares and geldings first, then any others the yard has.
+  const SEXES: Horse['sex'][] = ['Mare', 'Gelding', 'Stallion', 'Filly', 'Colt'];
+  const bySex: Group[] = SEXES.map((x) => ({
+    label: x === 'Mare' ? 'Mares' : x === 'Gelding' ? 'Geldings' : x === 'Filly' ? 'Fillies' : `${x}s`,
+    horses: horses.filter((h) => h.sex === x),
+    detail: (h: Horse) => h.breed,
+  })).filter((g) => g.horses.length > 0 || g.label === 'Mares' || g.label === 'Geldings');
   const both = horses.filter((h) => FORAGES.every((f) => h.feeding.forage?.includes(f))).length;
 
   const exportCsv = async () => {
@@ -43,6 +50,7 @@ function Reports() {
       [
         'Horse',
         'Owner',
+        'Sex',
         'Barn',
         'Stable',
         'Winter turnout',
@@ -62,6 +70,7 @@ function Reports() {
       ...horses.map((h) => [
         h.name,
         ownerName(h),
+        h.sex,
         horseBarn(db, h) ?? '',
         db.stables.find((s) => s.id === h.stableId)?.name ?? '',
         h.turnoutWinter ?? '',
@@ -83,7 +92,7 @@ function Reports() {
     if (Platform.OS === 'web') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = 'forage-and-bedding.csv';
+      a.download = 'horses.csv';
       a.click();
     } else {
       await Share.share({ title: 'Forage and bedding', message: csv });
@@ -153,13 +162,14 @@ function Reports() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Usage reports' }} />
+      <Stack.Screen options={{ title: 'Reports' }} />
       <Screen>
         <Small style={{ marginBottom: space.md }}>
-          How many horses are on each, from their feeding and bedding details. Tap one to see the horses. Use it to plan hay,
+          How many horses you have, and how many are on each feed and bedding. Tap one to see the horses. Use it to plan hay,
           haylage and bedding orders.
         </Small>
         <Chips label="Barn" options={['All barns', ...barnsOf(db)]} value={barn} onChange={setBarn} />
+        <Section title={`Horses · ${horses.length} in total`}>{renderGroups('sex', bySex)}</Section>
         <Section title="Hay & haylage">
           {renderGroups('forage', forage)}
           {both > 0 && (

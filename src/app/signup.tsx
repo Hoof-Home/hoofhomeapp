@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Body, Button, Card, Chips, Field, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { homeFor } from '@/data/util';
+import { joinTarget } from '@/data/yards';
 import { colors, space } from '@/theme';
 
 const KINDS = ['I keep a horse at a yard', 'I run a yard'] as const;
@@ -11,7 +12,7 @@ type Kind = (typeof KINDS)[number];
 
 /** Make an account, then join a yard with its code, or set up a new yard. */
 export default function SignUp() {
-  const { me, account, signUp } = useStore();
+  const { me, account, signUp, yards, accounts } = useStore();
   const [form, setForm] = useState({ name: '', email: '', phone: '' });
   const [kind, setKind] = useState<Kind>(KINDS[0]);
   const [code, setCode] = useState('');
@@ -24,9 +25,14 @@ export default function SignUp() {
   const owner = kind === KINDS[0];
 
   const submit = () => {
+    const role = code.trim() ? joinTarget({ yards, accounts }, code)?.role : undefined;
     const p = signUp(form, owner ? (code.trim() ? { code } : { later: true }) : { yardName });
     setProblem(p ?? '');
-    if (!p) router.replace(owner && !code.trim() ? '/join' : homeFor(owner ? 'owner' : 'yard'));
+    if (p) return;
+    // Next: set up the new yard, or the new owner's horse. Staff go straight to the yard.
+    if (!owner) router.replace('/setup/yard');
+    else if (!code.trim()) router.replace('/join');
+    else router.replace(role === 'staff' ? '/yard' : '/setup/horse');
   };
 
   return (
@@ -49,7 +55,7 @@ export default function SignUp() {
           <>
             <Field
               label="Yard code"
-              hint="Your yard owner gives you this. It's not case sensitive."
+              hint="Your yard owner gives you this. Staff: use the staff code from your invite. Not case sensitive."
               autoCapitalize="characters"
               autoCorrect={false}
               value={code}

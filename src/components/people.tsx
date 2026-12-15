@@ -1,6 +1,6 @@
-import { Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 
-import { Checkbox, Small, confirm } from '@/components/ui';
+import { Button, Card, Checkbox, Row, Small, Spacer, confirm } from '@/components/ui';
 import type { DB, User } from '@/data/types';
 import { balance, formatDate, money } from '@/data/util';
 import { removeFromYard } from '@/data/yards';
@@ -82,4 +82,32 @@ export function checklistSummary(db: DB, u: User): string | undefined {
   if (!items.length || u.role !== 'owner') return undefined;
   const done = items.filter((i) => u.checks?.[i.id]).length;
   return done === items.length ? 'Checklist done' : `Checklist ${done}/${items.length}`;
+}
+
+/** The staff invite: a code to share with yard staff, who join with it as staff rather than as horse owners. */
+export function StaffInvite({ db }: { db: DB }) {
+  const code = db.yard.staffCode;
+  if (!code) return null;
+  const message = `You're invited to join ${db.yard.name} on Hoof & Home as staff. Download the app, create an account and enter the staff code ${code}`;
+  return (
+    <Card style={{ marginBottom: space.lg }}>
+      <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>Invite staff</Text>
+      <Small style={{ marginTop: 4 }}>
+        Send this to your yard staff. They enter the staff code when they sign up and join {db.yard.name} as staff: they see horse
+        care and requests, but not passports, vaccinations or billing.
+      </Small>
+      <Spacer h={space.md} />
+      <Text
+        selectable
+        accessibilityLabel={`Staff code ${code}`}
+        style={{ fontFamily: fonts.sansBold, fontSize: 22, letterSpacing: 2, color: colors.saddle, textAlign: 'center' }}
+      >
+        {code}
+      </Text>
+      <Spacer h={space.md} />
+      <Row style={{ justifyContent: 'center' }}>
+        <Button small icon="share" label="Share staff invite" onPress={() => Share.share({ message }).catch(() => {})} />
+      </Row>
+    </Card>
+  );
 }

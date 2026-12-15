@@ -215,9 +215,9 @@ export function hourLabel(h: number): string {
 }
 
 /** "09:30" → "09:30–10:00": every lesson is 30 minutes. */
-export function lessonLabel(time: string): string {
+export function lessonLabel(time: string, minutes = 30): string {
   const [h, m] = time.split(':').map(Number);
-  const end = h * 60 + m + 30;
+  const end = h * 60 + m + minutes;
   return `${time}–${pad(Math.floor(end / 60))}:${pad(end % 60)}`;
 }
 
@@ -306,3 +306,62 @@ export function unreadCount(db: DB, ownerId: string, viewer: 'owner' | 'yard', m
 export function personName(db: DB, id: string): string {
   return db.users.find((u) => u.id === id)?.name ?? db.former?.[id] ?? 'Former member';
 }
+
+/** Whether a vaccination given as `newer` replaces `older`: the same vaccine, or the combined flu & tetanus jab for either. */
+function covers(newer: string, older: string): boolean {
+  const n = newer.trim().toLowerCase();
+  const o = older.trim().toLowerCase();
+  return n === o || (n === 'equine flu & tetanus' && (o === 'equine flu' || o === 'tetanus'));
+}
+
+/**
+ * Once a newer jab of the same vaccine is recorded, the older one's booster is no longer due, so it stops
+ * showing as overdue and stops sending reminders. Runs whenever vaccinations change.
+ */
+export function tidyVaccinations(h: {
+  vaccinations: { id: string; type: string; date: string; nextDue?: string; snoozedUntil?: string }[];
+}) {
+  h.vaccinations.forEach((v, i) => {
+    if (!v.nextDue) return;
+    // Newer means a later date, or the same date but recorded afterwards.
+    const replaced = h.vaccinations.some(
+      (w, j) => j !== i && covers(w.type, v.type) && (w.date > v.date || (w.date === v.date && j > i)),
+    );
+    if (replaced) {
+      v.nextDue = undefined;
+      v.snoozedUntil = undefined;
+    }
+  });
+}
+
+/** An event's time: "10:00", or "10:00–13:00" with an end time. */
+export function eventTime(e: { time?: string; endTime?: string }): string {
+  if (!e.time) return e.endTime ? `until ${e.endTime}` : '';
+  return e.endTime ? `${e.time}–${e.endTime}` : e.time;
+}
+
+/** Start times for lessons of a given length, back to back from opening until they no longer fit before closing. */
+export function lessonSlots(fromHour: number, toHour: number, minutes: number): string[] {
+  const out: string[] = [];
+  for (let t = fromHour * 60; t + minutes <= toHour * 60; t += minutes) out.push(`${pad(Math.floor(t / 60))}:${pad(t % 60)}`);
+  return out;
+}
+
+/** A lesson's price: the yard's price per 30 minutes, for its length. */
+export function lessonCost(lessonPrice: number, minutes = 30): number {
+  return Math.round(((lessonPrice * minutes) / 30) * 100) / 100;
+}
+
+/** Whether a time (HH:MM, default now) falls in quiet hours. Handles hours that run past midnight, e.g. 21:00 to 07:00. */
+export function inQuietHours(q: { from: string; to: string } | undefined, at?: string): boolean {
+  if (!q || q.from === q.to) return false;
+  const d = new Date();
+  const t = at ?? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return q.from < q.to ? t >= q.from && t < q.to : t >= q.from || t < q.to;
+}
+
+/** Every half hour of the day, for time pickers: 00:00, 00:30 … 23:30. */
+export const HALF_HOURS = Array.from(
+  { length: 48 },
+  (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+);

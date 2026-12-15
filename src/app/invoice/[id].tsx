@@ -1,4 +1,4 @@
-import { deleteDraft, sendInvoice } from '@/data/billing';
+import { deleteDraft, notifyInvoiceChanged, sendInvoice } from '@/data/billing';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -28,6 +28,7 @@ import { notifyPayment } from '@/data/notify';
 import { formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, parseDate, personName, today, uid } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
+import { InvoiceEditor } from '@/components/InvoiceEditor';
 
 /** "Due in 5 days", "Due today", "3 days overdue". */
 function dueText(due: string): string {
@@ -50,6 +51,7 @@ function InvoiceDetail() {
   const [openedCardLink, setOpenedCardLink] = useState(false);
   const [changingDue, setChangingDue] = useState(false);
   const [newDue, setNewDue] = useState(inv?.due ?? today());
+  const [editing, setEditing] = useState(false);
 
   if (!inv)
     return (
@@ -152,6 +154,7 @@ function InvoiceDetail() {
             To {owner?.name ?? personName(db, inv.ownerId)} · issued {formatDate(inv.issued, { year: true })} · due{' '}
             {formatDate(inv.due, { year: true })}
           </Small>
+          {!!inv.edited && <Small>Updated {formatDate(inv.edited, { year: true })}</Small>}
           {inv.status === 'Sent' && outstanding > 0.005 && (
             <Small style={{ color: inv.due < today() ? colors.rose : colors.muted, fontFamily: fonts.sansMedium }}>
               {dueText(inv.due)}
@@ -252,6 +255,32 @@ function InvoiceDetail() {
           )}
         </Card>
         <Spacer h={space.xl} />
+
+        {isYard &&
+          (editing ? (
+            <InvoiceEditor
+              inv={inv}
+              sent={inv.status === 'Sent'}
+              onCancel={() => setEditing(false)}
+              onSave={(lines, note) => {
+                mutate((d) => {
+                  const x = d.invoices.find((y) => y.id === inv.id);
+                  if (!x) return;
+                  x.lines = lines;
+                  x.note = note;
+                  if (x.status === 'Sent') {
+                    x.edited = today();
+                    notifyInvoiceChanged(d, x);
+                  }
+                });
+                setEditing(false);
+              }}
+            />
+          ) : (
+            <View style={{ marginBottom: space.md }}>
+              <Button variant="secondary" icon="edit-2" label="Edit invoice" onPress={() => setEditing(true)} />
+            </View>
+          ))}
 
         {payments.length > 0 && (
           <Section title="Payments">

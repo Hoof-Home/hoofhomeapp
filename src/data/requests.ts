@@ -13,7 +13,9 @@ export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
       care.handledAt = new Date().toISOString();
       notifyRequestOutcome(d, care);
     } else {
-      care.status = 'Sent';
+      // Unticked: back to accepted, still to do.
+      care.status = 'Accepted';
+      care.acceptedBy ??= by;
       care.handledBy = undefined;
       care.handledAt = undefined;
     }
@@ -21,6 +23,35 @@ export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
   }
   const service = d.serviceRequests.find((r) => r.id === id);
   if (service) service.status = done ? 'Done' : 'Confirmed';
+}
+
+/** Owner requests stay pending until the yard owner or staff accept them. Pending, in the owner's words. */
+export function requestStatusForOwner(status: string): string {
+  return status === 'Sent' || status === 'Requested' ? 'Pending' : status === 'Confirmed' ? 'Accepted' : status;
+}
+
+/** The yard owner or staff accept an owner request (care or extra service): the owner sees it's accepted. */
+export function acceptRequest(d: DB, id: string, by: string) {
+  const care = d.careRequests.find((r) => r.id === id);
+  const service = d.serviceRequests.find((r) => r.id === id);
+  if (care && care.status === 'Sent') {
+    care.status = 'Accepted';
+    care.acceptedBy = by;
+  } else if (service && service.status === 'Requested') {
+    service.status = 'Confirmed';
+  } else return;
+  const r = (care ?? service)!;
+  const horse = d.horses.find((h) => h.id === r.horseId)?.name ?? 'Your horse';
+  const what = care ? careLabel(care) : (d.services.find((s) => s.id === service!.serviceId)?.name ?? 'Extra service');
+  const who = d.users.find((u) => u.id === by)?.name.split(' ')[0] ?? 'The yard';
+  tell(
+    d,
+    r.ownerId,
+    `req-ok:${id}`,
+    `${horse}: request accepted`,
+    `${who} has accepted your request for ${formatDate(r.date)}: ${what}.`,
+    `/request?id=${id}`,
+  );
 }
 
 /** Save the yard's private note on a request. */
@@ -37,6 +68,8 @@ export type RequestItem = {
   what: string;
   done: boolean;
   notDone: boolean;
+  /** Not yet accepted by the yard owner or staff. */
+  pending: boolean;
   status: string;
   note?: string;
   ownerNotes?: string;
@@ -56,7 +89,8 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
       what: careLabel(r),
       done: r.status === 'Done',
       notDone: r.status === 'Not done',
-      status: r.status === 'Sent' ? 'To do' : r.status,
+      pending: r.status === 'Sent',
+      status: r.status === 'Sent' ? 'New' : r.status === 'Accepted' ? 'To do' : r.status,
       note: r.yardNote,
     }));
   const services: RequestItem[] = (on(db, 'services') ? db.serviceRequests : [])
@@ -68,8 +102,9 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
       owner: owner(r.ownerId),
       what: db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service',
       done: r.status === 'Done',
-      notDone: false,
-      status: r.status === 'Done' ? 'Done' : 'To do',
+      notDone: r.status === 'Not done',
+      pending: r.status === 'Requested',
+      status: r.status === 'Done' ? 'Done' : r.status === 'Not done' ? 'Not done' : r.status === 'Requested' ? 'New' : 'To do',
       note: r.yardNote,
       ownerNotes: r.notes,
     }));

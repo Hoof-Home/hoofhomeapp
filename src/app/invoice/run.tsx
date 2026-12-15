@@ -18,7 +18,17 @@ import {
   Spacer,
   Toggle,
 } from '@/components/ui';
-import { billedFor, daysInMonth, monthName, monthOf, nextMonth, partMonth, planRun, runInvoices } from '@/data/billing';
+import {
+  billedFor,
+  dailyRate,
+  daysInMonth,
+  monthName,
+  monthOf,
+  nextMonth,
+  partMonth,
+  planRun,
+  runInvoices,
+} from '@/data/billing';
 import { useMe, useStore } from '@/data/store';
 import type { AutoInvoice } from '@/data/types';
 import { addDays, formatDate, money, today } from '@/data/util';
@@ -38,6 +48,7 @@ function InvoiceRun() {
   const [extras, setExtras] = useState(true);
   const [skip, setSkip] = useState<string[]>([]);
   const [days, setDays] = useState<Record<string, string>>({});
+  const [rates, setRates] = useState<Record<string, string>>({});
   const [result, setResult] = useState('');
 
   const all = daysInMonth(month);
@@ -49,9 +60,18 @@ function InvoiceRun() {
     }
     return out;
   }, [days, all]);
+  // A daily charge the yard owner typed for a part month, in place of the share of the monthly fee.
+  const dailyRates = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const [id, v] of Object.entries(rates)) {
+      const n = Number(v.replace(/[^\d.]/g, ''));
+      if (v.trim() !== '' && n > 0 && (dayCounts[id] ?? 0) > 0) out[id] = n;
+    }
+    return out;
+  }, [rates, dayCounts]);
   const done = billedFor(db, month);
   const owners = db.users.filter((u) => u.role === 'owner');
-  const options = { month, issued, due, extras, send: true, days: dayCounts };
+  const options = { month, issued, due, extras, send: true, days: dayCounts, daily: dailyRates };
   const plan = planRun(db, options);
   const chosen = plan.filter((p) => !skip.includes(p.owner.id));
   const total = chosen.reduce((s, p) => s + p.total, 0);
@@ -67,6 +87,7 @@ function InvoiceRun() {
         : `Saved ${chosen.length} draft${chosen.length === 1 ? '' : 's'} for ${money(total)}. Check them in Billing, then send.`,
     );
     setDays({});
+    setRates({});
     setSkip([]);
   };
 
@@ -77,7 +98,7 @@ function InvoiceRun() {
         <Small style={{ marginBottom: space.md }}>
           Makes one invoice per horse owner: each horse's livery for the month
           {extras ? ', plus requested extras and lessons not yet billed' : ''}. If a horse arrived or left part way through the
-          month, change its days and the price is worked out from the monthly fee.
+          month, change its days: the price is worked out from the monthly fee, or set your own charge a day.
         </Small>
         <Chips
           label="Month"
@@ -132,7 +153,9 @@ function InvoiceRun() {
                             ? `Whole month · ${money(monthly)}`
                             : n === 0
                               ? 'Not charged this month'
-                              : `${n} of ${all} days · ${money(partMonth(monthly, n, month))}`}
+                              : dailyRates[h.id]
+                                ? `${n} days at ${money(dailyRates[h.id])} a day · ${money(n * dailyRates[h.id])}`
+                                : `${n} of ${all} days · ${money(partMonth(monthly, n, month))}`}
                         </Small>
                       </View>
                       <View style={{ width: 92 }}>
@@ -145,6 +168,18 @@ function InvoiceRun() {
                           onChangeText={(v) => setDays((d) => ({ ...d, [h.id]: v }))}
                         />
                       </View>
+                      {!!n && (
+                        <View style={{ width: 92, marginLeft: space.sm }}>
+                          <Field
+                            label="£ a day"
+                            accessibilityLabel={`Daily charge for ${h.name}`}
+                            keyboardType="decimal-pad"
+                            value={rates[h.id] ?? ''}
+                            placeholder={dailyRate(monthly, month).toFixed(2)}
+                            onChangeText={(v) => setRates((r) => ({ ...r, [h.id]: v }))}
+                          />
+                        </View>
+                      )}
                     </Row>
                   );
                 })}

@@ -87,18 +87,42 @@ function Booking() {
                   .sort((a, c) => (a.time < c.time ? -1 : 1))
               : [];
             const past = date === today() && h < nowHour;
+            // A yard event booked in this arena covers its hours.
+            const ev = db.events.find((x) => {
+              if (x.date !== date || x.arena !== arena || !x.time) return false;
+              const start = Number(x.time.split(':')[0]);
+              const end = x.endTime ? Number(x.endTime.split(':')[0]) + (x.endTime.endsWith(':00') ? 0 : 1) : start + 1;
+              return h >= start && h < Math.max(end, start + 1);
+            });
             const lessonText = lessons
               .map((l) => {
                 const who = l.booking ? db.users.find((u) => u.id === l.booking!.ownerId)?.name.split(' ')[0] : undefined;
                 return `${l.time} ${who ?? 'open'}`;
               })
               .join(' · ');
-            const text = b ? (b.note ?? 'Blocked') : lessons.length ? `Lessons · ${lessonText}` : past ? '—' : 'Free';
+            const text = b
+              ? (b.note ?? 'Blocked')
+              : ev
+                ? `Event · ${ev.title}`
+                : lessons.length
+                  ? `Lessons · ${lessonText}`
+                  : past
+                    ? '—'
+                    : 'Free';
             const hired = !!b?.note?.startsWith('Hired out');
-            const bg = b ? (hired ? colors.saddle : colors.saddleSoft) : lessons.length ? colors.moss : colors.paper;
+            const bg = b
+              ? hired
+                ? colors.saddle
+                : colors.saddleSoft
+              : ev
+                ? colors.oat
+                : lessons.length
+                  ? colors.moss
+                  : colors.paper;
             const fg = hired ? colors.cream : colors.ink;
             const onPress = () => {
               if (b) return unblock(b.id, h);
+              if (ev) return router.push(`/event/${ev.id}`);
               if (lessons.length) return router.push({ pathname: '/lessons', params: { date } });
               if (!past) block(h);
             };

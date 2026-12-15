@@ -5,11 +5,22 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, Chips, DateField, Field, IconButton, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import type { InvoiceLine } from '@/data/types';
-import { addDays, formatDate, lessonLabel, money, priceGroups, today, uid } from '@/data/util';
+import { addDays, formatDate, lessonCost, lessonLabel, money, priceGroups, today, uid } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
-import { daysInMonth, liveryLine, monthName, monthOf, nextNumber, notifyInvoice, partMonth } from '@/data/billing';
+import { LIVERY_FEE_LINE } from '@/data/plan';
+import {
+  billSetupFee,
+  dailyRate,
+  daysInMonth,
+  liveryLine,
+  monthName,
+  monthOf,
+  nextNumber,
+  notifyInvoice,
+  partMonth,
+} from '@/data/billing';
 
 /** Yard owner raises an invoice: pick the owner, add lines (or pull in requested services), then send. */
 function NewInvoice() {
@@ -30,6 +41,9 @@ function NewInvoice() {
   // Part-month livery: which horse is open, and how many days to charge.
   const [partFor, setPartFor] = useState<string | undefined>();
   const [partDays, setPartDays] = useState('');
+  const [partDaily, setPartDaily] = useState('');
+  // The line id of the Hoof & Home set-up fee, once added.
+  const [feeLine, setFeeLine] = useState<string | undefined>();
   const billMonth = monthOf(issued);
   const monthDays = daysInMonth(billMonth);
 
@@ -41,6 +55,8 @@ function NewInvoice() {
   const unbilledLessons = (on(db, 'lessons') ? db.lessons : [])
     .filter((l) => l.booking && l.booking.ownerId === ownerId && !l.booking.invoiced && !pulledLessons.includes(l.id))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const feeDue = owner?.setupFee && !owner.setupFee.invoiceId ? owner.setupFee : undefined;
+  const feeAdded = !!feeLine && lines.some((l) => l.id === feeLine);
   const total = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
 
   const addLine = (description: string, q: number, unitPrice: number) =>
@@ -60,8 +76,9 @@ function NewInvoice() {
         lines,
         status: send ? 'Sent' : 'Draft',
         note: note.trim() || undefined,
-        sources: { services: pulled, lessons: pulledLessons },
+        sources: { services: pulled, lessons: pulledLessons, setupFee: feeAdded || undefined },
       });
+      if (feeAdded) billSetupFee(d, ownerId, id);
       for (const r of d.serviceRequests) if (pulled.includes(r.id)) r.invoiced = true;
       for (const l of d.lessons) if (l.booking && pulledLessons.includes(l.id)) l.booking.invoiced = true;
       const inv = d.invoices.find((x) => x.id === id);
@@ -119,6 +136,27 @@ function NewInvoice() {
           )}
         </Section>
 
+        {feeDue && !feeAdded && (
+          <Section title="Hoof & Home set-up fee">
+            <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+              <Small style={{ flex: 1 }}>
+                {owner?.name} joined on {formatDate(feeDue.date)}. The one-off set-up fee goes on their first invoice.
+              </Small>
+              <Button
+                small
+                variant="secondary"
+                icon="plus"
+                label={money(feeDue.amount)}
+                onPress={() => {
+                  const id = uid('l');
+                  setLines((ls) => [...ls, { id, description: LIVERY_FEE_LINE, qty: 1, unitPrice: feeDue.amount }]);
+                  setFeeLine(id);
+                }}
+              />
+            </Row>
+          </Section>
+        )}
+
         {pending.length > 0 && (
           <Section title="Requested services not yet billed">
             {pending.map((r) => {
@@ -149,19 +187,19 @@ function NewInvoice() {
           <Section title="Lessons not yet billed">
             {unbilledLessons.map((l) => {
               const h = db.horses.find((x) => x.id === l.booking?.horseId);
-              const label = `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time)})`;
+              const label = `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`;
               return (
                 <Row key={l.id} style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
                   <Small style={{ flex: 1 }}>
-                    Lesson{h ? ` · ${h.name}` : ''} · {formatDate(l.date)} · {lessonLabel(l.time)}
+                    Lesson{h ? ` · ${h.name}` : ''} · {formatDate(l.date)} · {lessonLabel(l.time, l.minutes)}
                   </Small>
                   <Button
                     small
                     variant="secondary"
                     icon="plus"
-                    label={money(db.yard.lessonPrice)}
+                    label={money(lessonCost(db.yard.lessonPrice, l.minutes))}
                     onPress={() => {
-                      addLine(label, 1, db.yard.lessonPrice);
+                      addLine(label, 1, lessonCost(db.yard.lessonPrice, l.minutes));
                       setPulledLessons((p) => [...p, l.id]);
                     }}
                   />
@@ -199,33 +237,49 @@ function NewInvoice() {
             const h = horses.find((x) => x.id === partFor);
             if (!h) return null;
             const days = Math.floor(Number(partDays));
-            const ok = days > 0 && days <= monthDays;
+            const ok = days > 0 && days < monthDays;
             const monthly = db.yard.liveryPrices[h.livery];
+            const usual = dailyRate(monthly, billMonth);
+            const daily = Number(partDaily.replace(/[^\d.]/g, ''));
+            const ownRate = partDaily.trim() !== '' && daily > 0;
             return (
               <Card tone="moss" style={{ marginBottom: space.md }}>
                 <Small style={{ marginBottom: space.sm }}>
                   {h.name}'s {h.livery.toLowerCase()} livery is {money(monthly)} a month. {monthName(billMonth)} has {monthDays}{' '}
-                  days. For a horse that arrived or left part way through, enter the days to charge.
+                  days. For a horse that arrived or left part way through, enter the days to charge. The price is worked out from
+                  the monthly fee, or you can set your own daily charge.
                 </Small>
                 <Field
                   label="Days to charge"
                   keyboardType="number-pad"
                   value={partDays}
                   onChangeText={setPartDays}
-                  placeholder={`1 to ${monthDays}`}
+                  placeholder={`1 to ${monthDays - 1}`}
+                />
+                <Field
+                  label="Daily charge (optional)"
+                  keyboardType="decimal-pad"
+                  value={partDaily}
+                  onChangeText={setPartDaily}
+                  placeholder={`${money(usual)} from the monthly fee`}
                 />
                 {ok && (
                   <Body style={{ marginBottom: space.sm }}>
-                    {days} of {monthDays} days = {money(partMonth(monthly, days, billMonth))}
+                    {ownRate
+                      ? `${days} days at ${money(daily)} a day = ${money(days * daily)}`
+                      : `${days} of ${monthDays} days = ${money(partMonth(monthly, days, billMonth))}`}
                   </Body>
                 )}
                 <Button
                   small
                   label="Add part month"
+                  disabled={!ok}
                   onPress={() => {
                     if (!ok) return;
-                    setLines((ls) => [...ls, liveryLine(db, h, billMonth, days)]);
+                    setLines((ls) => [...ls, liveryLine(db, h, billMonth, days, ownRate ? daily : undefined)]);
                     setPartFor(undefined);
+                    setPartDays('');
+                    setPartDaily('');
                   }}
                 />
               </Card>
