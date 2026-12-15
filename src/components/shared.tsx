@@ -253,17 +253,28 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `cr-${r.id}`,
       date: r.date,
       sortKey: r.at,
-      icon: r.status === 'Done' ? 'check-circle' : r.status === 'Not done' ? 'x-circle' : 'message-square',
+      icon:
+        r.status === 'Done'
+          ? 'check-circle'
+          : r.status === 'Not done' || r.status === 'Cancelled'
+            ? 'x-circle'
+            : 'message-square',
       title: `${horseName(r.horseId) ?? 'Horse'} · ${careLabel(r)}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
-        opts.ownerId ? requestStatusForOwner(r.status) : r.status === 'Sent' ? 'New' : r.status,
+        r.status === 'Cancelled' && r.reason
+          ? `Cancelled: ${r.reason}`
+          : opts.ownerId
+            ? requestStatusForOwner(r.status)
+            : r.status === 'Sent'
+              ? 'New'
+              : r.status,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,
       ]
         .filter(Boolean)
         .join(' · '),
-      tone: r.status === 'Sent' ? 'saddle' : r.status === 'Done' ? 'moss' : 'rose',
+      tone: r.status === 'Done' ? 'moss' : r.status === 'Not done' || r.status === 'Cancelled' ? 'rose' : 'saddle',
       onPress: requestPress(r.id),
       group: 'requests',
     });

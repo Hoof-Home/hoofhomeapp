@@ -70,9 +70,9 @@ export type RequestItem = {
   notDone: boolean;
   /** Not yet accepted by the yard owner or staff. */
   pending: boolean;
-  /** An extra service (which can be cancelled with a reason) rather than a care request. */
+  /** An extra service rather than a care request. */
   service?: boolean;
-  /** Why it was cancelled, for a cancelled extra service. */
+  /** Why it was cancelled. */
   reason?: string;
   status: string;
   note?: string;
@@ -92,8 +92,9 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
       owner: owner(r.ownerId),
       what: careLabel(r),
       done: r.status === 'Done',
-      notDone: r.status === 'Not done',
+      notDone: r.status === 'Not done' || r.status === 'Cancelled',
       pending: r.status === 'Sent',
+      reason: r.reason,
       status: r.status === 'Sent' ? 'New' : r.status === 'Accepted' ? 'To do' : r.status,
       note: r.yardNote,
     }));
@@ -157,21 +158,23 @@ export function answerService(d: DB, id: string, done: boolean) {
   }
 }
 
-/** The yard says no to an extra service, with a short reason: the owner is told why, and it's never billed. */
-export function cancelService(d: DB, id: string, reason: string, by: string) {
-  const r = d.serviceRequests.find((x) => x.id === id);
+/** The yard says no to an owner request (care or extra service), with a short reason: the owner is told why, and it's never billed. */
+export function cancelRequest(d: DB, id: string, reason: string, by: string) {
+  const care = d.careRequests.find((x) => x.id === id);
+  const service = d.serviceRequests.find((x) => x.id === id);
+  const r = care ?? service;
   if (!r || r.status === 'Done') return;
   r.status = 'Cancelled';
   r.reason = reason.trim();
   r.cancelledBy = by;
-  const s = d.services.find((x) => x.id === r.serviceId)?.name ?? 'Your request';
+  const what = care ? careLabel(care) : (d.services.find((x) => x.id === service!.serviceId)?.name ?? 'Your request');
   const h = d.horses.find((x) => x.id === r.horseId)?.name ?? 'your horse';
   tell(
     d,
     r.ownerId,
-    `svc-cancel:${r.id}`,
-    `${h}: ${s.toLowerCase()} cancelled`,
-    `${d.yard.name} can't do this on ${formatDate(r.date)}: ${r.reason}. You won't be charged.`,
+    `req-cancel:${r.id}`,
+    `${h}: request cancelled`,
+    `${d.yard.name} can't do this on ${formatDate(r.date)} (${what}): ${r.reason}.${service ? " You won't be charged." : ''}`,
     `/request?id=${r.id}`,
   );
 }

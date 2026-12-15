@@ -121,7 +121,13 @@ export default function OwnerHome() {
                         subtitle={careLabel(r)}
                         right={
                           <Pill
-                            tone={r.status === 'Done' ? 'moss' : r.status === 'Not done' ? 'rose' : 'saddle'}
+                            tone={
+                              r.status === 'Done'
+                                ? 'moss'
+                                : r.status === 'Not done' || r.status === 'Cancelled'
+                                  ? 'rose'
+                                  : 'saddle'
+                            }
                             label={requestStatusForOwner(r.status)}
                           />
                         }

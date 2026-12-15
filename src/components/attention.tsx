@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { Button, Card, Empty, ListItem, Pill, Row, Small, confirm } from '@/components/ui';
 import { on } from '@/data/features';
 import { notifyRequestOutcome, overdueVaccinations } from '@/data/notify';
-import { acceptRequest, answerBooster, answerPaymentClaim, answerService, cancelService } from '@/data/requests';
+import { acceptRequest, answerBooster, answerPaymentClaim, answerService, cancelRequest } from '@/data/requests';
 import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
 import type { CareRequest, DB, Role } from '@/data/types';
@@ -76,7 +76,7 @@ export function AttentionList() {
               </View>
               <Pill tone="saddle" label={r.status === 'Sent' ? 'New request' : 'Accepted'} />
             </Row>
-            <Row style={{ marginTop: space.md }}>
+            <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
               {r.status === 'Sent' ? (
                 <Button small icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
               ) : (
@@ -89,6 +89,7 @@ export function AttentionList() {
                 label="Not done"
                 onPress={() => confirm(`Let ${first} know this wasn't done?`, () => answer(r, 'Not done'), 'Not done')}
               />
+              <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
             </Row>
           </Card>
         );
@@ -172,7 +173,7 @@ export function AttentionList() {
               )
             }
           >
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelService(d, r.id, reason, me.id))} />
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
           </Item>
         );
       })}

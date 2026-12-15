@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { notifyRequestOutcome } from '@/data/notify';
-import { acceptRequest, requestStatusForOwner, setYardNote, cancelService } from '@/data/requests';
+import { acceptRequest, requestStatusForOwner, setYardNote, cancelRequest } from '@/data/requests';
 import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
 import { careLabel, formatDate, horseWhere, isYardSide, relativeDay } from '@/data/util';
@@ -76,12 +76,10 @@ export default function RequestScreen() {
         {yardSide && <KeyValue label="From" value={owner?.name} />}
         {care && <KeyValue label="Sent" value={when(care.at)} />}
         {service?.notes && <KeyValue label="Notes" value={service.notes} />}
-        {service?.status === 'Cancelled' && (
+        {r.status === 'Cancelled' && (
           <KeyValue
             label="Cancelled"
-            value={[service.reason, yardSide && db.users.find((u) => u.id === service.cancelledBy)?.name]
-              .filter(Boolean)
-              .join(' · ')}
+            value={[r.reason, yardSide && db.users.find((u) => u.id === r.cancelledBy)?.name].filter(Boolean).join(' · ')}
           />
         )}
         {care?.acceptedBy && (
@@ -100,7 +98,7 @@ export default function RequestScreen() {
             <Button icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
           </Row>
         )}
-        {yardSide && care && (
+        {yardSide && care && care.status !== 'Cancelled' && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
             {care.status !== 'Done' && <Button small icon="check" label="Done" onPress={() => answer('Done')} />}
             {care.status !== 'Not done' && (
@@ -112,17 +110,22 @@ export default function RequestScreen() {
                 onPress={() => confirm(`Let ${first} know this wasn't done?`, () => answer('Not done'), 'Not done')}
               />
             )}
+            {care.status !== 'Done' && care.status !== 'Not done' && (
+              <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
+            )}
           </Row>
         )}
         {yardSide && service && service.status !== 'Done' && service.status !== 'Cancelled' && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
             <Button small icon="check" label="Mark done" onPress={() => setService('Done')} />
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelService(d, r.id, reason, me.id))} />
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
           </Row>
         )}
-        {!yardSide && service?.status === 'Cancelled' && (
+        {!yardSide && r.status === 'Cancelled' && (
           <Small style={{ marginTop: space.md }}>
-            The yard can't do this one, so you won't be charged. Message them to rebook.
+            {service
+              ? "The yard can't do this one, so you won't be charged. Message them to rebook."
+              : "The yard can't do this one. Message them if you need to sort something else."}
           </Small>
         )}
         {!yardSide && pending && (

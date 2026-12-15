@@ -225,8 +225,11 @@ export type CareRequest = {
   other?: string;
   at: string;
   /** Sent: pending until the yard owner or staff accept it. */
-  status: 'Sent' | 'Accepted' | 'Done' | 'Not done';
+  status: 'Sent' | 'Accepted' | 'Done' | 'Not done' | 'Cancelled';
   acceptedBy?: string;
+  /** Why the yard cancelled it (said no), shown to the owner. */
+  reason?: string;
+  cancelledBy?: string;
   /** Private note for the yard owner and staff; never shown to the horse owner. */
   yardNote?: string;
   handledBy?: string;

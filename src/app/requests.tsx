@@ -5,7 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { only } from '@/components/guards';
 import { Button, Card, Checkbox, DateField, Empty, Icon, Pill, Row, Screen, Small } from '@/components/ui';
 import { CancelRequest } from '@/components/CancelRequest';
-import { RequestItem as Item, acceptRequest, cancelService, requestsOn, setRequestDone, setYardNote } from '@/data/requests';
+import { RequestItem as Item, acceptRequest, cancelRequest, requestsOn, setRequestDone, setYardNote } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import { today } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -48,13 +48,13 @@ function RequestRow({ item }: { item: Item }) {
           </Row>
         </Pressable>
       </Row>
-      {(item.pending || (item.service && !item.done && !item.notDone)) && (
+      {(item.pending || (!item.done && !item.notDone)) && (
         <Row style={{ marginTop: space.sm, flexWrap: 'wrap' }}>
           {item.pending && (
             <Button small icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, item.id, me.id))} />
           )}
-          {item.service && !item.done && !item.notDone && (
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelService(d, item.id, reason, me.id))} />
+          {!item.done && !item.notDone && (
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, item.id, reason, me.id))} />
           )}
         </Row>
       )}
