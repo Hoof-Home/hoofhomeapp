@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DB, Horse } from '@/data/types';
 import {
@@ -25,6 +25,7 @@ import { colors, fonts, radius, space } from '@/theme';
 import { Body, Card, Empty, Eyebrow, Heading, HorseAvatar, Icon, IconName, ListItem, Pill, Row, Small, Title } from './ui';
 import { on } from '@/data/features';
 import { requestStatusForOwner } from '@/data/requests';
+import { BrandMark } from './AppHeader';
 
 /* ---------- Brand header for the home tabs ---------- */
 
@@ -42,10 +43,7 @@ export function BrandHeader({
   return (
     <View style={{ marginBottom: space.xl }}>
       <Row style={{ justifyContent: 'space-between', marginBottom: space.lg }}>
-        <Row gap={10}>
-          <Image source={require('../../assets/mark-forest.png')} style={{ width: 26, height: 26 }} resizeMode="contain" />
-          <Text style={{ fontFamily: fonts.sansMedium, letterSpacing: 4, fontSize: 13, color: colors.forest }}>HOOF & HOME</Text>
-        </Row>
+        <BrandMark />
         <Row gap={18}>
           {bell && (
             <Pressable onPress={bell.onPress} hitSlop={10} accessibilityLabel={`Notifications, ${bell.count} unread`}>

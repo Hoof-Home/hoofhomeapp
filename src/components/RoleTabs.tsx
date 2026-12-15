@@ -7,6 +7,7 @@ import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
 import { colors, fonts } from '@/theme';
 
+import { AppHeader } from './AppHeader';
 import type { IconName } from './ui';
 
 export type TabDef = { name: string; title: string; icon: IconName; badge?: number; headerShown?: boolean; hidden?: boolean };
@@ -22,6 +23,7 @@ export function RoleTabs({ roles, tabs }: { roles: Role[]; tabs: TabDef[] }) {
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
         headerTitleAlign: 'left',
+        header: (props) => <AppHeader {...(props as React.ComponentProps<typeof AppHeader>)} />,
         sceneStyle: { backgroundColor: colors.linen },
         tabBarActiveTintColor: colors.forest,
         tabBarInactiveTintColor: colors.faint,

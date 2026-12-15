@@ -2,6 +2,8 @@ import { Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold } f
 import { PlayfairDisplay_400Regular_Italic, PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+
+import { AppHeader } from '@/components/AppHeader';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -99,6 +101,7 @@ function AppStack() {
         headerTintColor: colors.forest,
         headerTitleStyle: { fontFamily: fonts.serif, fontSize: 19, color: colors.ink },
         headerBackTitle: 'Back',
+        header: (props) => <AppHeader {...(props as React.ComponentProps<typeof AppHeader>)} />,
         contentStyle: { backgroundColor: colors.linen },
       }}
     >
