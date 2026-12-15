@@ -347,9 +347,18 @@ export function lessonSlots(fromHour: number, toHour: number, minutes: number): 
   return out;
 }
 
-/** A lesson's price: the yard's price per 30 minutes, for its length. */
-export function lessonCost(lessonPrice: number, minutes = 30): number {
-  return Math.round(((lessonPrice * minutes) / 30) * 100) / 100;
+/** A lesson's price for its length: the price the yard set for that length, or worked out from the 30-minute price. */
+export function lessonCost(yard: { lessonPrice: number; lessonPrices?: { [minutes: number]: number } }, minutes = 30): number {
+  const set = minutes === 30 ? yard.lessonPrice : yard.lessonPrices?.[minutes];
+  return set ?? Math.round(((yard.lessonPrice * minutes) / 30) * 100) / 100;
+}
+
+/** The lesson lengths a yard can offer, in minutes. */
+export const LESSON_LENGTHS = [30, 45, 60] as const;
+
+/** "30 min £35.00 · 45 min £50.00 · 60 min £65.00" */
+export function lessonPriceList(yard: { lessonPrice: number; lessonPrices?: { [minutes: number]: number } }): string {
+  return LESSON_LENGTHS.map((m) => `${m} min ${money(lessonCost(yard, m))}`).join(' · ');
 }
 
 /** Whether a time (HH:MM, default now) falls in quiet hours. Handles hours that run past midnight, e.g. 21:00 to 07:00. */

@@ -197,9 +197,9 @@ function NewInvoice() {
                     small
                     variant="secondary"
                     icon="plus"
-                    label={money(lessonCost(db.yard.lessonPrice, l.minutes))}
+                    label={money(lessonCost(db.yard, l.minutes))}
                     onPress={() => {
-                      addLine(label, 1, lessonCost(db.yard.lessonPrice, l.minutes));
+                      addLine(label, 1, lessonCost(db.yard, l.minutes));
                       setPulledLessons((p) => [...p, l.id]);
                     }}
                   />

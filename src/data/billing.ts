@@ -128,7 +128,7 @@ export function planRun(db: DB, o: RunOptions) {
           id: uid('l'),
           description: `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`,
           qty: 1,
-          unitPrice: lessonCost(db.yard.lessonPrice, l.minutes),
+          unitPrice: lessonCost(db.yard, l.minutes),
         });
       }
       const fee = !!u.setupFee && !u.setupFee.invoiceId;

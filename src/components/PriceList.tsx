@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Field, IconButton, Row, Section, Select, Small, Toggle, confirm } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { LiveryType } from '@/data/types';
-import { priceGroups, uid } from '@/data/util';
+import { LESSON_LENGTHS, lessonCost, priceGroups, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
 const NEW_CATEGORY = 'New category…';
@@ -12,6 +12,12 @@ const NEW_CATEGORY = 'New category…';
 /** A price you can type straight into. Saves as you type. */
 export function PriceInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  // Follow changes made elsewhere (e.g. a lesson price worked out from the 30-minute one), but not while typing.
+  useEffect(() => {
+    if (!focused && Number(text) !== value) setText(String(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, focused]);
   return (
     <Row gap={4}>
       <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.muted }}>£</Text>
@@ -19,6 +25,8 @@ export function PriceInput({ value, onChange }: { value: number; onChange: (n: n
         value={text}
         keyboardType="decimal-pad"
         accessibilityLabel="Price"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChangeText={(v) => {
           const clean = v.replace(/[^\d.]/g, '');
           setText(clean);
@@ -114,23 +122,31 @@ export function LiveryPrices() {
   );
 }
 
-/** The lesson price, per 30 minutes. */
+/** Lesson prices for each length (30, 45 and 60 minutes). */
 export function LessonPrice() {
   const { db, mutate } = useStore();
   return (
     <Section title="Lessons">
       <Card style={{ paddingVertical: 0 }}>
-        <PriceRow
-          title="Lesson"
-          sub="Per 30 minutes · 45 and 60-minute lessons cost more to match"
-          price={db.yard.lessonPrice}
-          onPrice={(n) =>
-            mutate((d) => {
-              d.yard.lessonPrice = n;
-            })
-          }
-          last
-        />
+        {LESSON_LENGTHS.map((m, i) => (
+          <PriceRow
+            key={m}
+            title={`${m}-minute lesson`}
+            sub={
+              m !== 30 && db.yard.lessonPrices?.[m] === undefined
+                ? 'Worked out from the 30-minute price until you set it'
+                : undefined
+            }
+            price={lessonCost(db.yard, m)}
+            onPrice={(n) =>
+              mutate((d) => {
+                if (m === 30) d.yard.lessonPrice = n;
+                else d.yard.lessonPrices = { ...d.yard.lessonPrices, [m]: n };
+              })
+            }
+            last={i === LESSON_LENGTHS.length - 1}
+          />
+        ))}
       </Card>
     </Section>
   );

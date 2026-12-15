@@ -24,6 +24,7 @@ import {
 import { notifyLessonsAdded } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
 import { LESSON_STYLES, type DB, type Lesson, type LessonStyle } from '@/data/types';
+import { LESSON_LENGTHS, lessonPriceList } from '@/data/util';
 import { addDays, formatDate, lessonCost, lessonLabel, lessonSlots, money, relativeDay, today, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 import { only } from '@/components/guards';
@@ -53,7 +54,6 @@ function tell(d: DB, ownerId: string, fromId: string, body: string, fromYard: bo
 }
 
 const when = (l: Lesson) => `${formatDate(l.date)}, ${lessonLabel(l.time, l.minutes)}`;
-const LENGTHS = ['30 min', '45 min', '60 min'] as const;
 /** What a lesson is offered for: "Flat", "Jumping" or "Flat or jumping". */
 const styleText = (l: Lesson) => (l.styles?.length === 1 ? l.styles[0] : 'Flat or jumping');
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -75,6 +75,8 @@ function YardLessons() {
   const me = useMe();
   const [date, setDate] = useState(params.date ?? today());
   const minutes = db.yard.lessonMinutes ?? 30;
+  // Each length with its price, e.g. "45 min · £50.00".
+  const lengths = LESSON_LENGTHS.map((m) => `${m} min · ${money(lessonCost(db.yard, m))}`);
   const [styles, setStyles] = useState<LessonStyle[]>([...LESSON_STYLES]);
   const dayLessons = db.lessons.filter((l) => l.date === date);
   // Back-to-back start times for the chosen length, plus any lesson already on the day at another time.
@@ -191,22 +193,20 @@ function YardLessons() {
       <Card tone="moss" style={{ marginBottom: space.lg }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>
-              {money(db.yard.lessonPrice)} per 30 minutes
-            </Text>
+            <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>{lessonPriceList(db.yard)}</Text>
             <Small>
               With {db.yard.instructor || 'the yard'} in the {db.yard.lessonArena.toLowerCase()}
             </Small>
           </View>
-          <Button small variant="secondary" label="Change" onPress={() => router.push('/yard-settings?tab=Lessons')} />
+          <Button small variant="secondary" label="Prices" onPress={() => router.push('/yard-settings?tab=Lessons')} />
         </Row>
       </Card>
 
       <Section title="New lessons">
         <Chips
           label="Lesson length"
-          options={LENGTHS}
-          value={`${minutes} min` as (typeof LENGTHS)[number]}
+          options={lengths}
+          value={lengths[LESSON_LENGTHS.indexOf(minutes as (typeof LESSON_LENGTHS)[number])] ?? lengths[0]}
           onChange={(v) =>
             mutate((d) => {
               d.yard.lessonMinutes = Number(v.slice(0, 2));
@@ -231,7 +231,7 @@ function YardLessons() {
         </Row>
         <Small style={{ marginTop: space.xs }}>
           {minutes}-minute lessons for {styles.length === 2 ? 'flat or jumping' : styles[0].toLowerCase()} ·{' '}
-          {money(lessonCost(db.yard.lessonPrice, minutes))} each. Times you add below use these.
+          {money(lessonCost(db.yard, minutes))} each. Times you add below use these.
         </Small>
       </Section>
 
@@ -373,9 +373,8 @@ function OwnerLessons() {
     <Screen>
       <Tip screen="lessons" />
       <Card tone="moss" style={{ marginBottom: space.lg }}>
-        <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>
-          Flat and jumping lessons · {money(db.yard.lessonPrice)} per 30 minutes
-        </Text>
+        <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>Flat and jumping lessons</Text>
+        <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.forest }}>{lessonPriceList(db.yard)}</Text>
         <Small>
           With {db.yard.instructor || 'the yard'} in the {db.yard.lessonArena.toLowerCase()}. Added to your next invoice.
         </Small>
@@ -472,7 +471,7 @@ function OwnerLessons() {
             </Text>
             <Body muted>
               {formatDate(lesson.date, { year: true })} · {lesson.minutes ?? 30} minutes ·{' '}
-              {money(lessonCost(db.yard.lessonPrice, lesson.minutes))}
+              {money(lessonCost(db.yard, lesson.minutes))}
             </Body>
             <Spacer h={space.md} />
             <Small style={{ marginBottom: space.sm }}>Flat or jumping?</Small>

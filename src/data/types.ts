@@ -301,7 +301,9 @@ export type Yard = {
   arenaOpenHour: number;
   arenaCloseHour: number;
   liveryPrices: Record<LiveryType, number>; // monthly
-  lessonPrice: number; // per 30 minutes: a 45-minute lesson costs 1.5 times this
+  lessonPrice: number; // a 30-minute lesson
+  /** The price of a 45 or 60-minute lesson, by minutes. When one isn't set it's worked out from the 30-minute price. */
+  lessonPrices?: { [minutes: number]: number };
   /** Length of new lessons, in minutes: 30, 45 or 60. */
   lessonMinutes?: number;
   instructor: string;
