@@ -236,3 +236,23 @@ export function notifyYardVisit(d: DB, yv: YardVisit) {
       href: `/yard-visit?id=${yv.id}`,
     });
 }
+
+/** A horse owner changed or withdrew a request: tell the yard owner and the staff. */
+export function notifyRequestChanged(d: DB, r: CareRequest | ServiceRequest, how: 'changed' | 'withdrawn') {
+  const horse = d.horses.find((h) => h.id === r.horseId);
+  const owner = d.users.find((u) => u.id === r.ownerId);
+  const what =
+    'serviceId' in r
+      ? withQty(d.services.find((x) => x.id === r.serviceId)?.name ?? 'Extra service', r.quantity)
+      : careLabel(r);
+  const tag = uid('k');
+  for (const u of d.users.filter((x) => x.role === 'yard' || x.role === 'staff'))
+    add(d, {
+      userId: u.id,
+      kind: 'request',
+      key: `req:${how}:${r.id}:${tag}:${u.id}`,
+      title: `${horse?.name ?? 'Horse'}: ${owner?.name.split(' ')[0] ?? 'an owner'} ${how === 'changed' ? 'changed' : 'withdrew'} a request`,
+      body: how === 'changed' ? `Now ${formatDate(r.date)}: ${what}` : `No longer needed: ${formatDate(r.date)}, ${what}`,
+      href: how === 'changed' ? `/request?id=${r.id}` : undefined,
+    });
+}

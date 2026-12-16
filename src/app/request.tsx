@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
-import { notifyRequestOutcome } from '@/data/notify';
+import { notifyRequestChanged, notifyRequestOutcome } from '@/data/notify';
+import { goBack } from '@/data/nav';
 import { acceptRequest, requestStatusForOwner, setYardNote, cancelRequest } from '@/data/requests';
 import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
@@ -41,6 +42,10 @@ export default function RequestScreen() {
   const raw = care ? care.status : service!.status;
   const status = yardSide ? (raw === 'Sent' || raw === 'Requested' ? 'New' : raw) : requestStatusForOwner(raw);
   const pending = raw === 'Sent' || raw === 'Requested';
+  // The owner can change or withdraw their own request until the yard has done it (or billed it).
+  const mine = r.ownerId === me.id;
+  const open = pending || raw === 'Accepted' || raw === 'Confirmed';
+  const billed = !!service?.invoiced;
   const tone = status === 'Done' ? 'moss' : status === 'Not done' || status === 'Cancelled' ? 'rose' : 'saddle';
   const handler = care?.handledBy ? db.users.find((u) => u.id === care.handledBy)?.name : undefined;
 
@@ -133,8 +138,39 @@ export default function RequestScreen() {
         {!yardSide && pending && (
           <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it's done.</Small>
         )}
-        {!yardSide && raw === 'Accepted' && (
-          <Small style={{ marginTop: space.md }}>The yard has accepted this and will let you know when it's done.</Small>
+        {!yardSide && (raw === 'Accepted' || raw === 'Confirmed') && (
+          <Small style={{ marginTop: space.md }}>The yard has accepted this and will let you know when it&apos;s done.</Small>
+        )}
+        {mine && open && !billed && (
+          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+            <Button
+              small
+              variant="secondary"
+              icon="edit-2"
+              label="Change"
+              onPress={() => router.push({ pathname: care ? '/care-request' : '/service-request', params: { id: r.id } })}
+            />
+            <Button
+              small
+              variant="danger"
+              icon="trash-2"
+              label="Withdraw"
+              onPress={() =>
+                confirm(
+                  'Withdraw this request? The yard will be told you no longer need it.',
+                  () => {
+                    mutate((d) => {
+                      notifyRequestChanged(d, r, 'withdrawn');
+                      d.careRequests = d.careRequests.filter((x) => x.id !== r.id);
+                      d.serviceRequests = d.serviceRequests.filter((x) => x.id !== r.id);
+                    });
+                    goBack();
+                  },
+                  'Withdraw',
+                )
+              }
+            />
+          </Row>
         )}
       </Card>
       {yardSide && (

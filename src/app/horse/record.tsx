@@ -33,25 +33,27 @@ const DOC_KINDS = [
 
 /** One form for the records kept against a horse. */
 function AddRecord() {
-  const params = useLocalSearchParams<{ id?: string; type: RecordType }>();
+  const params = useLocalSearchParams<{ id?: string; type: RecordType; visit?: string }>();
   const type = (params.type ?? 'visit') as RecordType;
   const { db, mutate } = useStore();
   const me = useMe();
   const myHorses = me.role === 'yard' ? db.horses : db.horses.filter((h) => h.ownerId === me.id);
-  const [horseId, setHorseId] = useState<string | undefined>(params.id ?? myHorses[0]?.id);
+  // Changing a visit already in the diary.
+  const editing = type === 'visit' && params.visit ? db.visits.find((v) => v.id === params.visit) : undefined;
+  const [horseId, setHorseId] = useState<string | undefined>(editing?.horseId ?? params.id ?? myHorses[0]?.id);
 
-  const [date, setDate] = useState(type === 'visit' ? addDays(today(), 1) : today());
-  const [text1, setText1] = useState(''); // practitioner / vet / title
-  const [notes, setNotes] = useState('');
-  const [time, setTime] = useState('');
-  const [visitKind, setVisitKind] = useState<VisitKind>('Farrier');
+  const [date, setDate] = useState(editing?.date ?? (type === 'visit' ? addDays(today(), 1) : today()));
+  const [text1, setText1] = useState(editing && editing.practitioner !== editing.kind ? editing.practitioner : ''); // practitioner / vet / title
+  const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [time, setTime] = useState(editing?.time ?? '');
+  const [visitKind, setVisitKind] = useState<VisitKind>(editing?.kind ?? 'Farrier');
   const [vaccType, setVaccType] = useState<string>('Equine flu & tetanus');
   const [nextDueSet, setNextDueSet] = useState(true);
   const [trainType, setTrainType] = useState<string>('Flatwork');
   const [minutes, setMinutes] = useState('45');
   const [docKind, setDocKind] = useState<DocKind>('passport');
   const [image, setImage] = useState<string | undefined>();
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(editing?.done ?? false);
 
   // Owners can only add records to their own horses.
   const horse = myHorses.find((h) => h.id === horseId);
@@ -64,7 +66,18 @@ function AddRecord() {
     if (!horse) return;
     mutate((d) => {
       const h = d.horses.find((x) => x.id === horse.id)!;
-      if (type === 'visit') {
+      const old = editing && d.visits.find((v) => v.id === editing.id);
+      if (old) {
+        Object.assign(old, {
+          horseId: h.id,
+          kind: visitKind,
+          date,
+          time: time.trim() || undefined,
+          practitioner: text1.trim() || visitKind,
+          notes: notes.trim() || undefined,
+          done,
+        });
+      } else if (type === 'visit') {
         d.visits.push({
           id: uid('vis'),
           horseId: h.id,
@@ -109,9 +122,9 @@ function AddRecord() {
 
   return (
     <>
-      <Stack.Screen options={{ title: TITLES[type] }} />
+      <Stack.Screen options={{ title: editing ? 'Change visit' : TITLES[type] }} />
       <Screen>
-        {!params.id && myHorses.length > 1 && (
+        {!params.id && !editing && myHorses.length > 1 && (
           <Chips
             label="Horse"
             options={myHorses.map((h) => h.name)}

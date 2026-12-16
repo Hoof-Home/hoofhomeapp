@@ -110,6 +110,14 @@ insert into records (yard_id, kind, id, data) values ('y_test', 'private_careReq
 select tests.login('00000000-0000-0000-0000-00000000000c');
 select tests.ok((select count(*) from records where kind like 'private_%') = 0, 'owners never see the yard''s private notes');
 select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'private_careRequests', 'cr1', '{}')$q$), 'owners can''t write private notes');
+select public.save_records('y_test', '[{"kind":"careRequests","id":"cr1","data":{"ownerId":"00000000-0000-0000-0000-00000000000c","horseId":"h1","status":"Sent","keepIn":true}}]');
+select tests.ok((select data ->> 'keepIn' from records where id = 'cr1') = 'true', 'an owner changes their own request');
+insert into records (yard_id, kind, id, data) values ('y_test', 'careRequests', 'cr_gone', '{"ownerId":"00000000-0000-0000-0000-00000000000c","horseId":"h1","status":"Sent"}');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok(tests.refused($q$delete from records where id = 'cr_gone'$q$), 'another owner can''t withdraw it');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+delete from records where id = 'cr_gone';
+select tests.ok((select count(*) from records where id = 'cr_gone') = 0, 'an owner withdraws their own request');
 
 -- Lessons.
 select tests.login('00000000-0000-0000-0000-00000000000a');

@@ -137,6 +137,17 @@ export default function VisitScreen() {
         <Button variant="secondary" icon="heart" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
         {(isOwner || me.role === 'yard') && (
           <>
+            {!v.yardVisitId && (
+              <>
+                <Spacer h={space.md} />
+                <Button
+                  variant="secondary"
+                  icon="edit-2"
+                  label="Change this visit"
+                  onPress={() => router.push({ pathname: '/horse/record', params: { type: 'visit', visit: v.id } })}
+                />
+              </>
+            )}
             <Spacer h={space.md} />
             <Button
               variant="danger"

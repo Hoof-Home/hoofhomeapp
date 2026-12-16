@@ -1,11 +1,11 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { Body, Button, Card, Chips, DateField, Field, IconButton, ListItem, Row, Screen, Section, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
-import { notifyNewService } from '@/data/notify';
+import { notifyNewService, notifyRequestChanged } from '@/data/notify';
 import type { ServiceRequest } from '@/data/types';
 import { money, priceGroups, takesQuantity, today, uid } from '@/data/util';
 import { colors, space } from '@/theme';
@@ -15,18 +15,35 @@ import { only } from '@/components/guards';
 function ServiceRequest() {
   const { db, mutate } = useStore();
   const me = useMe();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // Changing a request they sent, while the yard hasn't done it yet.
+  const editing = id ? db.serviceRequests.find((r) => r.id === id && r.ownerId === me.id) : undefined;
   const horses = db.horses.filter((h) => h.ownerId === me.id);
-  const [horseId, setHorseId] = useState<string | undefined>(horses[0]?.id);
-  const [serviceId, setServiceId] = useState<string | undefined>();
-  const [date, setDate] = useState(today());
-  const [qty, setQty] = useState(1);
+  const [horseId, setHorseId] = useState<string | undefined>(editing?.horseId ?? horses[0]?.id);
+  const [serviceId, setServiceId] = useState<string | undefined>(editing?.serviceId);
+  const [date, setDate] = useState(editing?.date ?? today());
+  const [qty, setQty] = useState(editing?.quantity ?? 1);
   const chosen = db.services.find((x) => x.id === serviceId);
   const counted = takesQuantity(chosen);
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(editing?.notes ?? '');
 
   const save = () => {
     if (!horseId || !serviceId) return;
     mutate((d) => {
+      const old = editing && d.serviceRequests.find((x) => x.id === editing.id);
+      if (old) {
+        // The yard confirms it again, as it's changed.
+        Object.assign(old, {
+          horseId,
+          serviceId,
+          date,
+          quantity: counted && qty > 1 ? qty : undefined,
+          notes: notes.trim() || undefined,
+          status: 'Requested',
+        });
+        notifyRequestChanged(d, old, 'changed');
+        return;
+      }
       const r: ServiceRequest = {
         id: uid('sr'),
         ownerId: me.id,
@@ -47,7 +64,7 @@ function ServiceRequest() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Request a service' }} />
+      <Stack.Screen options={{ title: editing ? 'Change request' : 'Request a service' }} />
       <Screen>
         {horses.length > 1 && (
           <Chips
@@ -103,7 +120,7 @@ function ServiceRequest() {
           onChangeText={setNotes}
           placeholder="e.g. Farrier at 9:30, please hold"
         />
-        <Button label="Send request" onPress={save} disabled={!serviceId || !horseId} />
+        <Button label={editing ? 'Send the change' : 'Send request'} onPress={save} disabled={!serviceId || !horseId} />
       </Screen>
     </>
   );
