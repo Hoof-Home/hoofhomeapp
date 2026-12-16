@@ -164,12 +164,12 @@ export function notifyNewRequest(d: DB, r: CareRequest) {
       key: `req:new:${r.id}:${u.id}`,
       title: `${horse?.name ?? 'Horse'}: request from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
       body: `${formatDate(r.date)}: ${careLabel(r)}`,
-      href: '/yard',
+      href: `/request?id=${r.id}`,
     });
   }
 }
 
-/** A horse owner asked for an extra service: tell the yard owner and the staff. It waits in Needs attention. */
+/** A horse owner asked for an extra service: tell the yard owner and the staff. Tapping it opens the request. */
 export function notifyNewService(d: DB, r: ServiceRequest) {
   const horse = d.horses.find((h) => h.id === r.horseId);
   const owner = d.users.find((u) => u.id === r.ownerId);
@@ -181,7 +181,7 @@ export function notifyNewService(d: DB, r: ServiceRequest) {
       key: `svc:new:${r.id}:${u.id}`,
       title: `${horse?.name ?? 'Horse'}: request from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
       body: `${formatDate(r.date)}: ${withQty(s?.name ?? 'Extra service', r.quantity)}`,
-      href: '/attention',
+      href: `/request?id=${r.id}`,
     });
   }
 }
