@@ -188,6 +188,12 @@ export function barnsOf(db: DB): string[] {
   return [...listed, ...new Set(db.stables.map((s) => s.block).filter((b) => !listed.includes(b)))];
 }
 
+/** Yard paperwork for each horse, ticked by the yard owner (with the date) on the horse's page. */
+export const PAPERWORK = [
+  ['induction', 'Yard induction done'],
+  ['contract', 'Livery contract signed'],
+] as const;
+
 /** A horse's barn: the one it's set to, or else the barn its stable is in. */
 export function horseBarn(db: DB, h: Horse): string | undefined {
   return h.barn ?? db.stables.find((s) => s.id === h.stableId)?.block;

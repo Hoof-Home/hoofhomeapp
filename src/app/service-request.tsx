@@ -5,7 +5,9 @@ import { View } from 'react-native';
 import { Body, Button, Card, Chips, DateField, Field, IconButton, ListItem, Row, Screen, Section, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
-import { money, priceGroups, takesQuantity, today, uid, withQty } from '@/data/util';
+import { notifyNewService } from '@/data/notify';
+import type { ServiceRequest } from '@/data/types';
+import { money, priceGroups, takesQuantity, today, uid } from '@/data/util';
 import { colors, space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -24,11 +26,8 @@ function ServiceRequest() {
 
   const save = () => {
     if (!horseId || !serviceId) return;
-    const s = db.services.find((x) => x.id === serviceId);
-    const h = db.horses.find((x) => x.id === horseId);
-    const now = new Date().toISOString();
     mutate((d) => {
-      d.serviceRequests.push({
+      const r: ServiceRequest = {
         id: uid('sr'),
         ownerId: me.id,
         horseId,
@@ -38,22 +37,10 @@ function ServiceRequest() {
         notes: notes.trim() || undefined,
         status: 'Requested',
         invoiced: false,
-      });
-      // Let the yard know in the conversation too.
-      const t = d.threads.find((x) => x.ownerId === me.id);
-      const body = `Service request: ${withQty(s?.name ?? '', counted ? qty : 1)} for ${h?.name} on ${date}${notes.trim() ? ` — ${notes.trim()}` : ''}`;
-      if (t) {
-        t.messages.push({ id: uid('m'), fromId: me.id, body, at: now });
-        t.lastReadByOwner = now;
-      } else {
-        d.threads.push({
-          id: uid('th'),
-          ownerId: me.id,
-          messages: [{ id: uid('m'), fromId: me.id, body, at: now }],
-          lastReadByOwner: now,
-          lastReadByYard: '',
-        });
-      }
+      };
+      d.serviceRequests.push(r);
+      // The yard owner and staff are told; it waits in Needs attention.
+      notifyNewService(d, r);
     });
     goBack();
   };

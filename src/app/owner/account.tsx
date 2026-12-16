@@ -6,7 +6,17 @@ import { BalanceCard, LedgerList } from '@/components/shared';
 import { Body, Button, Card, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { requestStatusForOwner } from '@/data/requests';
-import { balance, formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, today, withQty } from '@/data/util';
+import {
+  PAPERWORK,
+  balance,
+  formatDate,
+  invoiceOutstanding,
+  invoicePaid,
+  invoiceTotal,
+  money,
+  today,
+  withQty,
+} from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
@@ -17,6 +27,19 @@ function OwnerAccount() {
   const open = db.invoices
     .filter((i) => i.ownerId === me.id && i.status === 'Sent' && invoiceOutstanding(db, i) > 0)
     .sort((a, b) => (a.due < b.due ? -1 : 1));
+  // The yard's paperwork: per horse (induction, contract) and the yard's own checklist for this owner, with the date each was ticked.
+  const horses = db.horses.filter((h) => h.ownerId === me.id);
+  const paperwork = horses.flatMap((h) =>
+    PAPERWORK.map(([k, label]) => ({
+      key: `${h.id}-${k}`,
+      label: horses.length > 1 ? `${label} · ${h.name}` : label,
+      at: h.paperwork?.[k]?.at,
+    })),
+  );
+  // The yard's own checklist, less induction and contract, which are already listed per horse above.
+  const checklist = (db.yard.checklist ?? [])
+    .filter((c) => !paperwork.length || !/induction|contract/i.test(c.label))
+    .map((c) => ({ key: c.id, label: c.label, at: me.checks?.[c.id]?.at }));
   const requests = db.serviceRequests.filter((r) => r.ownerId === me.id).sort((a, b) => (a.date < b.date ? 1 : -1));
 
   return (
@@ -44,6 +67,32 @@ function OwnerAccount() {
               </Small>
             </Card>
           ))}
+        </Section>
+      )}
+
+      {(paperwork.length > 0 || checklist.length > 0) && (
+        <Section title="Your paperwork">
+          <Card style={{ paddingVertical: space.sm }}>
+            {[...paperwork, ...checklist].map((p, i, all) => (
+              <Row
+                key={p.key}
+                style={{
+                  justifyContent: 'space-between',
+                  paddingVertical: space.sm,
+                  borderBottomWidth: i === all.length - 1 ? 0 : 0.5,
+                  borderBottomColor: colors.stone,
+                }}
+              >
+                <Body style={{ flex: 1, color: colors.ink }}>{p.label}</Body>
+                {p.at ? (
+                  <Pill tone="moss" icon="check" label={formatDate(p.at.slice(0, 10), { year: true })} />
+                ) : (
+                  <Pill tone="oat" label="Not yet" />
+                )}
+              </Row>
+            ))}
+          </Card>
+          <Small style={{ marginTop: space.xs }}>Dates the yard ticked each one off.</Small>
         </Section>
       )}
 

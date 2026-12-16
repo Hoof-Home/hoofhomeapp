@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Pressable, Share, Text, View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
@@ -47,34 +48,94 @@ export const SETTINGS_TABS = [
 ] as const;
 type Tab = (typeof SETTINGS_TABS)[number];
 
-/** A row of tabs along the top of the settings page; scrolls sideways on narrow phones. */
-function TabStrip({ tab, onTab, tabs }: { tab: Tab; onTab: (t: Tab) => void; tabs: readonly Tab[] }) {
+const TAB_ICONS: Record<Tab, React.ComponentProps<typeof Feather>['name']> = {
+  About: 'home',
+  Users: 'users',
+  'Livery Types': 'tag',
+  Barns: 'grid',
+  Turnout: 'sun',
+  Lessons: 'award',
+  Services: 'scissors',
+  Notifications: 'bell',
+  Subscription: 'credit-card',
+  Support: 'help-circle',
+};
+
+/**
+ * The settings sections, in a drop-down behind a hamburger button: it shows the section you're on, and opens to a
+ * list of all of them, so nothing needs scrolling sideways.
+ */
+function SettingsMenu({ tab, onTab, tabs }: { tab: Tab; onTab: (t: Tab) => void; tabs: readonly Tab[] }) {
+  const [open, setOpen] = useState(false);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: space.lg }}>
-      <Row gap={6}>
-        {tabs.map((t) => {
-          const active = t === tab;
-          return (
-            <Pressable
-              key={t}
-              onPress={() => onTab(t)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              style={{
-                paddingVertical: 9,
-                paddingHorizontal: 14,
-                borderRadius: radius.pill,
-                backgroundColor: active ? colors.forest : colors.paper,
-                borderWidth: 0.5,
-                borderColor: active ? colors.forest : colors.stone,
-              }}
-            >
-              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 13, color: active ? colors.cream : colors.ink }}>{t}</Text>
-            </Pressable>
-          );
-        })}
-      </Row>
-    </ScrollView>
+    <View style={{ marginBottom: space.lg, zIndex: 10 }}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityLabel="Settings menu"
+        accessibilityState={{ expanded: open }}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+          borderRadius: radius.md,
+          backgroundColor: colors.paper,
+          borderWidth: 0.5,
+          borderColor: colors.stone,
+        }}
+      >
+        <Feather name={open ? 'x' : 'menu'} size={20} color={colors.forest} />
+        <Feather name={TAB_ICONS[tab]} size={16} color={colors.saddle} />
+        <Text style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink }}>{tab}</Text>
+        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+      </Pressable>
+      {open && (
+        <View
+          accessibilityRole="tablist"
+          style={{
+            marginTop: 6,
+            borderRadius: radius.md,
+            backgroundColor: colors.paper,
+            borderWidth: 0.5,
+            borderColor: colors.stone,
+            overflow: 'hidden',
+          }}
+        >
+          {tabs.map((t, i) => {
+            const active = t === tab;
+            return (
+              <Pressable
+                key={t}
+                onPress={() => {
+                  onTab(t);
+                  setOpen(false);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingVertical: 12,
+                  paddingHorizontal: 16,
+                  backgroundColor: active ? colors.forest : 'transparent',
+                  borderTopWidth: i ? 0.5 : 0,
+                  borderTopColor: colors.stone,
+                }}
+              >
+                <Feather name={TAB_ICONS[t]} size={16} color={active ? colors.cream : colors.saddle} />
+                <Text style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 14, color: active ? colors.cream : colors.ink }}>
+                  {t}
+                </Text>
+                {active && <Feather name="check" size={16} color={colors.cream} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -729,7 +790,7 @@ function YardSettings() {
     <>
       <Stack.Screen options={{ title: 'Yard settings' }} />
       <Screen>
-        <TabStrip tab={tab} onTab={setTab} tabs={tabs} />
+        <SettingsMenu tab={tab} onTab={setTab} tabs={tabs} />
         {tab === 'About' && (
           <>
             <About />

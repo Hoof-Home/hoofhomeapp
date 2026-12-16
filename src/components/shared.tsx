@@ -85,7 +85,7 @@ export function BrandHeader({
             </Pressable>
           )}
           {onAvatar && (
-            <Pressable onPress={onAvatar} hitSlop={10}>
+            <Pressable onPress={onAvatar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Settings">
               <Icon name="settings" color={colors.forestSoft} />
             </Pressable>
           )}

@@ -6,7 +6,7 @@ import { goBack } from '@/data/nav';
 import { notifyNewRequest } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
 import type { CareRequest } from '@/data/types';
-import { careLabel, formatDate, today, uid } from '@/data/util';
+import { careLabel, today, uid } from '@/data/util';
 import { space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -30,26 +30,11 @@ function CareRequestScreen() {
 
   const send = () => {
     if (!ready || !horseId) return;
-    const h = db.horses.find((x) => x.id === horseId);
     const now = new Date().toISOString();
     mutate((d) => {
       const r: CareRequest = { id: uid('cr'), ownerId: me.id, horseId, date, ...req, at: now, status: 'Sent' };
       d.careRequests.push(r);
       notifyNewRequest(d, r);
-      const body = `For ${h?.name}, ${formatDate(date)}: ${careLabel(req)}`;
-      const t = d.threads.find((x) => x.ownerId === me.id);
-      if (t) {
-        t.messages.push({ id: uid('m'), fromId: me.id, body, at: now });
-        t.lastReadByOwner = now;
-      } else {
-        d.threads.push({
-          id: uid('th'),
-          ownerId: me.id,
-          messages: [{ id: uid('m'), fromId: me.id, body, at: now }],
-          lastReadByOwner: now,
-          lastReadByYard: '',
-        });
-      }
     });
     goBack();
   };

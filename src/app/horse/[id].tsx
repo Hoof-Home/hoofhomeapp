@@ -28,18 +28,13 @@ import { pickImage } from '@/data/images';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import type { ContactKind, DocKind } from '@/data/types';
-import { addDays, ageFrom, emergencyLabel, formatDate, horseBarn, relativeDay, today } from '@/data/util';
+import { addDays, ageFrom, emergencyLabel, formatDate, horseBarn, PAPERWORK, relativeDay, today } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 import { on } from '@/data/features';
 import { MoveHorse } from '@/components/MoveHorse';
 import { Arranged } from '@/components/Arranged';
 
-export // The visits the profile shows the last date for.
-const PAPERWORK = [
-  ['induction', 'Yard induction done'],
-  ['contract', 'Livery contract signed'],
-] as const;
-
+// The visits the profile shows the last date for.
 const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
 
 const CONTACT_KINDS: { key: ContactKind; label: string; icon: 'plus-circle' | 'tool' | 'activity' }[] = [
@@ -164,9 +159,18 @@ export default function HorseProfile() {
             {horse.underVetCare && <Pill tone="rose" icon="plus-circle" label="Under vet care" />}
           </Row>
           {me.role === 'yard' && (
-            <View style={{ marginTop: space.md }}>
+            <Row style={{ marginTop: space.md, flexWrap: 'wrap', justifyContent: 'center' }} gap={space.sm}>
               <Button small variant="secondary" icon="move" label="Move barn / stable" onPress={() => setMoving(true)} />
-            </View>
+              {owner && on(db, 'messages') && (
+                <Button
+                  small
+                  variant="secondary"
+                  icon="message-circle"
+                  label={`Message ${owner.name.split(' ')[0]}`}
+                  onPress={() => router.push(`/thread/${owner.id}`)}
+                />
+              )}
+            </Row>
           )}
         </View>
         {moving && <MoveHorse horseId={horse.id} onClose={() => setMoving(false)} />}
@@ -674,17 +678,6 @@ export default function HorseProfile() {
                         subtitle={emergencyLabel(owner.emergency, owner.emergencyContact) || 'Not given'}
                       />
                     </Card>
-                    {!staff && on(db, 'messages') && (
-                      <>
-                        <Spacer h={space.sm} />
-                        <Button
-                          variant="secondary"
-                          icon="message-circle"
-                          label={`Message ${owner.name.split(' ')[0]}`}
-                          onPress={() => router.push(`/thread/${owner.id}`)}
-                        />
-                      </>
-                    )}
                   </Section>
                 ) : null,
             },

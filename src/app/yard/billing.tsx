@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { BalanceCard } from '@/components/shared';
 import { Button, Card, Empty, ListItem, PersonAvatar, Pill, Row, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
-import { sendInvoice } from '@/data/billing';
+import { billableRequest, sendInvoice } from '@/data/billing';
 import { useMe, useStore } from '@/data/store';
 import { balance, formatDate, personName, invoiceOutstanding, invoiceTotal, money, today, withQty } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
@@ -18,14 +18,9 @@ function Billing() {
   const billed = new Set([...owners.map((o) => o.id), ...db.invoices.map((i) => i.ownerId)]);
   const total = [...billed].reduce((s, id) => s + Math.max(0, balance(db, id)), 0);
   const drafts = db.invoices.filter((i) => i.status === 'Draft');
-  const requests = db.serviceRequests.filter((r) => !r.invoiced).sort((a, b) => (a.date < b.date ? -1 : 1));
+  // Accepted or done extra services not yet on an invoice. New requests wait in Needs attention.
+  const requests = db.serviceRequests.filter((r) => !r.invoiced && billableRequest(r)).sort((a, b) => (a.date < b.date ? -1 : 1));
   const invoices = [...db.invoices].sort((a, b) => (a.issued < b.issued ? 1 : -1)).slice(0, 10);
-
-  const setStatus = (id: string, status: 'Confirmed' | 'Done') =>
-    mutate((d) => {
-      const r = d.serviceRequests.find((x) => x.id === id);
-      if (r) r.status = status;
-    });
 
   return (
     <Screen>
@@ -99,9 +94,9 @@ function Billing() {
         </Card>
       </Section>
 
-      <Section title="Services to bill">
+      <Section title="Services for the next invoice">
         {requests.length === 0 ? (
-          <Empty icon="check" text="No extra services waiting to be invoiced." />
+          <Empty icon="check" text="No accepted extra services waiting to be invoiced." />
         ) : (
           requests.map((r) => {
             const s = db.services.find((x) => x.id === r.serviceId);
@@ -113,17 +108,13 @@ function Billing() {
                   <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink, flex: 1 }}>
                     {withQty(s?.name ?? '', r.quantity)} · {h?.name}
                   </Text>
-                  <Pill tone={r.status === 'Requested' ? 'saddle' : r.status === 'Done' ? 'forest' : 'moss'} label={r.status} />
+                  <Pill tone={r.status === 'Done' ? 'forest' : 'moss'} label={r.status === 'Done' ? 'Done' : 'Accepted'} />
                 </Row>
                 <Small>
                   {o?.name} · {formatDate(r.date)} · {s ? money(s.price * (r.quantity ?? 1)) : ''}
                   {r.notes ? ` · ${r.notes}` : ''}
                 </Small>
                 <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-                  {r.status === 'Requested' && <Button small label="Confirm" onPress={() => setStatus(r.id, 'Confirmed')} />}
-                  {r.status !== 'Done' && (
-                    <Button small variant="secondary" label="Mark done" onPress={() => setStatus(r.id, 'Done')} />
-                  )}
                   <Button
                     small
                     variant="secondary"

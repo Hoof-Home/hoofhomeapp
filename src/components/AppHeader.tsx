@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack } from '@/data/nav';
@@ -51,6 +52,9 @@ type HeaderProps = {
  */
 export function AppHeader({ options, route, back }: HeaderProps) {
   const insets = useSafeAreaInsets();
+  const { me } = useStore();
+  // Settings, from every page once signed in (the settings page itself doesn't need it).
+  const settings = !!me && route.name !== 'profile';
   const title = options.title ?? route.name;
   return (
     <View
@@ -61,7 +65,20 @@ export function AppHeader({ options, route, back }: HeaderProps) {
         paddingBottom: space.sm,
       }}
     >
-      <BrandMark />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <BrandMark />
+        {settings && (
+          <Pressable
+            onPress={() => router.push('/profile')}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
+          >
+            <Feather name="settings" size={18} color={colors.forestSoft} />
+          </Pressable>
+        )}
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, minHeight: 36, gap: space.sm }}>
         {!!back && (
           <Pressable

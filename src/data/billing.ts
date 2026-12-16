@@ -1,6 +1,6 @@
 import { on } from './features';
-import { LIVERY_FEE, LIVERY_FEE_LINE } from './plan';
-import type { DB, Horse, Invoice, InvoiceLine, User } from './types';
+import { LIVERY_FEE, setupFeeLines } from './plan';
+import type { DB, Horse, Invoice, InvoiceLine, ServiceRequest, User } from './types';
 import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
 
 /**
@@ -93,6 +93,11 @@ export type RunOptions = {
   daily?: Record<string, number>;
 };
 
+/** An extra service goes on the owner's invoice once the yard has accepted it or ticked it done. */
+export function billableRequest(r: ServiceRequest): boolean {
+  return r.status === 'Confirmed' || r.status === 'Done';
+}
+
 /** What each owner's invoice would hold, before anything is saved. */
 export function planRun(db: DB, o: RunOptions) {
   const done = billedFor(db, o.month);
@@ -105,9 +110,7 @@ export function planRun(db: DB, o: RunOptions) {
         .map((h) => liveryLine(db, h, o.month, o.days?.[h.id], o.daily?.[h.id]));
       const services =
         o.extras && on(db, 'services')
-          ? db.serviceRequests.filter(
-              (r) => r.ownerId === u.id && !r.invoiced && r.status !== 'Not done' && r.status !== 'Cancelled',
-            )
+          ? db.serviceRequests.filter((r) => r.ownerId === u.id && !r.invoiced && billableRequest(r))
           : [];
       for (const r of services) {
         const s = db.services.find((x) => x.id === r.serviceId);
@@ -133,8 +136,9 @@ export function planRun(db: DB, o: RunOptions) {
           unitPrice: lessonCost(db.yard, l.minutes),
         });
       }
-      const fee = !!u.setupFee && !u.setupFee.invoiceId;
-      if (fee) lines.push({ id: uid('l'), description: LIVERY_FEE_LINE, qty: 1, unitPrice: u.setupFee!.amount });
+      const due = setupFeeDue(db, u);
+      const fee = !!due;
+      if (due) for (const l of setupFeeLines(due.amount)) lines.push({ id: uid('l'), ...l });
       return {
         owner: u,
         lines,
@@ -204,20 +208,28 @@ export function sendInvoice(d: DB, id: string, fromId?: string): void {
   notifyInvoice(d, inv, fromId);
 }
 
+/** A new livery's Hoof & Home set-up fee, to go on their first invoice. */
+export function newSetupFee(_d: DB): User['setupFee'] {
+  return { amount: LIVERY_FEE, date: today() };
+}
+
 /**
- * A new livery's Hoof & Home set-up fee, to go on their first invoice. None while the yard is in free months
- * earned by referring other yards.
+ * The set-up fee still to go on this owner's invoice, if any: their own one, or, for an owner who has never had an
+ * invoice and has no fee on record, the standard fee, so every first invoice carries it.
  */
-export function newSetupFee(d: DB): User['setupFee'] {
-  const free = d.yard.subscription?.freeUntil;
-  if (free && free >= today()) return undefined;
+export function setupFeeDue(d: DB, u: User): { amount: number; date: string } | undefined {
+  if (u.role !== 'owner') return undefined;
+  if (u.setupFee) return u.setupFee.invoiceId ? undefined : u.setupFee;
+  if (d.invoices.some((i) => i.ownerId === u.id)) return undefined;
   return { amount: LIVERY_FEE, date: today() };
 }
 
 /** Marks an owner's set-up fee as billed on this invoice. */
 export function billSetupFee(d: DB, ownerId: string, invoiceId: string): void {
   const u = d.users.find((x) => x.id === ownerId);
-  if (u?.setupFee && !u.setupFee.invoiceId) u.setupFee.invoiceId = invoiceId;
+  if (!u) return;
+  if (!u.setupFee) u.setupFee = { amount: LIVERY_FEE, date: today() };
+  if (!u.setupFee.invoiceId) u.setupFee.invoiceId = invoiceId;
 }
 
 /** Deletes a draft, and frees the services and lessons it had pulled in so they can be billed again. */

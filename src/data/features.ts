@@ -16,7 +16,7 @@ export const FEATURES = [
     about: 'A price list of extras (clipping, rug changes, feed, bedding…) owners can request.',
   },
   { key: 'billing', title: 'Invoices & accounts', about: 'Raise invoices, record payments and show each owner a running tally.' },
-  { key: 'messages', title: 'Messaging', about: 'Private conversations between the yard and each owner, and messages to all.' },
+  { key: 'messages', title: 'Messaging', about: 'Private conversations between the yard and each owner, a group chat for each barn, and messages to all.' },
   { key: 'noticeboard', title: 'Noticeboard', about: 'Post yard updates for everyone to read.' },
   { key: 'events', title: 'Yard events', about: 'Competitions, clinics, socials and closures in the diary.' },
   {

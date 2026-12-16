@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { only } from '@/components/guards';
-import { Body, Button, Card, Chips, Field, Row, Screen, Section, Small, Spacer, Toggle } from '@/components/ui';
+import { Body, Button, Card, Chips, Field, IconButton, Row, Screen, Section, Small, Spacer, Toggle } from '@/components/ui';
 import {
   ACCOUNT_FORMATS,
   type AccountFormat,
@@ -25,16 +25,37 @@ type Period = (typeof PERIODS)[number];
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** The first and last day of the period. UK tax years run 6 April to 5 April. */
-function range(p: Period): [string, string] {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+/** The UK tax year starts on 6 April. */
+const UK_TAX_YEAR = '04-06';
+/** Days in a month, in a year that isn't a leap year (so 29 February can't be picked). */
+const monthDays = (m: number) => new Date(2025, m, 0).getDate();
+
+/** The first and last day of the period. Tax years start on the yard's day (MM-DD), 6 April unless changed. */
+function range(p: Period, taxStart: string): [string, string] {
   const t = today();
   const [y, m] = t.split('-').map(Number);
   if (p === 'This month') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
   if (p === 'Last month') return [iso(new Date(y, m - 2, 1)), iso(new Date(y, m - 1, 0))];
   if (p === 'Everything') return ['0000-01-01', '9999-12-31'];
-  const start = t >= `${y}-04-06` ? y : y - 1;
+  const [sm, sd] = taxStart.split('-').map(Number);
+  const start = t >= `${y}-${taxStart}` ? y : y - 1;
   const s = p === 'This tax year' ? start : start - 1;
-  return [`${s}-04-06`, `${s + 1}-04-05`];
+  return [`${s}-${taxStart}`, iso(new Date(s + 1, sm - 1, sd - 1))];
 }
 
 const STEPS: Record<AccountFormat, string[]> = {
@@ -68,7 +89,14 @@ function Accounts() {
       d.yard.accounts = { ...(d.yard.accounts ?? DEFAULT_ACCOUNT_SETTINGS), ...patch };
     });
 
-  const [from, to] = range(period);
+  const taxStart = settings.taxYearStart ?? UK_TAX_YEAR;
+  const [taxMonth, taxDay] = taxStart.split('-').map(Number);
+  const [editingTax, setEditingTax] = useState(false);
+  const setTaxStart = (month: number, day: number) =>
+    set({
+      taxYearStart: `${String(month).padStart(2, '0')}-${String(Math.min(Math.max(day, 1), monthDays(month))).padStart(2, '0')}`,
+    });
+  const [from, to] = range(period, taxStart);
   const invoices = invoicesBetween(db, from, to);
   const payments = paymentRows(db, from, to).length - 1;
   const invoiced = invoices.reduce((n, i) => n + invoiceTotal(i), 0);
@@ -111,6 +139,55 @@ function Accounts() {
             {formatDate(from, { year: true, weekday: false })} to {formatDate(to, { year: true, weekday: false })}
           </Small>
         )}
+        <Card style={{ marginBottom: space.md }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Small>Tax year starts</Small>
+              <Body style={{ color: colors.ink }}>
+                {taxDay} {MONTH_NAMES[taxMonth - 1]}
+                {taxStart === UK_TAX_YEAR ? ' (UK tax year)' : ''}
+              </Body>
+            </View>
+            <Button
+              small
+              variant="secondary"
+              icon={editingTax ? 'check' : 'edit-2'}
+              label={editingTax ? 'Done' : 'Edit'}
+              onPress={() => setEditingTax((e) => !e)}
+            />
+          </Row>
+          {editingTax && (
+            <>
+              <Spacer h={space.md} />
+              <Chips
+                label="Month"
+                options={MONTHS}
+                value={MONTHS[taxMonth - 1]}
+                onChange={(mo) => setTaxStart(MONTHS.indexOf(mo) + 1, taxDay)}
+              />
+              <Small>Day</Small>
+              <Row style={{ gap: space.sm, marginTop: 4 }}>
+                <IconButton name="minus" label="Day before" onPress={() => setTaxStart(taxMonth, taxDay - 1)} />
+                <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.forest, minWidth: 32, textAlign: 'center' }}>
+                  {taxDay}
+                </Text>
+                <IconButton name="plus" label="Day after" onPress={() => setTaxStart(taxMonth, taxDay + 1)} />
+              </Row>
+              <Small style={{ marginTop: space.sm }}>
+                Use the start of your yard's financial year if your accountant uses a different one. “This tax year” and “Last tax
+                year” follow it.
+              </Small>
+              {taxStart !== UK_TAX_YEAR && (
+                <Button
+                  small
+                  variant="ghost"
+                  label="Back to 6 April (UK tax year)"
+                  onPress={() => set({ taxYearStart: UK_TAX_YEAR })}
+                />
+              )}
+            </>
+          )}
+        </Card>
         <Card style={{ marginBottom: space.md }}>
           <Row>
             {stat('Invoices', String(invoices.length))}

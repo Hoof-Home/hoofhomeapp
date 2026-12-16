@@ -34,7 +34,10 @@ export function attentionFor(db: DB, role: Role) {
     !staff && on(db, 'vaccineReminders')
       ? overdueVaccinations(db, t).filter(({ v }) => !v.snoozedUntil || v.snoozedUntil <= t)
       : [];
-  const services = on(db, 'services') ? db.serviceRequests.filter((r) => r.status === 'Requested') : [];
+  // Extra services: new ones to accept, and accepted ones from tomorrow back, until they're ticked done.
+  const services = on(db, 'services')
+    ? db.serviceRequests.filter((r) => r.status === 'Requested' || (r.status === 'Confirmed' && r.date <= addDays(t, 1)))
+    : [];
   const payments = !staff && on(db, 'billing') ? db.invoices.filter((i) => i.paidClaim && invoiceOutstanding(db, i) > 0.005) : [];
   return { asks, overdue, services, payments, count: asks.length + overdue.length + services.length + payments.length };
 }
@@ -58,9 +61,15 @@ export function AttentionList() {
 
   if (!count) return <Empty icon="check-circle" text="Nothing needs attention. All clear." />;
 
-  return (
-    <>
-      {asks.map((r) => {
+  // Everything about a horse goes together, horse by horse, each horse's things in date order. Horses come in the
+  // order of their soonest item.
+  const entries: { horseId: string; date: string; node: React.ReactNode }[] = [];
+
+  asks.forEach((r) => {
+    entries.push({
+      horseId: r.horseId,
+      date: r.date,
+      node: (() => {
         const h = db.horses.find((x) => x.id === r.horseId);
         const o = db.users.find((u) => u.id === r.ownerId);
         const first = o?.name.split(' ')[0] ?? 'the owner';
@@ -68,9 +77,7 @@ export function AttentionList() {
           <Card key={r.id} style={{ marginBottom: space.sm }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>
-                  {h?.name} · {relativeDay(r.date)}
-                </Text>
+                <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{relativeDay(r.date)}</Text>
                 <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: colors.ink, marginTop: 2 }}>{careLabel(r)}</Text>
                 {!!horseWhere(db, r.horseId) && <Small>{horseWhere(db, r.horseId)}</Small>}
                 <Small>From {o?.name ?? 'owner'}</Small>
@@ -94,8 +101,113 @@ export function AttentionList() {
             </Row>
           </Card>
         );
+      })(),
+    });
+  });
+
+  overdue.forEach(({ horse, v, days }) => {
+    entries.push({
+      horseId: horse.id,
+      date: v.nextDue ?? '',
+      node: (() => {
+        const owner = db.users.find((u) => u.id === horse.ownerId);
+        return (
+          <Item
+            key={`${horse.id}-${v.id}`}
+            title={v.type}
+            lines={[
+              `Overdue ${-days} day${days === -1 ? '' : 's'} (due ${formatDate(v.nextDue!)})`,
+              `${owner?.name.split(' ')[0] ?? 'Owner'} reminded daily`,
+            ]}
+            pill={<Pill tone="rose" label="Booster" />}
+            onOpen={() => router.push(`/horse/${horse.id}`)}
+            onDone={() =>
+              confirm(
+                `Record ${horse.name}'s ${v.type.toLowerCase()} booster as given today?`,
+                () => mutate((d) => answerBooster(d, horse.id, v.id, true)),
+                'Given today',
+              )
+            }
+            onNotDone={() =>
+              confirm(
+                `Not done yet? This comes off the list for a week. ${owner?.name.split(' ')[0] ?? 'The owner'} still gets daily reminders.`,
+                () => mutate((d) => answerBooster(d, horse.id, v.id, false)),
+                'Not done',
+              )
+            }
+          />
+        );
+      })(),
+    });
+  });
+
+  services.forEach((r) => {
+    entries.push({
+      horseId: r.horseId,
+      date: r.date,
+      node: (() => {
+        const s = db.services.find((x) => x.id === r.serviceId);
+        const o = db.users.find((u) => u.id === r.ownerId);
+        return (
+          <Item
+            key={r.id}
+            onAccept={r.status === 'Requested' ? () => mutate((d) => acceptRequest(d, r.id, me.id)) : undefined}
+            title={`${withQty(s?.name ?? '', r.quantity)} · ${relativeDay(r.date)}`}
+            lines={[
+              `Requested for ${formatDate(r.date)}${r.notes ? ` — ${r.notes}` : ''}`,
+              horseWhere(db, r.horseId) ?? '',
+              o ? `From ${o.name}` : '',
+              s
+                ? `${money(s.price * (r.quantity ?? 1))}: goes on ${o?.name.split(' ')[0] ?? 'their'}’s next invoice once accepted or done`
+                : '',
+            ]}
+            pill={<Pill tone="saddle" label={r.status === 'Requested' ? 'Service' : 'Accepted'} />}
+            onOpen={() => router.push(`/request?id=${r.id}`)}
+            onDone={() => mutate((d) => answerService(d, r.id, true))}
+            onNotDone={() =>
+              confirm(
+                `Let ${o?.name.split(' ')[0] ?? 'the owner'} know this wasn't done? They won't be charged for it.`,
+                () => mutate((d) => answerService(d, r.id, false)),
+                'Not done',
+              )
+            }
+          >
+            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
+          </Item>
+        );
+      })(),
+    });
+  });
+
+  const soonest = new Map<string, string>();
+  for (const e of entries) if (!soonest.has(e.horseId) || e.date < soonest.get(e.horseId)!) soonest.set(e.horseId, e.date);
+  const horseIds = [...soonest.keys()].sort((a, b) => {
+    const d = soonest.get(a)!.localeCompare(soonest.get(b)!);
+    if (d) return d;
+    return (db.horses.find((h) => h.id === a)?.name ?? '').localeCompare(db.horses.find((h) => h.id === b)?.name ?? '');
+  });
+
+  return (
+    <>
+      {horseIds.map((id) => {
+        const h = db.horses.find((x) => x.id === id);
+        const mine = entries.filter((e) => e.horseId === id).sort((a, b) => a.date.localeCompare(b.date));
+        return (
+          <View key={id} style={{ marginBottom: space.sm }}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: space.xs }}>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest }}>{h?.name ?? 'Horse'}</Text>
+              {mine.length > 1 && <Small>{mine.length} things</Small>}
+            </Row>
+            {mine.map((e, i) => (
+              <React.Fragment key={i}>{e.node}</React.Fragment>
+            ))}
+          </View>
+        );
       })}
 
+      {payments.length > 0 && (
+        <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest, marginBottom: space.xs }}>Payments</Text>
+      )}
       {payments.map((inv) => {
         const o = db.users.find((u) => u.id === inv.ownerId);
         const name = o?.name ?? personName(db, inv.ownerId);
@@ -121,63 +233,6 @@ export function AttentionList() {
           />
         );
       })}
-      {overdue.map(({ horse, v, days }) => {
-        const owner = db.users.find((u) => u.id === horse.ownerId);
-        return (
-          <Item
-            key={`${horse.id}-${v.id}`}
-            title={`${horse.name} · ${v.type}`}
-            lines={[
-              `Overdue ${-days} day${days === -1 ? '' : 's'} (due ${formatDate(v.nextDue!)})`,
-              `${owner?.name.split(' ')[0] ?? 'Owner'} reminded daily`,
-            ]}
-            pill={<Pill tone="rose" label="Booster" />}
-            onOpen={() => router.push(`/horse/${horse.id}`)}
-            onDone={() =>
-              confirm(
-                `Record ${horse.name}'s ${v.type.toLowerCase()} booster as given today?`,
-                () => mutate((d) => answerBooster(d, horse.id, v.id, true)),
-                'Given today',
-              )
-            }
-            onNotDone={() =>
-              confirm(
-                `Not done yet? This comes off the list for a week. ${owner?.name.split(' ')[0] ?? 'The owner'} still gets daily reminders.`,
-                () => mutate((d) => answerBooster(d, horse.id, v.id, false)),
-                'Not done',
-              )
-            }
-          />
-        );
-      })}
-      {services.map((r) => {
-        const s = db.services.find((x) => x.id === r.serviceId);
-        const h = db.horses.find((x) => x.id === r.horseId);
-        const o = db.users.find((u) => u.id === r.ownerId);
-        return (
-          <Item
-            key={r.id}
-            title={`${withQty(s?.name ?? '', r.quantity)} · ${h?.name}`}
-            lines={[
-              `Requested for ${formatDate(r.date)}${r.notes ? ` — ${r.notes}` : ''}`,
-              horseWhere(db, r.horseId) ?? '',
-              o ? `From ${o.name}` : '',
-            ]}
-            pill={<Pill tone="saddle" label="Service" />}
-            onOpen={() => router.push(`/request?id=${r.id}`)}
-            onDone={() => mutate((d) => answerService(d, r.id, true))}
-            onNotDone={() =>
-              confirm(
-                `Let ${o?.name.split(' ')[0] ?? 'the owner'} know this wasn't done? They won't be charged for it.`,
-                () => mutate((d) => answerService(d, r.id, false)),
-                'Not done',
-              )
-            }
-          >
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
-          </Item>
-        );
-      })}
     </>
   );
 }
@@ -190,6 +245,7 @@ function Item({
   onOpen,
   onDone,
   onNotDone,
+  onAccept,
   doneLabel = 'Done',
   notDoneLabel = 'Not done',
   children,
@@ -200,6 +256,8 @@ function Item({
   onOpen: () => void;
   onDone: () => void;
   onNotDone: () => void;
+  /** Shown first, for a new request still to accept. */
+  onAccept?: () => void;
   doneLabel?: string;
   notDoneLabel?: string;
   /** More buttons, after Done / Not done. */
@@ -217,7 +275,8 @@ function Item({
         {pill}
       </Row>
       <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-        <Button small icon="check" label={doneLabel} onPress={onDone} />
+        {onAccept && <Button small icon="thumbs-up" label="Accept" onPress={onAccept} />}
+        <Button small variant={onAccept ? 'secondary' : 'primary'} icon="check" label={doneLabel} onPress={onDone} />
         <Button small variant="secondary" icon="x" label={notDoneLabel} onPress={onNotDone} />
         {children}
       </Row>

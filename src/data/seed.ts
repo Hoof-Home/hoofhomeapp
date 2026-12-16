@@ -401,6 +401,20 @@ export function seed(): DB {
         pinned: false,
       },
     ],
+    barnGroups: [
+      {
+        barn: 'Top Barn',
+        messages: [
+          {
+            id: 'gm1',
+            fromId: 'u_yard',
+            body: 'Top Barn: the water troughs are being cleaned Thursday morning, so buckets will be topped up by hand.',
+            at: ts(1, 9, 15),
+          },
+        ],
+        lastRead: { u_yard: ts(1, 9, 15) },
+      },
+    ],
     threads: [
       {
         id: 'th_olivia',

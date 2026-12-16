@@ -160,6 +160,8 @@ export function NotificationHost() {
                       ? 'user-minus'
                       : banner.kind === 'setup'
                         ? 'clipboard'
+                        : banner.kind === 'message'
+                          ? 'message-circle'
                         : 'user-check'
           }
           color={colors.cream}

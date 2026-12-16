@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { on } from '@/data/features';
 import { useStore } from '@/data/store';
+import { allGroupsUnread } from '@/data/groups';
 import { unreadCount } from '@/data/util';
 import { colors, fonts } from '@/theme';
 
@@ -25,16 +26,18 @@ export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | nu
           name: 'messages',
           title: 'Messages',
           icon: 'message-circle',
-          badge: unreadCount(db, me.id, 'owner', me.id),
+          badge: unreadCount(db, me.id, 'owner', me.id) + allGroupsUnread(db, me),
           hidden: !on(db, 'messages'),
         },
         { name: 'account', title: 'Account', icon: 'credit-card', hidden: !on(db, 'billing') },
       ],
     };
   }
-  // Staff look after the horses; messaging owners and billing stay with the yard owner.
+  // Staff look after the horses and post in barn groups; private messages with owners and billing stay with the yard owner.
   const staff = me.role === 'staff';
-  const unread = db.users.filter((u) => u.role === 'owner').reduce((s, u) => s + unreadCount(db, u.id, 'yard', me.id), 0);
+  const unread =
+    (staff ? 0 : db.users.filter((u) => u.role === 'owner').reduce((s, u) => s + unreadCount(db, u.id, 'yard', me.id), 0)) +
+    allGroupsUnread(db, me);
   return {
     base: '/yard',
     tabs: [
@@ -47,7 +50,7 @@ export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | nu
         title: 'Messages',
         icon: 'message-circle',
         badge: unread,
-        hidden: staff || !on(db, 'messages'),
+        hidden: !on(db, 'messages'),
       },
       { name: 'billing', title: 'Billing', icon: 'credit-card', hidden: staff || !on(db, 'billing') },
     ],
@@ -59,6 +62,7 @@ const SECTION: Record<string, string> = {
   horse: 'horses',
   client: 'horses',
   thread: 'messages',
+  group: 'messages',
   broadcast: 'messages',
   event: 'diary',
   lessons: 'diary',

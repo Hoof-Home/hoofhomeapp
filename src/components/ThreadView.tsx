@@ -3,7 +3,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native';
 
 import { useMe, useStore } from '@/data/store';
-import type { Thread } from '@/data/types';
+import { groupOf, markGroupRead, postToGroup } from '@/data/groups';
+import type { Message, Thread } from '@/data/types';
 import { formatTime, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -13,8 +14,6 @@ import { IconButton, Pill, Small } from './ui';
 export function ThreadView({ ownerId }: { ownerId: string }) {
   const { db, mutate } = useStore();
   const me = useMe();
-  const [text, setText] = useState('');
-  const scroll = useRef<ScrollViewInstance>(null);
   const thread = db.threads.find((t) => t.ownerId === ownerId);
   const viewer = me.role === 'yard' ? 'lastReadByYard' : 'lastReadByOwner';
 
@@ -27,9 +26,7 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
 
   useFocusEffect(markRead);
 
-  const send = () => {
-    const body = text.trim();
-    if (!body) return;
+  const send = (body: string) => {
     const now = new Date().toISOString();
     mutate((d) => {
       let t = d.threads.find((x) => x.ownerId === ownerId);
@@ -40,11 +37,60 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
       t.messages.push({ id: uid('m'), fromId: me.id, body, at: now });
       t[viewer] = now;
     });
+  };
+
+  return (
+    <ChatView
+      messages={thread?.messages ?? []}
+      onSend={send}
+      empty={
+        me.role === 'yard' ? 'Start the conversation.' : 'Send the yard team a message — feed changes, rug requests, anything.'
+      }
+    />
+  );
+}
+
+/** A barn's group chat: the yard team and the owners of the horses in that barn. */
+export function GroupView({ barn }: { barn: string }) {
+  const { db, mutate } = useStore();
+  const me = useMe();
+  const group = groupOf(db, barn);
+  const markRead = useCallback(() => mutate((d) => markGroupRead(d, barn, me.id)), [mutate, barn, me.id]);
+  useFocusEffect(markRead);
+  return (
+    <ChatView
+      messages={group?.messages ?? []}
+      onSend={(body) => mutate((d) => postToGroup(d, barn, me.id, body))}
+      names
+      empty={`Everyone with a horse in ${barn} sees this, with the yard team. Say hello.`}
+    />
+  );
+}
+
+/** Message bubbles and a box to write in. With `names`, others' messages say who wrote them (for group chats). */
+function ChatView({
+  messages,
+  onSend,
+  empty,
+  names,
+}: {
+  messages: Message[];
+  onSend: (body: string) => void;
+  empty: string;
+  names?: boolean;
+}) {
+  const { db } = useStore();
+  const me = useMe();
+  const [text, setText] = useState('');
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    onSend(body);
     setText('');
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
   };
-
-  const messages = thread?.messages ?? [];
 
   return (
     <KeyboardAvoidingView
@@ -58,16 +104,11 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
         contentContainerStyle={{ padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
       >
-        {messages.length === 0 && (
-          <Small style={{ textAlign: 'center', marginTop: space.xl }}>
-            {me.role === 'yard'
-              ? 'Start the conversation.'
-              : 'Send the yard team a message — feed changes, rug requests, anything.'}
-          </Small>
-        )}
+        {messages.length === 0 && <Small style={{ textAlign: 'center', marginTop: space.xl }}>{empty}</Small>}
         {messages.map((m) => {
           const mine = m.fromId === me.id;
           const author = db.users.find((u) => u.id === m.fromId);
+          const team = author?.role === 'yard' || author?.role === 'staff';
           return (
             <View key={m.id} style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
               <View
@@ -83,6 +124,19 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
                   paddingHorizontal: 14,
                 }}
               >
+                {names && !mine && (
+                  <Text
+                    style={{
+                      fontFamily: fonts.sansBold,
+                      fontSize: 12,
+                      color: team ? colors.saddle : colors.forest,
+                      marginBottom: 2,
+                    }}
+                  >
+                    {author?.name ?? 'Former member'}
+                    {team ? ' · Yard team' : ''}
+                  </Text>
+                )}
                 {m.broadcast && (
                   <View style={{ marginBottom: 6 }}>
                     <Pill tone={mine ? 'moss' : 'saddle'} icon="radio" label="To all liveries" />
@@ -129,7 +183,7 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
             maxHeight: 120,
           }}
         />
-        <IconButton name="send" onPress={send} />
+        <IconButton name="send" label="Send" onPress={send} />
       </View>
     </KeyboardAvoidingView>
   );

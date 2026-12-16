@@ -8,7 +8,7 @@ export const ACCOUNT_FORMATS = ['Xero', 'QuickBooks', 'Spreadsheet'] as const;
 export type AccountFormat = (typeof ACCOUNT_FORMATS)[number];
 
 /** The yard's accounting settings: the sales account invoices go to, and whether prices include VAT. */
-export type AccountSettings = { salesAccount: string; item: string; vat: boolean };
+export type AccountSettings = { salesAccount: string; item: string; vat: boolean; taxYearStart?: string };
 export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = { salesAccount: '200', item: 'Livery', vat: false };
 
 /** YYYY-MM-DD to DD/MM/YYYY, the UK date both Xero and QuickBooks read. */

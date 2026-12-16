@@ -9,9 +9,11 @@ import { addDays, formatDate, lessonCost, lessonLabel, money, priceGroups, today
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
-import { LIVERY_FEE_LINE } from '@/data/plan';
+import { liveryFeeAfterDiscount, LIVERY_FEE_PERCENT_OFF, setupFeeLines } from '@/data/plan';
 import {
   billSetupFee,
+  billableRequest,
+  setupFeeDue,
   dailyRate,
   daysInMonth,
   liveryLine,
@@ -42,21 +44,21 @@ function NewInvoice() {
   const [partFor, setPartFor] = useState<string | undefined>();
   const [partDays, setPartDays] = useState('');
   const [partDaily, setPartDaily] = useState('');
-  // The line id of the Hoof & Home set-up fee, once added.
-  const [feeLine, setFeeLine] = useState<string | undefined>();
+  // The line ids of the Hoof & Home set-up fee and its discount, once added.
+  const [feeLines, setFeeLines] = useState<string[]>([]);
   const billMonth = monthOf(issued);
   const monthDays = daysInMonth(billMonth);
 
   const owner = db.users.find((u) => u.id === ownerId);
   const horses = db.horses.filter((h) => h.ownerId === ownerId);
   const pending = (on(db, 'services') ? db.serviceRequests : []).filter(
-    (r) => r.ownerId === ownerId && !r.invoiced && r.status !== 'Not done' && r.status !== 'Cancelled' && !pulled.includes(r.id),
+    (r) => r.ownerId === ownerId && !r.invoiced && billableRequest(r) && !pulled.includes(r.id),
   );
   const unbilledLessons = (on(db, 'lessons') ? db.lessons : [])
     .filter((l) => l.booking && l.booking.ownerId === ownerId && !l.booking.invoiced && !pulledLessons.includes(l.id))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const feeDue = owner?.setupFee && !owner.setupFee.invoiceId ? owner.setupFee : undefined;
-  const feeAdded = !!feeLine && lines.some((l) => l.id === feeLine);
+  const feeDue = owner ? setupFeeDue(db, owner) : undefined;
+  const feeAdded = !!feeLines[0] && lines.some((l) => l.id === feeLines[0]);
   const total = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
 
   const addLine = (description: string, q: number, unitPrice: number) =>
@@ -118,7 +120,13 @@ function NewInvoice() {
                   <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>
                     {money(l.qty * l.unitPrice)}
                   </Text>
-                  <IconButton name="x" color={colors.faint} onPress={() => setLines((ls) => ls.filter((x) => x.id !== l.id))} />
+                  <IconButton
+                    name="x"
+                    color={colors.faint}
+                    onPress={() =>
+                      setLines((ls) => ls.filter((x) => x.id !== l.id && !(feeLines.includes(l.id) && feeLines.includes(x.id))))
+                    }
+                  />
                 </Row>
               ))}
               <Row
@@ -140,17 +148,18 @@ function NewInvoice() {
           <Section title="Hoof & Home set-up fee">
             <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
               <Small style={{ flex: 1 }}>
-                {owner?.name} joined on {formatDate(feeDue.date)}. The one-off set-up fee goes on their first invoice.
+                This is {owner?.name}’s first invoice, so the one-off Hoof & Home setup fee goes on it
+                {LIVERY_FEE_PERCENT_OFF > 0 ? ` (${LIVERY_FEE_PERCENT_OFF}% off for now)` : ''}.
               </Small>
               <Button
                 small
                 variant="secondary"
                 icon="plus"
-                label={money(feeDue.amount)}
+                label={LIVERY_FEE_PERCENT_OFF >= 100 ? 'Add (free)' : money(liveryFeeAfterDiscount(feeDue.amount))}
                 onPress={() => {
-                  const id = uid('l');
-                  setLines((ls) => [...ls, { id, description: LIVERY_FEE_LINE, qty: 1, unitPrice: feeDue.amount }]);
-                  setFeeLine(id);
+                  const added = setupFeeLines(feeDue.amount).map((l) => ({ id: uid('l'), ...l }));
+                  setLines((ls) => [...ls, ...added]);
+                  setFeeLines(added.map((l) => l.id));
                 }}
               />
             </Row>

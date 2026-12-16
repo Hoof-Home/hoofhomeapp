@@ -1,5 +1,5 @@
-import type { AppNotification, CareRequest, DB, Horse, Invoice, Vaccination } from './types';
-import { addDays, careLabel, formatDate, parseDate, today, uid } from './util';
+import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination } from './types';
+import { addDays, careLabel, formatDate, parseDate, today, uid, withQty } from './util';
 
 /**
  * Notification rules. Each one writes into db.notifications for the person it is for; the
@@ -165,6 +165,23 @@ export function notifyNewRequest(d: DB, r: CareRequest) {
       title: `${horse?.name ?? 'Horse'}: request from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
       body: `${formatDate(r.date)}: ${careLabel(r)}`,
       href: '/yard',
+    });
+  }
+}
+
+/** A horse owner asked for an extra service: tell the yard owner and the staff. It waits in Needs attention. */
+export function notifyNewService(d: DB, r: ServiceRequest) {
+  const horse = d.horses.find((h) => h.id === r.horseId);
+  const owner = d.users.find((u) => u.id === r.ownerId);
+  const s = d.services.find((x) => x.id === r.serviceId);
+  for (const u of d.users.filter((x) => x.role === 'yard' || x.role === 'staff')) {
+    add(d, {
+      userId: u.id,
+      kind: 'request',
+      key: `svc:new:${r.id}:${u.id}`,
+      title: `${horse?.name ?? 'Horse'}: request from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
+      body: `${formatDate(r.date)}: ${withQty(s?.name ?? 'Extra service', r.quantity)}`,
+      href: '/attention',
     });
   }
 }

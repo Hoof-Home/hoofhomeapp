@@ -3,7 +3,15 @@ import React, { useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { Body, Button, Card, Field, Heading, KeyValue, Pill, Row, Section, Small, Spacer, confirm } from '@/components/ui';
-import { LIVERY_FEE, PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, yardFeeWith } from '@/data/plan';
+import {
+  LIVERY_FEE,
+  LIVERY_FEE_PERCENT_OFF,
+  liveryFeeAfterDiscount,
+  PROMO_CODES,
+  REFERRAL_FREE_MONTHS,
+  YARD_FEE,
+  yardFeeWith,
+} from '@/data/plan';
 import { useStore } from '@/data/store';
 import { formatDate, money, today } from '@/data/util';
 import { colors, space } from '@/theme';
@@ -140,8 +148,8 @@ export function Subscription() {
         <Card tone="saddle">
           <Heading>Get {REFERRAL_FREE_MONTHS} months free</Heading>
           <Body>
-            Share your code with another yard. When they sign up and enter it, you get {REFERRAL_FREE_MONTHS} months free: no
-            livery set-up fees for new horse owners. Refer more yards to add more months.
+            Share your code with another yard. When they sign up and enter it, you get {REFERRAL_FREE_MONTHS} months free. Refer
+            more yards to add more months.
           </Body>
           <Spacer h={space.md} />
           <KeyValue label="Your referral code" value={db.yard.referralCode ?? '—'} />
@@ -166,10 +174,18 @@ export function Subscription() {
       <Section title="New liveries">
         <Card>
           <Heading>{money(LIVERY_FEE)} per new livery</Heading>
-          {free && <Pill label={`Free until ${formatDate(sub!.freeUntil!)}`} tone="moss" icon="gift" />}
+          {LIVERY_FEE_PERCENT_OFF > 0 && (
+            <Pill
+              label={LIVERY_FEE_PERCENT_OFF >= 100 ? '100% off for now' : `${LIVERY_FEE_PERCENT_OFF}% off for now`}
+              tone="moss"
+              icon="gift"
+            />
+          )}
           <Body>
-            Charged once when a horse owner joins your yard. It's added to their first invoice as “Hoof & Home set-up fee”, so it
-            costs your yard nothing.
+            Charged once on each horse owner's first invoice as “Hoof & Home setup”, so it costs your yard nothing.
+            {LIVERY_FEE_PERCENT_OFF > 0
+              ? ` For now it's ${LIVERY_FEE_PERCENT_OFF}% off, so owners pay ${money(liveryFeeAfterDiscount())}: the invoice shows the fee and the discount.`
+              : ''}
           </Body>
           <Spacer h={space.md} />
           <KeyValue label="New liveries" value={String(liveries.length)} />

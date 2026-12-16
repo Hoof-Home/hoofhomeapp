@@ -208,6 +208,17 @@ export type Thread = {
   lastReadByYard: string;
 };
 
+/**
+ * A barn's group chat: the yard owner and staff, and the owners of the horses in that barn. Everyone in it can post
+ * and reply. Keyed by the barn's name.
+ */
+export type BarnGroup = {
+  barn: string;
+  messages: Message[];
+  /** When each person last read the group (user id → ISO timestamp). */
+  lastRead: Record<string, string>;
+};
+
 /** An item on the yard's price list. Used on invoices; owners can ask for it if requestable. */
 export type Service = {
   id: string;
@@ -322,8 +333,11 @@ export type Yard = {
   referralCode?: string;
   /** The yard's own look: its logo (an image) and the app's main colour. */
   brand?: { logo?: string; colour?: string };
-  /** How invoices go into the yard's accounts package: the sales account code, product name and VAT. */
-  accounts?: { salesAccount: string; item: string; vat: boolean };
+  /**
+   * How invoices go into the yard's accounts package: the sales account code, product name and VAT, and the day the
+   * yard's tax (financial) year starts, as MM-DD (6 April, the UK tax year, unless the yard changes it).
+   */
+  accounts?: { salesAccount: string; item: string; vat: boolean; taxYearStart?: string };
   /** The code horse owners type in to join this yard. The yard owner can change it; it's unique across all yards. */
   code: string;
   name: string;
@@ -356,7 +370,7 @@ export type Yard = {
 export type AppNotification = {
   id: string;
   userId: string;
-  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left' | 'setup';
+  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left' | 'setup' | 'message';
   key: string; // stops the same reminder being sent twice
   title: string;
   body: string;
@@ -404,6 +418,7 @@ export type DB = {
   events: YardEvent[];
   updates: Update[];
   threads: Thread[];
+  barnGroups?: BarnGroup[];
   services: Service[];
   serviceRequests: ServiceRequest[];
   invoices: Invoice[];

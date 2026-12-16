@@ -38,7 +38,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Can I put my invoices into Xero or QuickBooks?',
-    a: 'Yes. Billing → “Export for accounts”. Pick the period (a month or a UK tax year) and your package, then download the invoices file and import it into Xero or QuickBooks. There is also a plain spreadsheet for Sage, FreeAgent or your accountant, and a payments file. Draft invoices are left out until they are sent.',
+    a: 'Yes. Billing → “Export for accounts”. Pick the period (a month or a tax year: 6 April to 5 April unless you change the start date there) and your package, then download the invoices file and import it into Xero or QuickBooks. There is also a plain spreadsheet for Sage, FreeAgent or your accountant, and a payments file. Draft invoices are left out until they are sent.',
     for: ['yard'],
   },
   {
@@ -71,7 +71,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'How do I get free months?',
-    a: 'Settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free, with no livery set-up fees.',
+    a: 'Settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free.',
     for: ['yard'],
   },
   {
@@ -121,8 +121,8 @@ export const OWNER_FAQS: Faq[] = [
     a: 'Open the invoice from Account. It shows your yard’s bank details, and a card payment button if your yard has set one up. Tap “I’ve paid” after a bank transfer so the yard knows to check.',
   },
   {
-    q: 'What is the Hoof & Home set-up fee on my first invoice?',
-    a: 'A small one-off fee for your account, added to your first invoice by your yard. You won’t see it again.',
+    q: 'What is the Hoof & Home setup charge on my first invoice?',
+    a: 'A small one-off £2 fee for your account, added to your first invoice. It’s 100% off for now, so you’ll see it taken straight back off and pay nothing for it. You won’t see it again.',
   },
   {
     q: 'How do I book a lesson?',
@@ -215,8 +215,18 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
     staff: { title: 'The yard', body: 'Stables, the turnout plan and livery contacts.' },
   },
   messages: {
-    yard: { title: 'Messages', body: 'One conversation per horse owner. “Message all” on Today sends to everyone at once.' },
-    owner: { title: 'Messages', body: 'Your conversation with the yard. Invoices and bookings also show up here.' },
+    yard: {
+      title: 'Messages',
+      body: 'A group chat for each barn, and a private conversation with each horse owner. “Message all” sends to everyone at once.',
+    },
+    owner: {
+      title: 'Messages',
+      body: 'Your private chat with the yard, and a group for your barn. Invoices and bookings also show up here; requests go to the yard’s to-do list.',
+    },
+    staff: {
+      title: 'Messages',
+      body: 'A group chat for each barn, with its horse owners. Post updates and answer questions there.',
+    },
   },
   billing: {
     yard: {

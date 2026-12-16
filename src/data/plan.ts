@@ -7,10 +7,30 @@
 export const YARD_FEE = 0;
 
 /** What each new livery (horse owner) costs to set up (£). The yard passes it on: it's added to the owner's first invoice. */
-export const LIVERY_FEE = 2.99;
+export const LIVERY_FEE = 2;
 
 /** The line that appears on the owner's first invoice. */
-export const LIVERY_FEE_LINE = 'Hoof & Home set-up fee (one-off)';
+export const LIVERY_FEE_LINE = 'Hoof & Home setup';
+
+/**
+ * Money off the set-up fee, in percent: 100 means free. It shows on the first invoice as a second line taking the
+ * discount off, so owners see the fee and that it's waived. Set to 0 to charge the full fee.
+ */
+export const LIVERY_FEE_PERCENT_OFF = 100;
+
+/** What the set-up fee actually costs after the discount (£). */
+export function liveryFeeAfterDiscount(amount = LIVERY_FEE): number {
+  return Math.round(amount * (100 - LIVERY_FEE_PERCENT_OFF)) / 100;
+}
+
+/** The invoice lines for a set-up fee: the fee, then the discount (if any) as a minus line. */
+export function setupFeeLines(amount: number): { description: string; qty: number; unitPrice: number }[] {
+  const off = Math.round(amount * LIVERY_FEE_PERCENT_OFF) / 100;
+  return [
+    { description: LIVERY_FEE_LINE, qty: 1, unitPrice: amount },
+    ...(off > 0 ? [{ description: `${LIVERY_FEE_LINE} — ${LIVERY_FEE_PERCENT_OFF}% off for now`, qty: 1, unitPrice: -off }] : []),
+  ];
+}
 
 /**
  * Promo codes a yard can type in on the Subscription page, for money off the one-off yard fee.
