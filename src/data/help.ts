@@ -75,6 +75,21 @@ export const YARD_FAQS: Faq[] = [
     for: ['yard'],
   },
   {
+    q: 'How do I download my yard’s data?',
+    a: 'Settings → Your data → Download yard data (CSV). One file with everything: people, horses, health records, requests, invoices, payments, lessons, events and messages.',
+    for: ['yard'],
+  },
+  {
+    q: 'How do I remove my yard from Hoof & Home?',
+    a: 'Settings → Your data → Remove yard from app, then confirm. Everyone at the yard is told and horse owners are offered their data as a CSV file. The data stays for 7 days only, then it is deleted permanently. Until then you can keep the yard from the same page.',
+    for: ['yard'],
+  },
+  {
+    q: 'Can I download my data?',
+    a: 'Yes. Account → Your data → Download my data (CSV): you, your horses, their health records, requests, invoices, payments and messages.',
+    for: ['owner'],
+  },
+  {
     q: 'Can I add my logo and colours?',
     a: 'Yes. Settings → About → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
     for: ['yard'],

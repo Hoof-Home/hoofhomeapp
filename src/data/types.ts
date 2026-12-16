@@ -314,6 +314,8 @@ export type YardPayment = {
 
 export type Yard = {
   id: string;
+  /** The yard owner chose to remove the yard from Hoof & Home: its data is kept until deleteOn, then deleted for good. */
+  closing?: { requestedAt: string; deleteOn: string; byId: string };
   /** The code staff type in to join this yard as staff, from the invite the yard owner shares. */
   staffCode?: string;
   /** False while a new yard owner is still going through set-up. */
@@ -372,7 +374,7 @@ export type Yard = {
 export type AppNotification = {
   id: string;
   userId: string;
-  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left' | 'setup' | 'message';
+  kind: 'lessons' | 'vaccination' | 'request' | 'payment' | 'farrier' | 'join' | 'left' | 'setup' | 'message' | 'closing';
   key: string; // stops the same reminder being sent twice
   title: string;
   body: string;

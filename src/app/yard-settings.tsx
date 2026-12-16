@@ -30,6 +30,7 @@ import { Support } from '@/components/help';
 import { QuietHours } from '@/components/QuietHours';
 import { Subscription } from '@/components/Subscription';
 import { Branding } from '@/components/Branding';
+import { RemoveYard } from '@/components/YardData';
 import { newSetupFee } from '@/data/billing';
 import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -45,6 +46,7 @@ export const SETTINGS_TABS = [
   'Notifications',
   'Subscription',
   'Support',
+  'Your data',
 ] as const;
 type Tab = (typeof SETTINGS_TABS)[number];
 
@@ -59,6 +61,7 @@ const TAB_ICONS: Record<Tab, React.ComponentProps<typeof Feather>['name']> = {
   Notifications: 'bell',
   Subscription: 'credit-card',
   Support: 'help-circle',
+  'Your data': 'download',
 };
 
 /**
@@ -826,6 +829,7 @@ function YardSettings() {
             <Button variant="secondary" icon="help-circle" label="How to use & FAQs" onPress={() => router.push('/help')} />
           </>
         )}
+        {tab === 'Your data' && <RemoveYard />}
         <Spacer h={space.xl} />
       </Screen>
     </>

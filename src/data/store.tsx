@@ -15,6 +15,7 @@ import { hashPassword, passwordMatches, passwordProblem } from './auth';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, addMonths } from './plan';
 import { applyBrand } from '@/theme';
 import type { Account, DB, Role, User } from './types';
+import { dueForDeletion } from './closing';
 import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
   type World,
@@ -222,10 +223,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const ids = JSON.parse((await AsyncStorage.getItem(YARDS_KEY)) ?? 'null') as string[] | null;
         if (ids?.length) {
           const raws = await Promise.all(ids.map((id) => AsyncStorage.getItem(yardKey(id))));
-          const yards = raws.flatMap((r) => {
+          const read = raws.flatMap((r) => {
             const y = r ? upgradeYard(JSON.parse(r) as DB) : undefined;
             return y ? [y] : [];
           });
+          // A yard removed from Hoof & Home more than 7 days ago: its data is deleted for good.
+          const gone = read.filter((y) => dueForDeletion(y));
+          await Promise.all(gone.map((y) => AsyncStorage.removeItem(yardKey(y.yard.id)).catch(() => {})));
+          const yards = read.filter((y) => !gone.includes(y));
+          if (gone.length) await AsyncStorage.setItem(YARDS_KEY, JSON.stringify(yards.map((y) => y.yard.id))).catch(() => {});
           if (yards.length) {
             const saved = JSON.parse((await AsyncStorage.getItem(ACCOUNTS_KEY)) ?? 'null') as Account[] | null;
             const accounts = saved ?? [];

@@ -162,7 +162,9 @@ export function NotificationHost() {
                         ? 'clipboard'
                         : banner.kind === 'message'
                           ? 'message-circle'
-                        : 'user-check'
+                          : banner.kind === 'closing'
+                            ? 'alert-triangle'
+                            : 'user-check'
           }
           color={colors.cream}
           size={20}

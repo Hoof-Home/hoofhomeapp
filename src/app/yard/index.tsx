@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { requestsOn } from '@/data/requests';
 import { BrandHeader, HorseCard, NoticeTicker, Stat, UpcomingList, agendaFor, greeting } from '@/components/shared';
 import { attentionFor } from '@/components/attention';
+import { ClosingBanner } from '@/components/YardData';
 import { Button, Card, Icon, ListItem, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { addDays, formatDate, money, today } from '@/data/util';
@@ -40,6 +41,7 @@ export default function YardToday() {
         bell={{ count: unread, onPress: () => router.push('/notifications') }}
       />
 
+      <ClosingBanner />
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
 
       {me.role === 'yard' && db.yard.setupDone === false && (

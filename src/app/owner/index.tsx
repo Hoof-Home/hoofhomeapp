@@ -1,6 +1,7 @@
 import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
+import { ClosingBanner } from '@/components/YardData';
 import { BalanceCard, BrandHeader, HorseCard, NoticeTicker, UpcomingList, agendaFor, greeting } from '@/components/shared';
 import { Button, Card, ListItem, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
@@ -36,6 +37,7 @@ export default function OwnerHome() {
         }}
       />
 
+      <ClosingBanner />
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
 
       {gaps.length > 0 && (
