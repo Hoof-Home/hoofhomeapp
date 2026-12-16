@@ -55,7 +55,7 @@ export function GroupView({ barn }: { barn: string }) {
   const { db, mutate } = useStore();
   const me = useMe();
   const group = groupOf(db, barn);
-  const { team, owners } = groupMembers(db, barn);
+  const { team } = groupMembers(db, barn);
   const names = (us: typeof team) => us.map((u) => (u.id === me.id ? 'You' : u.name)).join(', ');
   const markRead = useCallback(() => mutate((d) => markGroupRead(d, barn, me.id)), [mutate, barn, me.id]);
   useFocusEffect(markRead);
@@ -75,10 +75,6 @@ export function GroupView({ barn }: { barn: string }) {
           <Small>
             <Text style={{ fontFamily: fonts.sansBold, color: colors.ink }}>Yard team: </Text>
             {names(team) || 'No one yet'}
-          </Small>
-          <Small>
-            <Text style={{ fontFamily: fonts.sansBold, color: colors.ink }}>Horse owners: </Text>
-            {owners.length ? names(owners) : `None yet. Owners join when one of their horses moves into ${barn}.`}
           </Small>
         </View>
       }
