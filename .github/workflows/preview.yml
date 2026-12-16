@@ -1,10 +1,12 @@
 # Builds the web version of the app and publishes it on GitHub Pages, as a preview anyone with the link can open.
 # One-time setup: in the repository's Settings → Pages, set "Source" to "GitHub Actions".
+# To use the Hoof & Home server instead of the demo, add two repository variables (Settings → Secrets and variables →
+# Actions → Variables): EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Both are public values.
 name: Web preview
 
 on:
   push:
-    branches: [main, claude/sharp-wright-vw69cz]
+    branches: [main, claude/sharp-wright-vw69cz, claude/optimistic-babbage-8dppz5]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build for GitHub Pages
+        env:
+          # Empty unless set as repository variables; then the app runs as the demo.
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           # Pages serves the site from /<repository name>/, so the app needs to know its base path.
           REPO="${GITHUB_REPOSITORY#*/}"
