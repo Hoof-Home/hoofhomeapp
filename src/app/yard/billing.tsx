@@ -6,7 +6,7 @@ import { BalanceCard } from '@/components/shared';
 import { Button, Card, Empty, ListItem, PersonAvatar, Pill, Row, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
 import { sendInvoice } from '@/data/billing';
 import { useMe, useStore } from '@/data/store';
-import { balance, formatDate, personName, invoiceOutstanding, invoiceTotal, money, today } from '@/data/util';
+import { balance, formatDate, personName, invoiceOutstanding, invoiceTotal, money, today, withQty } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -109,12 +109,12 @@ function Billing() {
               <Card key={r.id} style={{ marginBottom: space.sm }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink, flex: 1 }}>
-                    {s?.name} · {h?.name}
+                    {withQty(s?.name ?? '', r.quantity)} · {h?.name}
                   </Text>
                   <Pill tone={r.status === 'Requested' ? 'saddle' : r.status === 'Done' ? 'forest' : 'moss'} label={r.status} />
                 </Row>
                 <Small>
-                  {o?.name} · {formatDate(r.date)} · {s ? money(s.price) : ''}
+                  {o?.name} · {formatDate(r.date)} · {s ? money(s.price * (r.quantity ?? 1)) : ''}
                   {r.notes ? ` · ${r.notes}` : ''}
                 </Small>
                 <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>

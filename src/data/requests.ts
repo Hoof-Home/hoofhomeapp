@@ -1,7 +1,7 @@
 import { on } from './features';
 import { notifyRequestOutcome } from './notify';
 import type { DB } from './types';
-import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid } from './util';
+import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid, withQty } from './util';
 
 /** Tick or untick an owner request (care or extra service). Ticking a care request tells the owner it's done. */
 export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
@@ -105,7 +105,7 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
       horse: horse(r.horseId),
       where: horseWhere(db, r.horseId),
       owner: owner(r.ownerId),
-      what: db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service',
+      what: withQty(db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service', r.quantity),
       done: r.status === 'Done',
       notDone: r.status === 'Not done' || r.status === 'Cancelled',
       pending: r.status === 'Requested',
@@ -167,7 +167,9 @@ export function cancelRequest(d: DB, id: string, reason: string, by: string) {
   r.status = 'Cancelled';
   r.reason = reason.trim();
   r.cancelledBy = by;
-  const what = care ? careLabel(care) : (d.services.find((x) => x.id === service!.serviceId)?.name ?? 'Your request');
+  const what = care
+    ? careLabel(care)
+    : withQty(d.services.find((x) => x.id === service!.serviceId)?.name ?? 'Your request', service!.quantity);
   const h = d.horses.find((x) => x.id === r.horseId)?.name ?? 'your horse';
   tell(
     d,

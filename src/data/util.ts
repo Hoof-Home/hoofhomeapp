@@ -200,6 +200,16 @@ export function horseWhere(db: DB, horseId: string): string | undefined {
   return [horseBarn(db, h), db.stables.find((s) => s.id === h.stableId)?.name].filter(Boolean).join(' · ') || undefined;
 }
 
+/** Feed and bedding are asked for by the bag or bale, so owners say how many. */
+export function takesQuantity(s?: Service): boolean {
+  return !!s && /feed|bedding|forage|hay|shavings|straw|pellet/i.test(`${s.category ?? ''} ${s.name}`);
+}
+
+/** "3 × Bag of shavings" for more than one, else just the name. */
+export function withQty(name: string, qty?: number): string {
+  return qty && qty > 1 ? `${qty} × ${name}` : name;
+}
+
 /** Price list items grouped by category, in a steady order. */
 export function priceGroups(items: Service[]): [string, Service[]][] {
   const groups = new Map<string, Service[]>();

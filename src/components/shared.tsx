@@ -19,10 +19,26 @@ import {
   relativeDay,
   today,
   toISODate,
+  withQty,
 } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
-import { Body, Card, Empty, Eyebrow, Heading, HorseAvatar, Icon, IconName, ListItem, Pill, Row, Small, Title } from './ui';
+import {
+  Body,
+  Card,
+  Empty,
+  Eyebrow,
+  Heading,
+  HorseAvatar,
+  Icon,
+  IconName,
+  ListItem,
+  MonthCalendar,
+  Pill,
+  Row,
+  Small,
+  Title,
+} from './ui';
 import { on } from '@/data/features';
 import { requestStatusForOwner } from '@/data/requests';
 import { BrandMark } from './AppHeader';
@@ -289,7 +305,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       sortKey: '~' + r.id,
       icon:
         r.status === 'Done' ? 'check-circle' : r.status === 'Cancelled' || r.status === 'Not done' ? 'x-circle' : 'shopping-bag',
-      title: `${horseName(r.horseId) ?? 'Horse'} · ${service?.name ?? 'Extra service'}`,
+      title: `${horseName(r.horseId) ?? 'Horse'} · ${withQty(service?.name ?? 'Extra service', r.quantity)}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
@@ -372,101 +388,8 @@ export function UpcomingList({
   );
 }
 
-/* ---------- Month calendar ---------- */
-
-export function MonthCalendar({
-  selected,
-  onSelect,
-  marked,
-}: {
-  selected: string;
-  onSelect: (d: string) => void;
-  marked: Record<string, string[]>; // date -> dot colours
-}) {
-  const [cursor, setCursor] = useState(() => {
-    const d = parseDate(selected);
-    return { y: d.getFullYear(), m: d.getMonth() };
-  });
-  const cells = useMemo(() => {
-    const first = new Date(cursor.y, cursor.m, 1);
-    const offset = (first.getDay() + 6) % 7; // Monday first
-    const daysIn = new Date(cursor.y, cursor.m + 1, 0).getDate();
-    const out: (string | null)[] = Array(offset).fill(null);
-    for (let i = 1; i <= daysIn; i++) out.push(toISODate(new Date(cursor.y, cursor.m, i)));
-    while (out.length % 7) out.push(null);
-    return out;
-  }, [cursor]);
-  const move = (delta: number) => {
-    const d = new Date(cursor.y, cursor.m + delta, 1);
-    setCursor({ y: d.getFullYear(), m: d.getMonth() });
-  };
-  const t = today();
-
-  return (
-    <Card style={{ padding: space.md }}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-        <Pressable onPress={() => move(-1)} hitSlop={10} style={{ padding: 6 }}>
-          <Icon name="chevron-left" color={colors.forest} />
-        </Pressable>
-        <Heading>
-          {MONTHS_LONG[cursor.m]} {cursor.y}
-        </Heading>
-        <Pressable onPress={() => move(1)} hitSlop={10} style={{ padding: 6 }}>
-          <Icon name="chevron-right" color={colors.forest} />
-        </Pressable>
-      </Row>
-      <View style={{ flexDirection: 'row' }}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.sansMedium, fontSize: 11, color: colors.faint }}>
-            {d}
-          </Text>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
-        {cells.map((c, i) => {
-          const isSel = c === selected;
-          const isToday = c === t;
-          return (
-            <Pressable
-              key={i}
-              disabled={!c}
-              onPress={() => c && onSelect(c)}
-              style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4 }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isSel ? colors.forest : 'transparent',
-                  borderWidth: isToday && !isSel ? 1 : 0,
-                  borderColor: colors.forest,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: fonts.sansMedium,
-                    fontSize: 14,
-                    color: isSel ? colors.cream : c ? colors.ink : 'transparent',
-                  }}
-                >
-                  {c ? parseDate(c).getDate() : ''}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 2, height: 6, marginTop: 2 }}>
-                {(c ? (marked[c] ?? []) : []).slice(0, 3).map((col, j) => (
-                  <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </Card>
-  );
-}
+/* Month calendar lives in ui.tsx so date fields can use it too. */
+export { MonthCalendar } from './ui';
 
 /** One week (Monday to Sunday) around the chosen day, with the month name to tap for the whole month. */
 export function WeekCalendar({

@@ -40,7 +40,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Flag a horse as **under vet care**, with care instructions. The yard team sees this flag everywhere.
 - See in the diary when an arena is unavailable (hired out, maintenance). Horse owners don't book arenas.
 - Book lessons (30, 45 or 60 minutes, as the yard sets them) and tick flat or jumping. Times other people have booked show as taken. Pick a day and time, choose a horse and add a note. You can cancel later, and the yard is told either way.
-- Request extra services, such as rug changes, clipping or holding for the farrier.
+- Request extra services, such as rug changes, clipping or holding for the farrier. Feed and bedding (bags of shavings, bales of hay, bags of feed) ask how many, and show the total.
 - Message the yard team. A ticker at the top of Home shows the latest notices; tap it for the noticeboard page.
 - Feeding: hay and haylage are tick boxes (a horse can have both), plus how much.
 - Bedding: Straw, Shavings or Other (with a note), as tick boxes.
@@ -55,6 +55,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - See their account: a running statement of invoices and payments, with the balance after each.
 
 **Yard owners**
+- Date fields: step a day or a week with the arrows, or tap the date to pick from a month.
 - Today dashboard. "Needs attention" lists owner requests (with Done / Not done, which notify the owner), overdue vaccinations and service requests. Below that: horses under vet care, vaccinations due soon, the week ahead and the noticeboard.
 - Barns (e.g. Top Barn, Middle Barn, Mews Stables): add and remove them in Yard settings, add stables to each, and pick each horse's barn and stable from drop-downs. Move or swap horses between barns, stables and fields from the stables view or the horse's page.
 - Yard view with a stable map grouped by barn, turnout fields (including resting fields), turnout routines and livery clients.
@@ -86,7 +87,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - **Branding:** *Settings → About → Branding*. The yard owner uploads their logo and picks the app colour from a set of colours. Everyone at the yard sees the logo and yard name at the top of each page, and buttons and highlights in that colour.
 - Horses tab (yard owner and staff): every horse on the yard, searchable by horse or owner, filtered by barn or vet care; tap to open the profile.
 - Needs attention: Today shows just the count; tap it for the full list (owner requests with Done / Not done, overdue vaccinations, service requests and payments to confirm).
-- Reports: total horses, with mares and geldings; the number of horses on hay, haylage, straw, shavings and other bedding, filtered by barn. Tap a count to list those horses; tap a horse to open it. CSV export for ordering.
+- Reports: total horses, with mares and geldings; the number of horses on hay, haylage, straw, shavings and other bedding, filtered by barn. Tap a count to list those horses; tap a horse to open it. CSV export for ordering. Requested items: the feed, bedding and other extras owners have asked for this month, last month or this year, with the total quantity and value of each; tap one to see who asked and when.
 - Users: the yard owner adds people and sets each one's access (Horse owner or Staff) from the Users tab in settings. Horse owners only ever see and edit their own horses and invoices.
 - Barns: type the number of stables in each barn and they're numbered for you; pick each horse's stable from a drop-down.
 - Pay now: owners pay an invoice by card (the yard's own payment link, or a demo card payment) or by bank transfer using the yard's details, then tap "I've sent the payment" so the yard is told and can confirm it.

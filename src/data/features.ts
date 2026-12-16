@@ -13,7 +13,7 @@ export const FEATURES = [
   {
     key: 'services',
     title: 'Extra services',
-    about: 'A price list of extras (clipping, rug changes, feed…) owners can request.',
+    about: 'A price list of extras (clipping, rug changes, feed, bedding…) owners can request.',
   },
   { key: 'billing', title: 'Invoices & accounts', about: 'Raise invoices, record payments and show each owner a running tally.' },
   { key: 'messages', title: 'Messaging', about: 'Private conversations between the yard and each owner, and messages to all.' },

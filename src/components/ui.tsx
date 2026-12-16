@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { addDays, formatDate, relativeDay } from '@/data/util';
+import { addDays, formatDate, MONTHS_LONG, parseDate, relativeDay, toISODate, today } from '@/data/util';
 import { coatColour, colors, fonts, radius, space } from '@/theme';
 
 export type IconName = React.ComponentProps<typeof Feather>['name'];
@@ -451,22 +451,145 @@ export function Pill({
   );
 }
 
-/** Steps a date a day (or week) at a time — simple and works the same on every platform. */
+/** Steps a date a day (or week) at a time; tap the date itself to pick from a month. */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = React.useState(false);
   return (
     <View style={{ marginBottom: space.md }}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <Row style={styles.dateField} gap={0}>
         <IconButton name="chevrons-left" onPress={() => onChange(addDays(value, -7))} />
         <IconButton name="chevron-left" onPress={() => onChange(addDays(value, -1))} />
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={styles.listTitle}>{formatDate(value, { year: true })}</Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${formatDate(value, { year: true })}. Choose from a month`}
+          style={{ flex: 1, alignItems: 'center' }}
+        >
+          <Row gap={6}>
+            <Icon name="calendar" size={13} color={colors.saddle} />
+            <Text style={styles.listTitle}>{formatDate(value, { year: true })}</Text>
+          </Row>
           <Small>{relativeDay(value)}</Small>
-        </View>
+        </Pressable>
         <IconButton name="chevron-right" onPress={() => onChange(addDays(value, 1))} />
         <IconButton name="chevrons-right" onPress={() => onChange(addDays(value, 7))} />
       </Row>
+      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(27,53,38,0.45)', justifyContent: 'center', padding: space.lg }}
+        >
+          <Pressable style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+            <MonthCalendar
+              selected={value}
+              onSelect={(d) => {
+                onChange(d);
+                setOpen(false);
+              }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
+  );
+}
+
+/* ---------- Month calendar ---------- */
+
+/** A month to pick a day from; `marked` puts small coloured dots under days. */
+
+export function MonthCalendar({
+  selected,
+  onSelect,
+  marked = {},
+}: {
+  selected: string;
+  onSelect: (d: string) => void;
+  marked?: Record<string, string[]>; // date -> dot colours
+}) {
+  const [cursor, setCursor] = React.useState(() => {
+    const d = parseDate(selected);
+    return { y: d.getFullYear(), m: d.getMonth() };
+  });
+  const cells = React.useMemo(() => {
+    const first = new Date(cursor.y, cursor.m, 1);
+    const offset = (first.getDay() + 6) % 7; // Monday first
+    const daysIn = new Date(cursor.y, cursor.m + 1, 0).getDate();
+    const out: (string | null)[] = Array(offset).fill(null);
+    for (let i = 1; i <= daysIn; i++) out.push(toISODate(new Date(cursor.y, cursor.m, i)));
+    while (out.length % 7) out.push(null);
+    return out;
+  }, [cursor]);
+  const move = (delta: number) => {
+    const d = new Date(cursor.y, cursor.m + delta, 1);
+    setCursor({ y: d.getFullYear(), m: d.getMonth() });
+  };
+  const t = today();
+
+  return (
+    <Card style={{ padding: space.md }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+        <Pressable onPress={() => move(-1)} hitSlop={10} style={{ padding: 6 }}>
+          <Icon name="chevron-left" color={colors.forest} />
+        </Pressable>
+        <Heading>
+          {MONTHS_LONG[cursor.m]} {cursor.y}
+        </Heading>
+        <Pressable onPress={() => move(1)} hitSlop={10} style={{ padding: 6 }}>
+          <Icon name="chevron-right" color={colors.forest} />
+        </Pressable>
+      </Row>
+      <View style={{ flexDirection: 'row' }}>
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+          <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.sansMedium, fontSize: 11, color: colors.faint }}>
+            {d}
+          </Text>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
+        {cells.map((c, i) => {
+          const isSel = c === selected;
+          const isToday = c === t;
+          return (
+            <Pressable
+              key={i}
+              disabled={!c}
+              onPress={() => c && onSelect(c)}
+              style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4 }}
+            >
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isSel ? colors.forest : 'transparent',
+                  borderWidth: isToday && !isSel ? 1 : 0,
+                  borderColor: colors.forest,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: fonts.sansMedium,
+                    fontSize: 14,
+                    color: isSel ? colors.cream : c ? colors.ink : 'transparent',
+                  }}
+                >
+                  {c ? parseDate(c).getDate() : ''}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 2, height: 6, marginTop: 2 }}>
+                {(c ? (marked[c] ?? []) : []).slice(0, 3).map((col, j) => (
+                  <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
+                ))}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Card>
   );
 }
 

@@ -7,8 +7,19 @@ import { Button, Card, Chips, Icon, Row, Screen, Section, Small, Spacer } from '
 import { useStore } from '@/data/store';
 import { BEDDINGS, FORAGES } from '@/data/types';
 import type { Horse } from '@/data/types';
-import { barnsOf, horseBarn } from '@/data/util';
+import { barnsOf, formatDate, horseBarn, money, priceGroups, takesQuantity, today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
+
+const PERIODS = ['This month', 'Last month', 'This year'] as const;
+type Period = (typeof PERIODS)[number];
+
+/** The first day of the period, as YYYY-MM-DD. */
+function periodStart(p: Period): string {
+  const [y, m] = today().split('-').map(Number);
+  if (p === 'This year') return `${y}-01-01`;
+  const d = new Date(y, m - 1 - (p === 'Last month' ? 1 : 0), 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}
 
 type Group = { label: string; horses: Horse[]; detail: (h: Horse) => string };
 
@@ -42,6 +53,27 @@ function Reports() {
     horses: horses.filter((h) => h.sex === x),
     detail: (h: Horse) => h.breed,
   })).filter((g) => g.horses.length > 0 || g.label === 'Mares' || g.label === 'Geldings');
+  // Extras owners have asked for (feed, bedding and anything else), over a chosen time, not counting ones the yard said no to.
+  const [period, setPeriod] = useState<Period>('This month');
+  const from = periodStart(period);
+  const to = period === 'Last month' ? periodStart('This month') : '9999';
+  const horseIds = new Set(horses.map((h) => h.id));
+  const asked = db.serviceRequests.filter(
+    (r) => horseIds.has(r.horseId) && r.date >= from && r.date < to && r.status !== 'Cancelled' && r.status !== 'Not done',
+  );
+  const items = db.services
+    .map((s) => {
+      const rs = asked.filter((r) => r.serviceId === s.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+      const qty = rs.reduce((n, r) => n + (r.quantity ?? 1), 0);
+      return { s, rs, qty };
+    })
+    .filter((x) => x.rs.length > 0);
+  // Feed and bedding first, then the other extras, each in the price list's order.
+  const itemGroups = priceGroups(items.map((x) => x.s)).sort(
+    ([a, as], [b, bs]) => Number(takesQuantity(bs[0])) - Number(takesQuantity(as[0])) || a.localeCompare(b),
+  );
+  const askedTotal = items.reduce((n, x) => n + x.qty * x.s.price, 0);
+
   const both = horses.filter((h) => FORAGES.every((f) => h.feeding.forage?.includes(f))).length;
 
   const exportCsv = async () => {
@@ -165,8 +197,8 @@ function Reports() {
       <Stack.Screen options={{ title: 'Reports' }} />
       <Screen>
         <Small style={{ marginBottom: space.md }}>
-          How many horses you have, and how many are on each feed and bedding. Tap one to see the horses. Use it to plan hay,
-          haylage and bedding orders.
+          How many horses you have, how many are on each feed and bedding, and the feed, bedding and extras owners have asked for.
+          Tap one to see more. Use it to plan hay, haylage and bedding orders.
         </Small>
         <Chips label="Barn" options={['All barns', ...barnsOf(db)]} value={barn} onChange={setBarn} />
         <Section title={`Horses · ${horses.length} in total`}>{renderGroups('sex', bySex)}</Section>
@@ -177,6 +209,100 @@ function Reports() {
           )}
         </Section>
         <Section title="Bedding">{renderGroups('bedding', bedding)}</Section>
+        <Section title="Requested items">
+          <Chips options={[...PERIODS]} value={period} onChange={(v) => setPeriod(v as Period)} />
+          {items.length === 0 ? (
+            <Card>
+              <Small>No feed, bedding or other extras asked for {period.toLowerCase()}.</Small>
+            </Card>
+          ) : (
+            <Card style={{ paddingVertical: 0 }}>
+              {itemGroups.map(([cat, ss], gi) => (
+                <View key={cat}>
+                  <Text
+                    style={{
+                      fontFamily: fonts.sansBold,
+                      fontSize: 11,
+                      letterSpacing: 1.6,
+                      textTransform: 'uppercase',
+                      color: colors.saddle,
+                      paddingTop: gi === 0 ? 14 : 18,
+                    }}
+                  >
+                    {cat}
+                  </Text>
+                  {ss.map((s) => {
+                    const x = items.find((y) => y.s.id === s.id)!;
+                    const key = `item:${s.id}`;
+                    const isOpen = open === key;
+                    return (
+                      <View key={s.id} style={{ borderBottomWidth: 0.5, borderBottomColor: colors.stone }}>
+                        <Pressable
+                          onPress={() => setOpen(isOpen ? undefined : key)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: isOpen }}
+                          accessibilityLabel={`${s.name}: ${x.qty}`}
+                          style={({ pressed }) => [{ paddingVertical: 12 }, pressed && { opacity: 0.6 }]}
+                        >
+                          <Row style={{ justifyContent: 'space-between' }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{s.name}</Text>
+                              <Small>
+                                {x.rs.length === 1 ? '1 request' : `${x.rs.length} requests`} · {money(x.qty * s.price)}
+                              </Small>
+                            </View>
+                            <Row gap={10}>
+                              <Text style={{ fontFamily: fonts.serif, fontSize: 24, color: colors.forest }}>{x.qty}</Text>
+                              <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+                            </Row>
+                          </Row>
+                        </Pressable>
+                        {isOpen &&
+                          x.rs.map((r) => {
+                            const h = db.horses.find((y) => y.id === r.horseId);
+                            const o = db.users.find((u) => u.id === r.ownerId);
+                            return (
+                              <Pressable
+                                key={r.id}
+                                onPress={() => router.push(`/request?id=${r.id}`)}
+                                style={({ pressed }) => [
+                                  {
+                                    paddingVertical: 10,
+                                    paddingLeft: space.md,
+                                    borderTopWidth: 0.5,
+                                    borderTopColor: colors.stone,
+                                  },
+                                  pressed && { opacity: 0.6 },
+                                ]}
+                              >
+                                <Row style={{ justifyContent: 'space-between' }}>
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>
+                                      {h?.name ?? 'Horse'} · {r.quantity ?? 1} × {money(s.price)}
+                                    </Text>
+                                    <Small>
+                                      {[formatDate(r.date), o?.name, r.status === 'Requested' ? 'Waiting to accept' : r.status]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </Small>
+                                  </View>
+                                  <Icon name="chevron-right" size={16} color={colors.faint} />
+                                </Row>
+                              </Pressable>
+                            );
+                          })}
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+              <Row style={{ justifyContent: 'space-between', paddingVertical: 14 }}>
+                <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>Total</Text>
+                <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>{money(askedTotal)}</Text>
+              </Row>
+            </Card>
+          )}
+        </Section>
         <Button variant="secondary" icon="download" label="Export as spreadsheet (CSV)" onPress={exportCsv} />
         <Spacer h={space.xl} />
       </Screen>

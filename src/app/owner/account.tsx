@@ -6,7 +6,7 @@ import { BalanceCard, LedgerList } from '@/components/shared';
 import { Body, Button, Card, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { requestStatusForOwner } from '@/data/requests';
-import { balance, formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, today } from '@/data/util';
+import { balance, formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, today, withQty } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
@@ -63,7 +63,7 @@ function OwnerAccount() {
                 <Card key={r.id} style={{ marginBottom: space.sm }}>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink, flex: 1 }}>
-                      {s?.name} · {h?.name}
+                      {withQty(s?.name ?? '', r.quantity)} · {h?.name}
                     </Text>
                     <Pill
                       tone={
@@ -77,7 +77,10 @@ function OwnerAccount() {
                     />
                   </Row>
                   <Small>
-                    {formatDate(r.date)} · {s ? `${money(s.price)} ${s.unit}` : ''}
+                    {formatDate(r.date)} ·{' '}
+                    {s
+                      ? `${money(s.price)} ${s.unit}${(r.quantity ?? 1) > 1 ? ` · ${money(s.price * r.quantity!)} in all` : ''}`
+                      : ''}
                     {r.notes ? ` · ${r.notes}` : ''}
                     {r.status === 'Cancelled' && r.reason ? ` · Cancelled: ${r.reason}` : ''}
                   </Small>

@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, Chips, DateField, Field, IconButton, Row, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import type { InvoiceLine } from '@/data/types';
-import { addDays, formatDate, lessonCost, lessonLabel, money, priceGroups, today, uid } from '@/data/util';
+import { addDays, formatDate, lessonCost, lessonLabel, money, priceGroups, today, uid, withQty } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 import { on } from '@/data/features';
@@ -165,15 +165,16 @@ function NewInvoice() {
               return (
                 <Row key={r.id} style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
                   <Small style={{ flex: 1 }}>
-                    {s?.name} · {h?.name} · {formatDate(r.date)}
+                    {withQty(s?.name ?? '', r.quantity)} · {h?.name} · {formatDate(r.date)}
                   </Small>
                   <Button
                     small
                     variant="secondary"
                     icon="plus"
-                    label={s ? money(s.price) : 'Add'}
+                    label={s ? money(s.price * (r.quantity ?? 1)) : 'Add'}
                     onPress={() => {
-                      if (s) addLine(`${s.name} — ${h?.name} (${formatDate(r.date, { weekday: false })})`, 1, s.price);
+                      if (s)
+                        addLine(`${s.name} — ${h?.name} (${formatDate(r.date, { weekday: false })})`, r.quantity ?? 1, s.price);
                       setPulled((p) => [...p, r.id]);
                     }}
                   />

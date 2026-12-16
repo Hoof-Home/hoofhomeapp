@@ -19,6 +19,7 @@ import {
   personName,
   relativeDay,
   today,
+  withQty,
 } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
@@ -156,7 +157,7 @@ export function AttentionList() {
         return (
           <Item
             key={r.id}
-            title={`${s?.name} · ${h?.name}`}
+            title={`${withQty(s?.name ?? '', r.quantity)} · ${h?.name}`}
             lines={[
               `Requested for ${formatDate(r.date)}${r.notes ? ` — ${r.notes}` : ''}`,
               horseWhere(db, r.horseId) ?? '',

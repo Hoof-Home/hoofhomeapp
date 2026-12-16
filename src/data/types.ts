@@ -249,6 +249,8 @@ export type ServiceRequest = {
   horseId: string;
   serviceId: string;
   date: string;
+  /** How many (bags, bales…) for feed and bedding; one when not given. */
+  quantity?: number;
   notes?: string;
   status: 'Requested' | 'Confirmed' | 'Done' | 'Not done' | 'Cancelled';
   /** Why the yard cancelled it (said no), shown to the owner. */

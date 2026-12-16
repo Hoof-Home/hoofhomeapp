@@ -116,7 +116,7 @@ export function planRun(db: DB, o: RunOptions) {
           lines.push({
             id: uid('l'),
             description: `${s.name} — ${h?.name ?? ''} (${formatDate(r.date, { weekday: false })})`,
-            qty: 1,
+            qty: r.quantity ?? 1,
             unitPrice: s.price,
           });
       }

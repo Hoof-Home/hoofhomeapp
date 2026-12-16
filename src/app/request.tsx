@@ -7,7 +7,7 @@ import { notifyRequestOutcome } from '@/data/notify';
 import { acceptRequest, requestStatusForOwner, setYardNote, cancelRequest } from '@/data/requests';
 import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
-import { careLabel, formatDate, horseWhere, isYardSide, relativeDay } from '@/data/util';
+import { careLabel, formatDate, horseWhere, isYardSide, relativeDay, withQty } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
 const when = (iso?: string) => (iso ? `${formatDate(iso.slice(0, 10))}, ${new Date(iso).toTimeString().slice(0, 5)}` : undefined);
@@ -35,7 +35,9 @@ export default function RequestScreen() {
   const horse = db.horses.find((h) => h.id === r.horseId);
   const owner = db.users.find((u) => u.id === r.ownerId);
   const first = owner?.name.split(' ')[0] ?? 'the owner';
-  const what = care ? careLabel(care) : (db.services.find((s) => s.id === service!.serviceId)?.name ?? 'Extra service');
+  const what = care
+    ? careLabel(care)
+    : withQty(db.services.find((s) => s.id === service!.serviceId)?.name ?? 'Extra service', service!.quantity);
   const raw = care ? care.status : service!.status;
   const status = yardSide ? (raw === 'Sent' || raw === 'Requested' ? 'New' : raw) : requestStatusForOwner(raw);
   const pending = raw === 'Sent' || raw === 'Requested';
