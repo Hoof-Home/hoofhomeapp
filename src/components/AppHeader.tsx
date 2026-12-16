@@ -38,6 +38,39 @@ export function BrandMark() {
   );
 }
 
+/** The notifications bell, with how many are unread. On the home screens and in the header of every other page. */
+export function NotificationBell({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={`Notifications, ${count} unread`}
+      style={({ pressed }) => pressed && { opacity: 0.6 }}
+    >
+      <Feather name="bell" size={18} color={colors.forestSoft} />
+      {count > 0 && (
+        <View
+          style={{
+            position: 'absolute',
+            top: -6,
+            right: -8,
+            minWidth: 17,
+            height: 17,
+            paddingHorizontal: 4,
+            borderRadius: 9,
+            backgroundColor: colors.saddle,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, color: colors.cream }}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 type HeaderProps = {
   options: {
     title?: string;
@@ -53,9 +86,11 @@ type HeaderProps = {
  */
 export function AppHeader({ options, route, back }: HeaderProps) {
   const insets = useSafeAreaInsets();
-  const { me } = useStore();
-  // Settings, from every page once signed in (the settings page itself doesn't need it).
+  const { me, db } = useStore();
+  // Notifications and settings, from every page once signed in (except on those pages themselves).
   const settings = !!me && route.name !== 'profile';
+  const bell = !!me && route.name !== 'notifications';
+  const unread = me ? db.notifications.filter((n) => n.userId === me.id && !n.read).length : 0;
   const title = options.title ?? route.name;
   return (
     <View
@@ -68,17 +103,20 @@ export function AppHeader({ options, route, back }: HeaderProps) {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BrandMark />
-        {settings && (
-          <Pressable
-            onPress={() => router.push('/profile')}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            style={({ pressed }) => pressed && { opacity: 0.6 }}
-          >
-            <Feather name="settings" size={18} color={colors.forestSoft} />
-          </Pressable>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          {bell && <NotificationBell count={unread} onPress={() => router.push('/notifications')} />}
+          {settings && (
+            <Pressable
+              onPress={() => router.push('/profile')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              style={({ pressed }) => pressed && { opacity: 0.6 }}
+            >
+              <Feather name="settings" size={18} color={colors.forestSoft} />
+            </Pressable>
+          )}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, minHeight: 36, gap: space.sm }}>
         {!!back && (

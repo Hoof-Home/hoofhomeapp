@@ -41,7 +41,7 @@ import {
 } from './ui';
 import { on } from '@/data/features';
 import { requestStatusForOwner } from '@/data/requests';
-import { BrandMark } from './AppHeader';
+import { BrandMark, NotificationBell } from './AppHeader';
 
 /* ---------- Brand header for the home tabs ---------- */
 
@@ -61,29 +61,7 @@ export function BrandHeader({
       <Row style={{ justifyContent: 'space-between', marginBottom: space.lg }}>
         <BrandMark />
         <Row gap={18}>
-          {bell && (
-            <Pressable onPress={bell.onPress} hitSlop={10} accessibilityLabel={`Notifications, ${bell.count} unread`}>
-              <Icon name="bell" color={colors.forestSoft} />
-              {bell.count > 0 && (
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: -6,
-                    right: -8,
-                    minWidth: 17,
-                    height: 17,
-                    paddingHorizontal: 4,
-                    borderRadius: 9,
-                    backgroundColor: colors.saddle,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, color: colors.cream }}>{bell.count}</Text>
-                </View>
-              )}
-            </Pressable>
-          )}
+          {bell && <NotificationBell count={bell.count} onPress={bell.onPress} />}
           {onAvatar && (
             <Pressable onPress={onAvatar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Settings">
               <Icon name="settings" color={colors.forestSoft} />
