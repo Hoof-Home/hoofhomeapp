@@ -7,7 +7,7 @@ import type { Role } from './types';
  */
 
 /** Where "Contact Hoof & Home" messages go. Change this to the support inbox you want to use. */
-export const SUPPORT_EMAIL = 'support@hoofandhome.app';
+export const SUPPORT_EMAIL = 'hello@hoofandhome.co.uk';
 
 /** The choices in the "Type of issue" drop-down on the support form. */
 export const ISSUE_TYPES = [
@@ -56,12 +56,12 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: 'A one-off fee for your yard, then a small set-up fee for each new livery, which goes on that owner’s first invoice. Staff are free. See Settings → Subscription.',
+    a: 'Setting up your yard is free for now. Each new livery has a small set-up fee, which goes on that owner’s first invoice, so it costs your yard nothing. Staff are free. See Settings → Subscription.',
     for: ['yard'],
   },
   {
     q: 'Where do I enter a promo code?',
-    a: 'Settings → Subscription → Promo code. It takes money off your yard fee. The same box takes the referral code of a yard that told you about us.',
+    a: 'Settings → Subscription → Promo code. It also takes the referral code of a yard that told you about us.',
     for: ['yard'],
   },
   {

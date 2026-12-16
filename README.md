@@ -80,8 +80,8 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Opening lesson times notifies every horse owner (times added in one go are sent as one notification).
 - Yard settings has tabs: About, Users, Livery Types, Barns, Turnout (fields), Lessons, Services, Notifications, Subscription and Support.
 - **Quiet hours** (*Settings → Notifications*): choose times (e.g. 21:00 to 07:00) when nothing pops up on your phone. Notifications still go in your inbox.
-- **Subscription** (*Settings → Subscription*): a one-off fee for the yard, then £2.99 for each new livery (horse owner) who joins. The livery fee is added to that owner's first invoice as "Hoof & Home set-up fee", so the yard passes it on. Horse owners already at the yard aren't charged. Prices are set in `src/data/plan.ts`.
-- **Promo codes:** the Subscription page has a promo code box. Promo codes (set in `PROMO_CODES` in `src/data/plan.ts`; `LAUNCH20` and `WELCOME10` are examples) take money off the yard fee. Staff accounts are always free.
+- **Subscription** (*Settings → Subscription*): a one-off fee for the yard (`YARD_FEE`, free for now: set to 0), then £2.99 for each new livery (horse owner) who joins. The livery fee is added to that owner's first invoice as "Hoof & Home set-up fee", so the yard passes it on. Horse owners already at the yard aren't charged. Prices are set in `src/data/plan.ts`.
+- **Promo codes:** the Subscription page has a promo code box. Promo codes (set in `PROMO_CODES` in `src/data/plan.ts`; `LAUNCH20` and `WELCOME10` are examples) take money off the yard fee once there is one. Staff accounts are always free.
 - **Refer a yard:** every yard has a referral code (like `HH-482100`) and a Share button. When another yard enters it in its promo code box, the yard that shared it gets 3 months free (no livery set-up fees in that time), and more for each yard it refers. The yard owner is told.
 - **Branding:** *Settings → About → Branding*. The yard owner uploads their logo and picks the app colour from a set of colours. Everyone at the yard sees the logo and yard name at the top of each page, and buttons and highlights in that colour.
 - Horses tab (yard owner and staff): every horse on the yard, searchable by horse or owner, filtered by barn or vet care; tap to open the profile.
@@ -158,5 +158,5 @@ Checks: `npm run typecheck`.
 2. **Invite links.** A link that fills in the yard code for the horse owner.
 3. **Push from a server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. With the backend, the same rules run on the server and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
 4. **Online payments.** For example Stripe or GoCardless, so invoices can be paid in the app, and so the Hoof & Home subscription takes a real card payment (it's a demo button for now).
-5. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, a placeholder for now), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
+5. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, hello@hoofandhome.co.uk), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
 6. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

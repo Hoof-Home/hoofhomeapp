@@ -39,6 +39,7 @@ export function Subscription() {
   const charged = liveries.reduce((s, u) => s + u.setupFee!.amount, 0);
   const passedOn = liveries.filter((u) => u.setupFee!.invoiceId);
 
+  const freeYard = fee === 0 && !sub?.paid;
   const pay = () =>
     confirm(
       `Pay ${money(fee)} to Hoof & Home for ${db.yard.name}? This is a demo: no card is charged.`,
@@ -52,40 +53,55 @@ export function Subscription() {
   return (
     <>
       <Small style={{ marginBottom: space.md }}>
-        Hoof & Home is a one-off payment for your yard, then a small set-up fee for each new livery that joins. You pass the
-        livery fee on: it goes on the horse owner's first invoice automatically.
+        {freeYard
+          ? 'Setting up your yard on Hoof & Home is free for now. There'
+          : 'Hoof & Home is a one-off payment for your yard, then there'}
+        's a small set-up fee for each new livery that joins. You pass the livery fee on: it goes on the horse owner's first
+        invoice automatically.
       </Small>
 
       <Section title="Your yard">
-        <Card tone={sub?.paid ? 'moss' : 'saddle'}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <Heading>One-off yard fee</Heading>
-              <Body>
-                {fee < YARD_FEE && !sub?.paid ? `${money(fee)} (was ${money(YARD_FEE)})` : money(sub?.amount ?? fee)}, paid once.
-                No monthly charge.
-              </Body>
-              {!!sub?.promo && (
-                <Small>
-                  Promo code {sub.promo}: {PROMO_CODES[sub.promo]?.label ?? 'applied'}
-                </Small>
-              )}
-            </View>
-            <Pill
-              label={sub?.paid ? 'Paid' : 'Not paid'}
-              tone={sub?.paid ? 'forest' : 'saddle'}
-              icon={sub?.paid ? 'check' : 'clock'}
-            />
-          </Row>
-          {sub?.paid ? (
-            <Small style={{ marginTop: space.sm }}>Paid on {formatDate(sub.paid)}. Thank you!</Small>
-          ) : (
-            <>
-              <Spacer h={space.md} />
-              <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} />
-            </>
-          )}
-        </Card>
+        {freeYard ? (
+          <Card tone="moss">
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <Heading>Yard set-up</Heading>
+                <Body>Free for now. No monthly charge.</Body>
+              </View>
+              <Pill label="Free" tone="forest" icon="check" />
+            </Row>
+          </Card>
+        ) : (
+          <Card tone={sub?.paid ? 'moss' : 'saddle'}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <Heading>One-off yard fee</Heading>
+                <Body>
+                  {fee < YARD_FEE && !sub?.paid ? `${money(fee)} (was ${money(YARD_FEE)})` : money(sub?.amount ?? fee)}, paid
+                  once. No monthly charge.
+                </Body>
+                {!!sub?.promo && (
+                  <Small>
+                    Promo code {sub.promo}: {PROMO_CODES[sub.promo]?.label ?? 'applied'}
+                  </Small>
+                )}
+              </View>
+              <Pill
+                label={sub?.paid ? 'Paid' : 'Not paid'}
+                tone={sub?.paid ? 'forest' : 'saddle'}
+                icon={sub?.paid ? 'check' : 'clock'}
+              />
+            </Row>
+            {sub?.paid ? (
+              <Small style={{ marginTop: space.sm }}>Paid on {formatDate(sub.paid)}. Thank you!</Small>
+            ) : (
+              <>
+                <Spacer h={space.md} />
+                <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} />
+              </>
+            )}
+          </Card>
+        )}
       </Section>
 
       <Section title="Staff">
@@ -104,7 +120,7 @@ export function Subscription() {
         <Field
           label="Promo or referral code"
           hint={
-            sub?.paid
+            sub?.paid || freeYard
               ? 'Got a referral code from another yard? Enter it here to thank them.'
               : 'Enter a promo code for money off, or the code of the yard that told you about Hoof & Home.'
           }
@@ -112,7 +128,7 @@ export function Subscription() {
           autoCorrect={false}
           value={code}
           onChangeText={(v) => (setCode(v), setResult({}))}
-          placeholder="e.g. LAUNCH20 or HH-123456"
+          placeholder={freeYard ? 'e.g. HH-123456' : 'e.g. LAUNCH20 or HH-123456'}
         />
         <Button variant="secondary" icon="tag" label="Apply code" onPress={apply} disabled={!code.trim()} />
         {!!result.problem && <Small style={{ marginTop: space.sm, color: colors.rose }}>{result.problem}</Small>}

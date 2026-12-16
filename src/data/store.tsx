@@ -12,7 +12,7 @@ import {
   seedLessons,
 } from './seed';
 import { hashPassword, passwordMatches, passwordProblem } from './auth';
-import { PROMO_CODES, REFERRAL_FREE_MONTHS, addMonths } from './plan';
+import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, addMonths } from './plan';
 import { applyBrand } from '@/theme';
 import type { Account, DB, Role, User } from './types';
 import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
@@ -473,6 +473,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const sub = here.yard.subscription;
       const promo = PROMO_CODES[code];
       if (promo) {
+        if (YARD_FEE === 0)
+          return { problem: "Your yard is free to set up right now, so there's nothing for a promo code to take off." };
         if (sub?.paid) return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
         mutate((d) => {
           d.yard.subscription = { ...d.yard.subscription, promo: code };

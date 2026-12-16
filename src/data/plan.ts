@@ -3,8 +3,8 @@
  * (the Subscription page, yard set-up and invoices).
  */
 
-/** What a yard pays once to start using Hoof & Home (£). */
-export const YARD_FEE = 99;
+/** What a yard pays once to start using Hoof & Home (£). 0 means free: the app shows "Free for now" and no pay button. */
+export const YARD_FEE = 0;
 
 /** What each new livery (horse owner) costs to set up (£). The yard passes it on: it's added to the owner's first invoice. */
 export const LIVERY_FEE = 2.99;
