@@ -4,6 +4,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, Empty, Eyebrow, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { pickImage } from '@/data/images';
+import { goBack } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import { addDays, formatDate, isYardSide, relativeDay } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -134,6 +135,26 @@ export default function VisitScreen() {
         )}
 
         <Button variant="secondary" icon="heart" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
+        {(isOwner || me.role === 'yard') && (
+          <>
+            <Spacer h={space.md} />
+            <Button
+              variant="danger"
+              icon="trash-2"
+              label={v.yardVisitId ? `Take ${horse.name} off this visit` : 'Delete this visit'}
+              onPress={() =>
+                confirm(
+                  v.yardVisitId ? `Take ${horse.name} off this ${v.kind.toLowerCase()} visit?` : `Delete ${horse.name}'s ${v.kind.toLowerCase()} visit?`,
+                  () => {
+                    mutate((d) => void (d.visits = d.visits.filter((x) => x.id !== v.id)));
+                    goBack();
+                  },
+                  v.yardVisitId ? 'Remove' : 'Delete',
+                )
+              }
+            />
+          </>
+        )}
       </Screen>
 
       <Modal visible={big && !!proof} transparent animationType="fade" onRequestClose={() => setBig(false)}>

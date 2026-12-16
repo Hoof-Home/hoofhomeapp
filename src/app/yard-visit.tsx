@@ -247,7 +247,7 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                       .join(' · ')}
                     onPress={() => router.push({ pathname: '/visit', params: { id: v.id } })}
                     right={
-                      me.role === 'yard' && !v.done ? (
+                      me.role === 'yard' ? (
                         <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, horse?.name ?? 'this horse')} />
                       ) : undefined
                     }
