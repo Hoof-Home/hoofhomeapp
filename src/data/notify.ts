@@ -169,19 +169,21 @@ export function notifyNewRequest(d: DB, r: CareRequest) {
   }
 }
 
-/** A horse owner asked for an extra service: tell the yard owner and the staff. Tapping it opens the request. */
-export function notifyNewService(d: DB, r: ServiceRequest) {
+/** A horse owner asked for one or more extra services: tell the yard owner and the staff, once. Tapping it opens the request (or the day's requests). */
+export function notifyNewService(d: DB, rs: ServiceRequest[]) {
+  const r = rs[0];
+  if (!r) return;
   const horse = d.horses.find((h) => h.id === r.horseId);
   const owner = d.users.find((u) => u.id === r.ownerId);
-  const s = d.services.find((x) => x.id === r.serviceId);
+  const what = rs.map((x) => withQty(d.services.find((s) => s.id === x.serviceId)?.name ?? 'Extra service', x.quantity));
   for (const u of d.users.filter((x) => x.role === 'yard' || x.role === 'staff')) {
     add(d, {
       userId: u.id,
       kind: 'request',
       key: `svc:new:${r.id}:${u.id}`,
-      title: `${horse?.name ?? 'Horse'}: request from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
-      body: `${formatDate(r.date)}: ${withQty(s?.name ?? 'Extra service', r.quantity)}`,
-      href: `/request?id=${r.id}`,
+      title: `${horse?.name ?? 'Horse'}: ${rs.length > 1 ? `${rs.length} requests` : 'request'} from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
+      body: `${formatDate(r.date)}: ${what.join(', ')}`,
+      href: rs.length > 1 ? `/requests?date=${r.date}` : `/request?id=${r.id}`,
     });
   }
 }

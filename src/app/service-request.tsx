@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
-import { Body, Button, Card, Chips, DateField, Field, IconButton, ListItem, Row, Screen, Section, Small } from '@/components/ui';
+import { Body, Button, Card, Chips, DateField, Field, Icon, IconButton, ListItem, Row, Screen, Section, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import { notifyNewService, notifyRequestChanged } from '@/data/notify';
@@ -22,44 +22,61 @@ function ServiceRequest() {
   const [horseId, setHorseId] = useState<string | undefined>(
     editing?.horseId ?? horses.find((h) => h.id === horse)?.id ?? horses[0]?.id,
   );
-  const [serviceId, setServiceId] = useState<string | undefined>(editing?.serviceId);
+  // The services ticked, each with how many. A new request can tick several; changing one keeps it to one.
+  const [picks, setPicks] = useState<Record<string, number>>(
+    editing ? { [editing.serviceId]: editing.quantity ?? 1 } : {},
+  );
   const [date, setDate] = useState(editing?.date ?? today());
-  const [qty, setQty] = useState(editing?.quantity ?? 1);
-  const chosen = db.services.find((x) => x.id === serviceId);
-  const counted = takesQuantity(chosen);
   const [notes, setNotes] = useState(editing?.notes ?? '');
+  const chosen = db.services.filter((x) => x.id in picks);
+  const total = chosen.reduce((sum, x) => sum + x.price * (takesQuantity(x) ? picks[x.id] : 1), 0);
+
+  const toggle = (sid: string) =>
+    setPicks((p) => {
+      if (sid in p) {
+        const { [sid]: _, ...rest } = p;
+        return rest;
+      }
+      return editing ? { [sid]: 1 } : { ...p, [sid]: 1 };
+    });
+  const setQty = (sid: string, q: number) => setPicks((p) => ({ ...p, [sid]: Math.min(99, Math.max(1, q)) }));
+  const qtyOf = (sid: string) => {
+    const x = db.services.find((y) => y.id === sid);
+    return takesQuantity(x) && picks[sid] > 1 ? picks[sid] : undefined;
+  };
 
   const save = () => {
-    if (!horseId || !serviceId) return;
+    if (!horseId || !chosen.length) return;
     mutate((d) => {
       const old = editing && d.serviceRequests.find((x) => x.id === editing.id);
       if (old) {
         // The yard confirms it again, as it's changed.
         Object.assign(old, {
           horseId,
-          serviceId,
+          serviceId: chosen[0].id,
           date,
-          quantity: counted && qty > 1 ? qty : undefined,
+          quantity: qtyOf(chosen[0].id),
           notes: notes.trim() || undefined,
           status: 'Requested',
         });
         notifyRequestChanged(d, old, 'changed');
         return;
       }
-      const r: ServiceRequest = {
+      // One request for each service, so the yard can confirm and bill each on its own.
+      const made: ServiceRequest[] = chosen.map((x) => ({
         id: uid('sr'),
         ownerId: me.id,
         horseId,
-        serviceId,
+        serviceId: x.id,
         date,
-        quantity: counted && qty > 1 ? qty : undefined,
+        quantity: qtyOf(x.id),
         notes: notes.trim() || undefined,
         status: 'Requested',
         invoiced: false,
-      };
-      d.serviceRequests.push(r);
-      // The yard owner and staff are told; it waits in Needs attention.
-      notifyNewService(d, r);
+      }));
+      d.serviceRequests.push(...made);
+      // The yard owner and staff are told (once, for all of them); they wait in Needs attention.
+      notifyNewService(d, made);
     });
     goBack();
   };
@@ -79,40 +96,47 @@ function ServiceRequest() {
         {priceGroups(db.services.filter((s) => s.requestable !== false)).map(([cat, items]) => (
           <Section key={cat} title={cat}>
             <Card style={{ paddingVertical: 0 }}>
-              {items.map((s, i) => (
-                <ListItem
-                  key={s.id}
-                  last={i === items.length - 1}
-                  title={s.name}
-                  subtitle={`${money(s.price)} ${s.unit}`}
-                  onPress={() => {
-                    setServiceId(s.id);
-                    setQty(1);
-                  }}
-                  right={
-                    <Body style={{ color: serviceId === s.id ? colors.forest : colors.faint, fontSize: 18 }}>
-                      {serviceId === s.id ? '●' : '○'}
-                    </Body>
-                  }
-                />
-              ))}
+              {items.map((s, i) => {
+                const on = s.id in picks;
+                const counted = on && takesQuantity(s);
+                return (
+                  <View key={s.id}>
+                    <ListItem
+                      last={i === items.length - 1 && !counted}
+                      title={s.name}
+                      subtitle={`${money(s.price)} ${s.unit}`}
+                      onPress={() => toggle(s.id)}
+                      right={
+                        <Icon
+                          name={editing ? (on ? 'check-circle' : 'circle') : on ? 'check-square' : 'square'}
+                          size={20}
+                          color={on ? colors.forest : colors.faint}
+                        />
+                      }
+                    />
+                    {counted && (
+                      <Row style={{ justifyContent: 'space-between', paddingBottom: space.sm }}>
+                        <View style={{ flex: 1 }}>
+                          <Body>How many?</Body>
+                          <Small>
+                            {picks[s.id]} × {money(s.price)} = {money(s.price * picks[s.id])}
+                          </Small>
+                        </View>
+                        <IconButton name="minus" label="One fewer" onPress={() => setQty(s.id, picks[s.id] - 1)} />
+                        <Body style={{ minWidth: 32, textAlign: 'center', fontSize: 18 }}>{picks[s.id]}</Body>
+                        <IconButton name="plus" label="One more" onPress={() => setQty(s.id, picks[s.id] + 1)} />
+                      </Row>
+                    )}
+                  </View>
+                );
+              })}
             </Card>
           </Section>
         ))}
-        {chosen && counted && (
-          <Card style={{ marginBottom: space.md }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View style={{ flex: 1 }}>
-                <Body>How many?</Body>
-                <Small>
-                  {qty} × {money(chosen.price)} = {money(chosen.price * qty)}
-                </Small>
-              </View>
-              <IconButton name="minus" label="One fewer" onPress={() => setQty((q) => Math.max(1, q - 1))} />
-              <Body style={{ minWidth: 32, textAlign: 'center', fontSize: 18 }}>{qty}</Body>
-              <IconButton name="plus" label="One more" onPress={() => setQty((q) => Math.min(99, q + 1))} />
-            </Row>
-          </Card>
+        {chosen.length > 1 && (
+          <Small style={{ marginBottom: space.md }}>
+            {chosen.length} services chosen · {money(total)} in all
+          </Small>
         )}
         <DateField label="When" value={date} onChange={setDate} />
         <Field
@@ -122,7 +146,11 @@ function ServiceRequest() {
           onChangeText={setNotes}
           placeholder="e.g. Farrier at 9:30, please hold"
         />
-        <Button label={editing ? 'Send the change' : 'Send request'} onPress={save} disabled={!serviceId || !horseId} />
+        <Button
+          label={editing ? 'Send the change' : chosen.length > 1 ? `Send ${chosen.length} requests` : 'Send request'}
+          onPress={save}
+          disabled={!chosen.length || !horseId}
+        />
       </Screen>
     </>
   );
