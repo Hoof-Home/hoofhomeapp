@@ -262,12 +262,13 @@ function InvoiceDetail() {
               inv={inv}
               sent={inv.status === 'Sent'}
               onCancel={() => setEditing(false)}
-              onSave={(lines, note) => {
+              onSave={(lines, note, due) => {
                 mutate((d) => {
                   const x = d.invoices.find((y) => y.id === inv.id);
                   if (!x) return;
                   x.lines = lines;
                   x.note = note;
+                  x.due = due;
                   if (x.status === 'Sent') {
                     x.edited = today();
                     notifyInvoiceChanged(d, x);
