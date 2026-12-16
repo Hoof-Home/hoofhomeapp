@@ -470,25 +470,7 @@ export default function HorseProfile() {
                           title={`${v.kind} · ${v.practitioner}`}
                           subtitle={`${v.done ? formatDate(v.date, { year: true }) : relativeDay(v.date)}${v.time ? ` at ${v.time}` : ''}${v.notes ? ` — ${v.notes}` : ''}${v.paymentProof ? ' · Paid ✓' : ''}`}
                           onPress={() => router.push({ pathname: '/visit', params: { id: v.id } })}
-                          right={
-                            v.done ? (
-                              <Pill label="Done" />
-                            ) : canEdit ? (
-                              <Button
-                                small
-                                variant="secondary"
-                                label="Done"
-                                onPress={() =>
-                                  mutate((d) => {
-                                    const x = d.visits.find((y) => y.id === v.id);
-                                    if (x) x.done = true;
-                                  })
-                                }
-                              />
-                            ) : (
-                              <Pill tone="saddle" label="Booked" />
-                            )
-                          }
+                          right={v.done ? <Pill label="Done" /> : <Pill tone="saddle" label="Booked" />}
                         />
                       ))}
                     </Card>
