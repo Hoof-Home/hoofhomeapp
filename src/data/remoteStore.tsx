@@ -487,6 +487,15 @@ export function useRemoteStore(): Store {
     return next && { id: next.id, role: next.role };
   }, [account, enqueue, openYard]);
 
+  const deleteAccount = useCallback(async (): Promise<string | undefined> => {
+    if (!account) return 'Log in first.';
+    const { data, error } = await sb().rpc('delete_my_account');
+    if (error) return say(error.message);
+    if (data) return data as string;
+    await sb().auth.signOut();
+    return undefined;
+  }, [account]);
+
   const setYardCode = useCallback(
     async (code: string): Promise<string | undefined> => {
       const id = yardRef.current;
@@ -588,6 +597,7 @@ export function useRemoteStore(): Store {
       createYard,
       setYardCode,
       leaveYard,
+      deleteAccount,
       mutate,
       resetDemo: noop,
       syncProblem,
@@ -612,6 +622,7 @@ export function useRemoteStore(): Store {
       createYard,
       setYardCode,
       leaveYard,
+      deleteAccount,
       mutate,
       syncProblem,
     ],

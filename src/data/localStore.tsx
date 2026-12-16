@@ -376,6 +376,26 @@ export function useLocalStore(): Store {
     return next && { id: next.id, role: next.role };
   }, [world, userId, yardId]);
 
+  const deleteAccount = useCallback(async (): Promise<string | undefined> => {
+    if (!userId) return 'Log in first.';
+    const running = world.yards.filter((y) => !y.yard.closing && y.users.some((u) => u.id === userId && u.role === 'yard'));
+    if (running.length) {
+      return `You run ${running.map((y) => y.yard.name).join(' and ')}. Remove the yard first, in Yard settings under Your data, then delete your account.`;
+    }
+    setWorld((prev) => ({
+      ...prev,
+      yards: prev.yards.map((y) => {
+        if (!y.users.some((u) => u.id === userId)) return y;
+        const copy = structuredClone(y);
+        removeFromYard(copy, userId, 'left');
+        return copy;
+      }),
+      accounts: prev.accounts.filter((a) => a.id !== userId),
+    }));
+    setSession(undefined);
+    return undefined;
+  }, [world, userId]);
+
   const resetDemo = useCallback(() => {
     const w = seedWorld();
     savedYards.current.clear();
@@ -518,6 +538,7 @@ export function useLocalStore(): Store {
       createYard,
       setYardCode,
       leaveYard,
+      deleteAccount,
       mutate,
       resetDemo,
     }),
@@ -541,6 +562,7 @@ export function useLocalStore(): Store {
       createYard,
       setYardCode,
       leaveYard,
+      deleteAccount,
       mutate,
       resetDemo,
     ],

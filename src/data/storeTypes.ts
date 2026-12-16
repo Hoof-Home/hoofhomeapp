@@ -40,6 +40,11 @@ export type Store = {
   createYard: (name: string) => Promise<string | undefined>;
   /** The signed-in person leaves the yard they're in. Returns the yard they move to, if they're in another. */
   leaveYard: () => Promise<{ id: string; role: Role } | undefined>;
+  /**
+   * Deletes the signed-in person's account for good: they leave every yard (their horses and requests go, invoices
+   * stay with the yard) and their login is removed. Someone running a yard must remove it first. Returns a problem.
+   */
+  deleteAccount: () => Promise<string | undefined>;
   /** Changes the current yard's joining code. Returns a problem, if any. */
   setYardCode: (code: string) => Promise<string | undefined>;
   mutate: (recipe: (draft: DB) => void) => void;

@@ -254,5 +254,45 @@ update yards set settings = settings || '{"closing":{"deleteOn":"2000-01-01"}}' 
 select tests.ok(public.purge_closed_yards() = 1, 'closed yards are deleted when their time is up');
 select tests.ok(not exists (select 1 from yards where id = 'y_other'), 'and they are gone');
 
+-- Deleting your own account.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000011', 'runs@example.com', now()),
+  ('00000000-0000-0000-0000-000000000012', 'goes@example.com', now());
+select tests.login('00000000-0000-0000-0000-000000000011');
+select public.create_yard('y_del', '{"name":"Delete Yard"}', '{"code":"DELYARD","staffCode":"STAFF-222222","referralCode":"HH-222222"}',
+  '[{"kind":"users","id":"00000000-0000-0000-0000-000000000011","data":{"name":"Rita","role":"yard"}}]');
+select tests.ok(public.delete_my_account() like 'You run Delete Yard.%', 'someone who runs a yard must remove it first');
+select tests.logout();
+select tests.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000011'), 'so their account stays');
+select tests.login('00000000-0000-0000-0000-000000000012');
+select public.join_yard('DELYARD', 'Gus', '');
+insert into records (yard_id, kind, id, data) values
+  ('y_del', 'horses', 'h_gus', '{"name":"Dot","ownerId":"00000000-0000-0000-0000-000000000012"}'),
+  ('y_del', 'visits', 'v_gus', '{"horseId":"h_gus","kind":"Farrier"}'),
+  ('y_del', 'serviceRequests', 's_gus', '{"ownerId":"00000000-0000-0000-0000-000000000012","horseId":"h_gus"}');
+select tests.login('00000000-0000-0000-0000-000000000011');
+insert into records (yard_id, kind, id, data) values
+  ('y_del', 'invoices', 'i_gus', '{"ownerId":"00000000-0000-0000-0000-000000000012","number":"9"}'),
+  ('y_del', 'lessons', 'l_gus', '{"date":"2099-01-01","time":"10:00","booking":{"ownerId":"00000000-0000-0000-0000-000000000012","invoiced":false}}');
+select tests.login('00000000-0000-0000-0000-000000000012');
+select tests.ok(public.delete_my_account() is null, 'a horse owner deletes their account');
+select tests.logout();
+select tests.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000012'), 'their login is gone');
+select tests.ok(not exists (select 1 from memberships where user_id = '00000000-0000-0000-0000-000000000012'), 'they belong to no yard');
+select tests.ok(not exists (select 1 from records where id in ('h_gus', 'v_gus', 's_gus', '00000000-0000-0000-0000-000000000012')),
+  'their horse, its visits, their requests and their record are gone');
+select tests.ok(exists (select 1 from records where id = 'i_gus'), 'their invoice stays with the yard');
+select tests.ok((select former ->> '00000000-0000-0000-0000-000000000012' from yards where id = 'y_del') = 'Gus', 'with their name kept');
+select tests.ok(not (select data ? 'booking' from records where id = 'l_gus'), 'their future lesson is cancelled');
+select tests.ok(exists (select 1 from records where yard_id = 'y_del' and kind = 'notifications'
+  and owner_id = '00000000-0000-0000-0000-000000000011' and data ->> 'title' = 'Gus deleted their account'), 'the yard owner is told');
+update yards set settings = settings || '{"closing":{"deleteOn":"2099-01-01"}}' where id = 'y_del';
+select tests.login('00000000-0000-0000-0000-000000000011');
+select tests.ok(public.delete_my_account() is null, 'once their yard is being removed, its owner can delete their account');
+select tests.logout();
+select tests.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000011'), 'and their login is gone');
+select tests.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000000e'), 'nobody else''s login is touched');
+select tests.ok(public.delete_my_account() = 'Log in first.', 'it needs someone signed in');
+
 select tests.ok(true, 'ALL CHECKS PASSED');
 rollback;

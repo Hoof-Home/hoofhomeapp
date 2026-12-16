@@ -22,7 +22,7 @@ import { homeFor } from '@/data/util';
 import { colors, space } from '@/theme';
 
 export default function Profile() {
-  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, backend } = useStore();
+  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, deleteAccount, backend } = useStore();
   const me = useMe();
   const [form, setForm] = useState({
     name: me.name,
@@ -174,6 +174,15 @@ export default function Profile() {
             router.replace('/');
           }}
         />
+        <Spacer h={space.xl} />
+        <DeleteAccount
+          runsYard={myYards.filter((y) => y.role === 'yard').map((y) => y.name)}
+          onDelete={async () => {
+            const problem = await deleteAccount();
+            if (!problem) router.replace('/');
+            return problem;
+          }}
+        />
         {backend === 'demo' && (
           <>
             <Spacer h={space.md} />
@@ -287,5 +296,72 @@ function SwitchAccount() {
       })}
       <Button variant="ghost" label="Cancel" onPress={() => setOpen(false)} />
     </Section>
+  );
+}
+
+/** Delete my account: explains what happens, then asks them to type DELETE before the button works. */
+function DeleteAccount({ runsYard, onDelete }: { runsYard: string[]; onDelete: () => Promise<string | undefined> }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  const sure = typed.trim().toUpperCase() === 'DELETE';
+
+  if (!open) {
+    return <Button variant="ghost" icon="trash-2" label="Delete my account" onPress={() => setOpen(true)} />;
+  }
+  return (
+    <Card>
+      <Body style={{ fontWeight: '600', color: colors.rose }}>Delete your account?</Body>
+      <Spacer h={space.sm} />
+      <Body>This can&apos;t be undone. You&apos;ll leave every yard you belong to and won&apos;t be able to log in again.</Body>
+      <Spacer h={space.sm} />
+      <Small>
+        Your horses, their records and your requests are deleted, and any lessons you&apos;ve booked are cancelled. The yard
+        owner is told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to
+        download your data first (Account, then Your data).
+      </Small>
+      {runsYard.length > 0 && (
+        <>
+          <Spacer h={space.sm} />
+          <Small style={{ color: colors.rose }}>
+            You run {runsYard.join(' and ')}. Remove the yard first, in Yard settings under Your data.
+          </Small>
+        </>
+      )}
+      <Spacer h={space.md} />
+      <Field
+        label="To confirm, type DELETE"
+        value={typed}
+        onChangeText={(v) => {
+          setTyped(v);
+          setProblem(undefined);
+        }}
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      {!!problem && <Small style={{ color: colors.rose, marginBottom: space.sm }}>{problem}</Small>}
+      <Button
+        variant="danger"
+        label={busy ? 'Deleting…' : 'Delete my account for good'}
+        disabled={!sure || busy}
+        onPress={async () => {
+          setBusy(true);
+          const p = await onDelete();
+          setBusy(false);
+          setProblem(p);
+        }}
+      />
+      <Spacer h={space.sm} />
+      <Button
+        variant="ghost"
+        label="Keep my account"
+        onPress={() => {
+          setOpen(false);
+          setTyped('');
+          setProblem(undefined);
+        }}
+      />
+    </Card>
   );
 }

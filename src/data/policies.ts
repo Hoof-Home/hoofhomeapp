@@ -71,7 +71,7 @@ export const PRIVACY: Policy = {
         'Payment screenshots for the farrier are deleted automatically 4 days after the appointment.',
         "If you leave a yard, your account is removed from it. Your name stays on that yard's past invoices, which the yard must keep for its accounts.",
         'If a yard owner removes their yard, everything in it is deleted for good 7 days later.',
-        `To close your account altogether, email ${SUPPORT_EMAIL} and we will delete it, apart from anything we must keep by law.`,
+        `You can delete your account yourself, from your profile (the settings button at the top), then Delete my account. Your horses, their records and your requests are deleted straight away and you leave every yard. Invoices and payments stay with the yard, which must keep them for its accounts. If you can't log in, email ${SUPPORT_EMAIL} and we will delete it for you.`,
       ],
     },
     {
@@ -167,7 +167,7 @@ export const TERMS: Policy = {
     {
       heading: 'Ending',
       body: [
-        `You can stop using the app at any time, and leave your yard from your profile (the settings button at the top). To close your account altogether, email ${SUPPORT_EMAIL}. A yard owner can remove their yard in Yard settings, under Your data; it is deleted for good 7 days later.`,
+        `You can stop using the app at any time, and leave your yard from your profile (the settings button at the top). To close your account altogether, use Delete my account on your profile. A yard owner can remove their yard in Yard settings, under Your data; it is deleted for good 7 days later.`,
       ],
     },
     {

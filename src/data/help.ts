@@ -90,6 +90,10 @@ export const YARD_FAQS: Faq[] = [
     for: ['owner'],
   },
   {
+    q: 'How do I delete my account?',
+    a: 'Tap the settings button at the top to open your profile, then Delete my account at the bottom. Type DELETE to confirm. You leave every yard, your horses and requests are deleted, and you can\'t log in again. Invoices and payments stay with the yard. If you run a yard, remove the yard first (Yard settings → Your data).',
+  },
+  {
     q: 'Can I add my logo and colours?',
     a: 'Yes. Settings → About → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
     for: ['yard'],
