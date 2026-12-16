@@ -1,10 +1,11 @@
-import { Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button, Card, Checkbox, Row, Small, Spacer, confirm } from '@/components/ui';
 import type { DB, User } from '@/data/types';
 import { balance, formatDate, money } from '@/data/util';
 import { removeFromYard } from '@/data/yards';
 import { colors, fonts, space } from '@/theme';
+import { shareText } from '@/data/share';
 
 /** Asks the yard owner to confirm, then takes the person out of the yard. */
 export function confirmRemove(db: DB, u: User, mutate: (r: (d: DB) => void) => void, then?: () => void) {
@@ -106,7 +107,7 @@ export function StaffInvite({ db }: { db: DB }) {
       </Text>
       <Spacer h={space.md} />
       <Row style={{ justifyContent: 'center' }}>
-        <Button small icon="share" label="Share staff invite" onPress={() => Share.share({ message }).catch(() => {})} />
+        <Button small icon="share" label="Share staff invite" onPress={() => shareText(message)} />
       </Row>
     </Card>
   );

@@ -1,7 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
@@ -34,6 +34,7 @@ import { RemoveYard } from '@/components/YardData';
 import { newSetupFee } from '@/data/billing';
 import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
+import { shareText } from '@/data/share';
 
 export const SETTINGS_TABS = [
   'About',
@@ -416,7 +417,7 @@ export function JoiningCode() {
           {saved && <Small style={{ textAlign: 'center', marginTop: 4 }}>Code changed. Share the new one with new owners.</Small>}
           <Spacer h={space.md} />
           <Row style={{ gap: space.sm, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Button small icon="share" label="Share code" onPress={() => Share.share({ message }).catch(() => {})} />
+            <Button small icon="share" label="Share code" onPress={() => shareText(message)} />
             <Button
               small
               variant="secondary"

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Share, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Body, Button, Card, Field, Heading, KeyValue, Pill, Row, Section, Small, Spacer, confirm } from '@/components/ui';
 import {
@@ -15,6 +15,7 @@ import {
 import { useStore } from '@/data/store';
 import { formatDate, money, today } from '@/data/util';
 import { colors, space } from '@/theme';
+import { shareText } from '@/data/share';
 
 /**
  * The yard's Hoof & Home subscription: a one-off fee for the yard, then a set-up fee for each new livery, which the
@@ -41,7 +42,7 @@ export function Subscription() {
     const message =
       `${db.yard.name} runs on Hoof & Home, the app for livery yards: horses, diaries, requests, lessons and invoices in one place. ` +
       `Sign up your yard and enter our code ${db.yard.referralCode} on the Subscription page.`;
-    Share.share({ message, title: 'Try Hoof & Home' }).catch(() => undefined);
+    void shareText(message, 'Try Hoof & Home');
   };
   const liveries = db.users
     .filter((u) => u.role === 'owner' && u.setupFee)

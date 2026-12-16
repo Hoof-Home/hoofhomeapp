@@ -1,0 +1,30 @@
+import { Platform, Share } from 'react-native';
+
+/**
+ * Shares a message (an invite, a yard code). On a phone this opens the share sheet. In a web browser it uses the
+ * browser's share menu where there is one (phones, Safari); otherwise, as on most computers, it copies the message
+ * and says so, since a share button that does nothing looks broken.
+ */
+export async function shareText(message: string, title?: string): Promise<void> {
+  if (Platform.OS !== 'web') {
+    await Share.share({ message, title }).catch(() => undefined);
+    return;
+  }
+  const nav = globalThis.navigator;
+  if (nav?.share) {
+    try {
+      await nav.share({ text: message, title });
+      return;
+    } catch (e) {
+      // Closing the share menu isn't a failure; anything else falls back to copying.
+      if (e instanceof Error && e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await nav.clipboard.writeText(message);
+    globalThis.alert?.('Copied. Paste it into a text, WhatsApp or email to send it.');
+  } catch {
+    // No clipboard (e.g. an old browser): show it to copy by hand.
+    globalThis.prompt?.('Copy this and send it:', message);
+  }
+}
