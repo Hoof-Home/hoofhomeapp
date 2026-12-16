@@ -86,8 +86,18 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Can I download my data?',
-    a: 'Yes. Account → Your data → Download my data (CSV): you, your horses, their health records, requests, invoices, payments and messages.',
+    a: 'Yes, any time. Account → Your data → Download my data (CSV), or from Settings: you, your horses, their health records, requests, invoices, payments and messages.',
     for: ['owner'],
+  },
+  {
+    q: 'What happens if the yard removes me?',
+    a: 'You get a notification and have 7 days to download your data as a CSV file. After that you no longer see the yard in Hoof & Home. The yard owner decides whether you can still request services and extras during those 7 days.',
+    for: ['owner'],
+  },
+  {
+    q: 'How do I remove a horse owner?',
+    a: 'Open their page (or Settings → Users) and tap Remove. They get 7 days’ notice to download their data; tick whether they can still request services and extras meanwhile. You can change that, or keep them, until the 7 days are up.',
+    for: ['yard'],
   },
   {
     q: 'Can I add my logo and colours?',

@@ -22,6 +22,11 @@ export type User = {
   setupFee?: { amount: number; date: string; invoiceId?: string };
   /** Quiet hours: no push notifications between these times (HH:MM), e.g. 21:00 to 07:00. They still go in the inbox. */
   quiet?: { from: string; to: string };
+  /**
+   * A horse owner the yard owner has removed: they keep access for 7 days (until `until`) to download their data, then
+   * they're taken out of the yard. `canRequest`: whether they may still ask for services and extras meanwhile.
+   */
+  notice?: { from: string; until: string; byId: string; canRequest: boolean };
 };
 
 /** A person's sign-in, which can belong to more than one yard (they have a User record, with a role, in each). */

@@ -6,6 +6,7 @@ import { Body, Button, Card, Chips, DateField, Field, IconButton, ListItem, Row,
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import { notifyNewService } from '@/data/notify';
+import { canRequestServices } from '@/data/closing';
 import type { ServiceRequest } from '@/data/types';
 import { money, priceGroups, takesQuantity, today, uid } from '@/data/util';
 import { colors, space } from '@/theme';
@@ -44,6 +45,21 @@ function ServiceRequest() {
     });
     goBack();
   };
+
+  if (!canRequestServices(me))
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Request a service' }} />
+        <Screen>
+          <Card tone="rose">
+            <Body>
+              {db.yard.name} has turned off service and extra requests during your notice period. Message the yard if you need
+              something.
+            </Body>
+          </Card>
+        </Screen>
+      </>
+    );
 
   return (
     <>

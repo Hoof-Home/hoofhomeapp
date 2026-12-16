@@ -19,7 +19,8 @@ import {
 } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
-import { ClosingBanner, DownloadMyData } from '@/components/YardData';
+import { ClosingBanner, DownloadMyData, NoticeBanner } from '@/components/YardData';
+import { canRequestServices } from '@/data/closing';
 import { on } from '@/data/features';
 
 function OwnerAccount() {
@@ -46,6 +47,7 @@ function OwnerAccount() {
   return (
     <Screen>
       <ClosingBanner />
+      <NoticeBanner />
       <Tip screen="account" />
       <BalanceCard amount={balance(db, me.id)} label={`With ${db.yard.name}`} />
       <Spacer h={space.xl} />
@@ -103,7 +105,10 @@ function OwnerAccount() {
       </Section>
 
       {on(db, 'services') && (
-        <Section title="Services you've requested" action={{ label: 'Request', onPress: () => router.push('/service-request') }}>
+        <Section
+          title="Services you've requested"
+          action={canRequestServices(me) ? { label: 'Request', onPress: () => router.push('/service-request') } : undefined}
+        >
           {requests.length === 0 ? (
             <Body muted>Ask the yard for extras like rug changes, clipping or holding for the farrier.</Body>
           ) : (

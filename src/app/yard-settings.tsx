@@ -32,7 +32,7 @@ import { Subscription } from '@/components/Subscription';
 import { Branding } from '@/components/Branding';
 import { RemoveYard } from '@/components/YardData';
 import { newSetupFee } from '@/data/billing';
-import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
+import { barnsOf, formatDate, horseBarn, setStableCount, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
 export const SETTINGS_TABS = [
@@ -553,7 +553,12 @@ function Users() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{u.name}</Text>
                   <Small>
-                    {[u.email, horses.length ? horses.map((h) => h.name).join(' & ') : '', checklistSummary(db, u)]
+                    {[
+                      u.notice ? `Leaving ${formatDate(u.notice.until)}` : '',
+                      u.email,
+                      horses.length ? horses.map((h) => h.name).join(' & ') : '',
+                      checklistSummary(db, u),
+                    ]
                       .filter(Boolean)
                       .join(' · ') || 'No details'}
                   </Small>
@@ -562,7 +567,7 @@ function Users() {
                   name="user-x"
                   color={colors.faint}
                   label={`Remove ${u.name}`}
-                  onPress={() => confirmRemove(db, u, mutate)}
+                  onPress={() => (u.role === 'owner' ? router.push(`/client/${u.id}?remove=1`) : confirmRemove(db, u, mutate))}
                 />
               </Row>
               <View style={{ marginTop: space.sm }}>

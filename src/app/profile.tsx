@@ -15,6 +15,7 @@ import {
   Spacer,
   confirm,
 } from '@/components/ui';
+import { DownloadMyData } from '@/components/YardData';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import type { Role } from '@/data/types';
@@ -114,6 +115,17 @@ export default function Profile() {
         )}
         <Button variant="secondary" icon="help-circle" label="Help & support" onPress={() => router.push('/help')} />
         <Spacer h={space.md} />
+        {me.role === 'owner' && (
+          <Section title="Your data">
+            <Card>
+              <Small style={{ marginBottom: space.md }}>
+                Everything {db.yard.name} holds about you and your horses (care records, requests, invoices, payments, lessons and
+                messages) in one CSV file. Download it whenever you like.
+              </Small>
+              <DownloadMyData />
+            </Card>
+          </Section>
+        )}
         <Section title="Your yards">
           <Card style={{ paddingVertical: 0, marginBottom: space.md }}>
             {myYards.map((y, i) => (
@@ -148,7 +160,7 @@ export default function Profile() {
                     [
                       `Leave ${db.yard.name}? You won't see the yard any more, and the yard owner will be told.`,
                       horses.length ? `${horses.join(' & ')} will come off the yard's list.` : '',
-                      'Any invoices stay with the yard.',
+                      'Any invoices stay with the yard. Download your data first if you want a copy.',
                     ]
                       .filter(Boolean)
                       .join(' '),
