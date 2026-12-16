@@ -2,6 +2,8 @@
 # One-time setup: in the repository's Settings → Pages, set "Source" to "GitHub Actions".
 # To use the Hoof & Home server instead of the demo, add two repository variables (Settings → Secrets and variables →
 # Actions → Variables): EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Both are public values.
+# On your own domain: set it in Settings → Pages → Custom domain, and add the same address (e.g. app.hoofandhome.co.uk)
+# as the repository variable APP_DOMAIN, so the app is built to be served from the domain's root.
 name: Web preview
 
 on:
@@ -34,11 +36,17 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           EXPO_PUBLIC_CONTACT_FORM: ${{ vars.EXPO_PUBLIC_CONTACT_FORM }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
         run: |
-          # Pages serves the site from /<repository name>/, so the app needs to know its base path.
-          REPO="${GITHUB_REPOSITORY#*/}"
-          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json','utf8'));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/'+process.argv[1]};fs.writeFileSync('app.json',JSON.stringify(j,null,2))" "$REPO"
+          # Without a domain of its own, Pages serves the site from /<repository name>/, so the app needs that base path.
+          # On its own domain it's served from the root.
+          DOMAIN="$(echo "$APP_DOMAIN" | sed -E 's#^https?://##; s#/.*$##')"
+          if [ -z "$DOMAIN" ]; then
+            REPO="${GITHUB_REPOSITORY#*/}"
+            node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json','utf8'));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/'+process.argv[1]};fs.writeFileSync('app.json',JSON.stringify(j,null,2))" "$REPO"
+          fi
           npx expo export -p web
+          if [ -n "$DOMAIN" ]; then echo "$DOMAIN" > dist/CNAME; fi
           # Opening a link to a page inside the app (e.g. /yard/billing) loads the app first.
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
