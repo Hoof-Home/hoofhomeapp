@@ -43,7 +43,7 @@ export function attentionFor(db: DB, role: Role) {
 }
 
 /** The full needs-attention list, with Done / Not done on owner requests. */
-export function AttentionList() {
+export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
   const { db, mutate } = useStore();
   const me = useMe();
   const staff = me.role === 'staff';
@@ -61,8 +61,8 @@ export function AttentionList() {
 
   if (!count) return <Empty icon="check-circle" text="Nothing needs attention. All clear." />;
 
-  // Everything about a horse goes together, horse by horse, each horse's things in date order. Horses come in the
-  // order of their soonest item.
+  // 'horse': horse by horse, each horse's things in date order, horses in the order of their soonest item.
+  // 'day' (the To do view): day by day (overdue first, then today, tomorrow, and on), and within each day horse by horse.
   const entries: { horseId: string; date: string; node: React.ReactNode }[] = [];
 
   asks.forEach((r) => {
@@ -179,31 +179,57 @@ export function AttentionList() {
     });
   });
 
+  const now = today();
+  const dayOf = (date: string) => (date < now ? '' : date); // '' sorts first: overdue
+  const days = [...new Set(entries.map((e) => dayOf(e.date)))].sort();
+  const horseName = (id: string) => db.horses.find((h) => h.id === id)?.name ?? 'Horse';
+  const dayLabel = (day: string) => (day === '' ? 'Overdue' : relativeDay(day));
+
   const soonest = new Map<string, string>();
   for (const e of entries) if (!soonest.has(e.horseId) || e.date < soonest.get(e.horseId)!) soonest.set(e.horseId, e.date);
-  const horseIds = [...soonest.keys()].sort((a, b) => {
-    const d = soonest.get(a)!.localeCompare(soonest.get(b)!);
-    if (d) return d;
-    return (db.horses.find((h) => h.id === a)?.name ?? '').localeCompare(db.horses.find((h) => h.id === b)?.name ?? '');
-  });
+  const byHorse = [...soonest.keys()].sort(
+    (a, b) => soonest.get(a)!.localeCompare(soonest.get(b)!) || horseName(a).localeCompare(horseName(b)),
+  );
+  const horseBlock = (id: string, list: typeof entries) => {
+    const mine = list.filter((e) => e.horseId === id).sort((a, b) => a.date.localeCompare(b.date));
+    return (
+      <View key={id} style={{ marginBottom: space.sm }}>
+        <Row style={{ justifyContent: 'space-between', marginBottom: space.xs }}>
+          <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest }}>{horseName(id)}</Text>
+          {mine.length > 1 && <Small>{mine.length} things</Small>}
+        </Row>
+        {mine.map((e, i) => (
+          <React.Fragment key={i}>{e.node}</React.Fragment>
+        ))}
+      </View>
+    );
+  };
 
   return (
     <>
-      {horseIds.map((id) => {
-        const h = db.horses.find((x) => x.id === id);
-        const mine = entries.filter((e) => e.horseId === id).sort((a, b) => a.date.localeCompare(b.date));
-        return (
-          <View key={id} style={{ marginBottom: space.sm }}>
-            <Row style={{ justifyContent: 'space-between', marginBottom: space.xs }}>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest }}>{h?.name ?? 'Horse'}</Text>
-              {mine.length > 1 && <Small>{mine.length} things</Small>}
-            </Row>
-            {mine.map((e, i) => (
-              <React.Fragment key={i}>{e.node}</React.Fragment>
-            ))}
-          </View>
-        );
-      })}
+      {by === 'horse' && byHorse.map((id) => horseBlock(id, entries))}
+      {by === 'day' &&
+        days.map((day) => {
+          const onDay = entries.filter((e) => dayOf(e.date) === day);
+          const horseIds = [...new Set(onDay.map((e) => e.horseId))].sort((a, b) => horseName(a).localeCompare(horseName(b)));
+          return (
+            <View key={day || 'overdue'} style={{ marginBottom: space.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{
+                  fontFamily: fonts.sansBold,
+                  fontSize: 11,
+                  letterSpacing: 1.4,
+                  color: day === '' ? colors.rose : colors.saddle,
+                  marginBottom: space.sm,
+                }}
+              >
+                {dayLabel(day).toUpperCase()}
+              </Text>
+              {horseIds.map((id) => horseBlock(id, onDay))}
+            </View>
+          );
+        })}
 
       {payments.length > 0 && (
         <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest, marginBottom: space.xs }}>Payments</Text>

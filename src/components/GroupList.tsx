@@ -47,7 +47,9 @@ export function GroupList({ extra }: { extra?: React.ReactNode }) {
             last={i === barns.length - 1}
             title={`${b} group`}
             subtitle={
-              last ? `${who}: ${last.body}`.slice(0, 80) : `${owners} horse owner${owners === 1 ? '' : 's'} and the yard team`
+              last
+                ? `${who}: ${last.body}`.slice(0, 80)
+                : `Yard team${owners ? ` and ${owners} horse owner${owners === 1 ? '' : 's'}` : ' · no horse owners yet'}`
             }
             left={
               <View

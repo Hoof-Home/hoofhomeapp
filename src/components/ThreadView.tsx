@@ -3,7 +3,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native';
 
 import { useMe, useStore } from '@/data/store';
-import { groupOf, markGroupRead, postToGroup } from '@/data/groups';
+import { groupMembers, groupOf, markGroupRead, postToGroup } from '@/data/groups';
 import type { Message, Thread } from '@/data/types';
 import { formatTime, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
@@ -55,6 +55,8 @@ export function GroupView({ barn }: { barn: string }) {
   const { db, mutate } = useStore();
   const me = useMe();
   const group = groupOf(db, barn);
+  const { team, owners } = groupMembers(db, barn);
+  const names = (us: typeof team) => us.map((u) => (u.id === me.id ? 'You' : u.name)).join(', ');
   const markRead = useCallback(() => mutate((d) => markGroupRead(d, barn, me.id)), [mutate, barn, me.id]);
   useFocusEffect(markRead);
   return (
@@ -62,6 +64,24 @@ export function GroupView({ barn }: { barn: string }) {
       messages={group?.messages ?? []}
       onSend={(body) => mutate((d) => postToGroup(d, barn, me.id, body))}
       names
+      header={
+        <View
+          accessibilityLabel="Group members"
+          style={{ backgroundColor: colors.linen, borderRadius: radius.md, padding: space.md, gap: 6, marginBottom: space.sm }}
+        >
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 1.4, color: colors.saddle }}>
+            IN THIS GROUP
+          </Text>
+          <Small>
+            <Text style={{ fontFamily: fonts.sansBold, color: colors.ink }}>Yard team: </Text>
+            {names(team) || 'No one yet'}
+          </Small>
+          <Small>
+            <Text style={{ fontFamily: fonts.sansBold, color: colors.ink }}>Horse owners: </Text>
+            {owners.length ? names(owners) : `None yet. Owners join when one of their horses moves into ${barn}.`}
+          </Small>
+        </View>
+      }
       empty={`Everyone with a horse in ${barn} sees this, with the yard team. Say hello.`}
     />
   );
@@ -73,7 +93,9 @@ function ChatView({
   onSend,
   empty,
   names,
+  header,
 }: {
+  header?: React.ReactNode;
   messages: Message[];
   onSend: (body: string) => void;
   empty: string;
@@ -104,6 +126,7 @@ function ChatView({
         contentContainerStyle={{ padding: space.lg, gap: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
       >
+        {header}
         {messages.length === 0 && <Small style={{ textAlign: 'center', marginTop: space.xl }}>{empty}</Small>}
         {messages.map((m) => {
           const mine = m.fromId === me.id;

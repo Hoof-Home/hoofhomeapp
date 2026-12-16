@@ -12,6 +12,16 @@ export function barnOwners(db: DB, barn: string): User[] {
   return db.users.filter((u) => u.role === 'owner' && ids.has(u.id));
 }
 
+/** The yard owner and staff: they are in every barn's group. */
+export function yardTeam(db: DB): User[] {
+  return db.users.filter((u) => u.role === 'yard' || u.role === 'staff');
+}
+
+/** Everyone in a barn's group: the yard team first, then the barn's horse owners. */
+export function groupMembers(db: DB, barn: string): { team: User[]; owners: User[] } {
+  return { team: yardTeam(db), owners: barnOwners(db, barn) };
+}
+
 /** The barns whose group this person is in. */
 export function groupsFor(db: DB, me: User): string[] {
   if (me.role === 'yard' || me.role === 'staff') return barnsOf(db);
@@ -57,8 +67,7 @@ export function postToGroup(d: DB, barn: string, fromId: string, body: string) {
   g.messages.push({ id: uid('m'), fromId, body, at: now });
   g.lastRead = { ...g.lastRead, [fromId]: now };
   const from = d.users.find((u) => u.id === fromId);
-  const team = d.users.filter((u) => u.role === 'yard' || u.role === 'staff');
-  for (const u of [...team, ...barnOwners(d, barn)]) {
+  for (const u of [...yardTeam(d), ...barnOwners(d, barn)]) {
     if (u.id === fromId) continue;
     d.notifications.push({
       id: uid('n'),

@@ -72,7 +72,7 @@ export default function YardToday() {
                       : router.navigate({ pathname: '/yard/horses', params: { filter: 'vet', at: String(Date.now()) } })
                   }
                 />
-                <Stat value={attention} label="To do" alert={attention > 0} onPress={() => router.push('/attention')} />
+                <Stat value={attention} label="To do" alert={attention > 0} onPress={() => router.push('/attention?by=day')} />
               </Row>
             ),
           },
