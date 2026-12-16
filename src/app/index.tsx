@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import { Image, ImageBackground, Text, View } from 'react-native';
 
+import { PolicyLinks } from '@/components/PolicyLinks';
 import { Body, Button, Card, Eyebrow, Heading, ListItem, PersonAvatar, Screen, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { DB, Role } from '@/data/types';
@@ -129,6 +130,8 @@ export default function Welcome() {
           </Small>
         </>
       )}
+      <Spacer h={space.lg} />
+      <PolicyLinks />
     </Screen>
   );
 }

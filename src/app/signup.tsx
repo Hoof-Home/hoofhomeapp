@@ -1,6 +1,7 @@
 import { type Href, Redirect, router } from 'expo-router';
 import React, { useState } from 'react';
 
+import { PolicyLinks } from '@/components/PolicyLinks';
 import { Body, Button, Card, Chips, Field, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { homeFor } from '@/data/util';
@@ -106,7 +107,11 @@ export default function SignUp() {
         </Card>
       )}
       <Button label={busy ? 'Creating…' : owner ? 'Create account' : 'Create account and yard'} onPress={submit} />
-      <Spacer h={space.md} />
+      <Small style={{ textAlign: 'center', marginTop: space.sm }}>
+        By creating an account you agree to our terms of use, and we&apos;ll look after your information as our privacy
+        policy explains.
+      </Small>
+      <PolicyLinks />
       <Button variant="ghost" label="Already have an account? Log in" onPress={() => router.replace('/login')} />
       {backend === 'demo' && (
         <>

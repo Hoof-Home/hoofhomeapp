@@ -55,7 +55,7 @@ export default function RootLayout() {
   );
 }
 
-// Every route except welcome, sign-up and joining a yard needs someone signed in to a yard; signing out returns to welcome.
+// Every route except welcome, sign-up, log-in, the policies and joining a yard needs someone signed in to a yard; signing out returns to welcome.
 const SIGNED_IN_ROUTES = [
   'owner',
   'yard',
@@ -111,6 +111,7 @@ function AppStack() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="signup" options={{ title: 'Create an account' }} />
       <Stack.Screen name="login" options={{ title: 'Log in' }} />
+      <Stack.Screen name="policy" options={{ title: 'Policy' }} />
       <Stack.Protected guard={!!account}>
         <Stack.Screen name="join" options={{ title: 'Join a yard' }} />
       </Stack.Protected>

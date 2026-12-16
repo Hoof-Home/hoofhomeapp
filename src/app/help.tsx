@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 
 import { Faqs, HowTo, Support } from '@/components/help';
+import { PolicyLinks } from '@/components/PolicyLinks';
 import { Chips, Screen, Spacer } from '@/components/ui';
 
 const TABS = ['How to use', 'FAQs', 'Contact us'] as const;
@@ -19,6 +20,7 @@ export default function Help() {
         {tab === 'How to use' && <HowTo />}
         {tab === 'FAQs' && <Faqs />}
         {tab === 'Contact us' && <Support />}
+        <PolicyLinks />
         <Spacer h={90} />
       </Screen>
     </>
