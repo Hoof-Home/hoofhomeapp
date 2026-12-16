@@ -139,6 +139,26 @@ select tests.ok((select data ? 'paidClaim' from records where id = 'i1'), 'an ow
 select tests.ok(tests.refused($q$update records set data = data || '{"lines":[]}' where kind = 'invoices'$q$), 'an owner can''t change the invoice itself');
 select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'payments', 'p1', '{"ownerId":"00000000-0000-0000-0000-00000000000c","amount":400}')$q$), 'an owner can''t record their own payment');
 
+-- Saving the way the app does (save_records): each change is an update if the row is there, an insert if it's new.
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select public.save_records('y_test', jsonb_build_array(jsonb_build_object('kind', 'users', 'id', '00000000-0000-0000-0000-00000000000c',
+  'data', (select data from records where kind = 'users' and id = '00000000-0000-0000-0000-00000000000c') || '{"tips":{"on":true,"seen":["home"]}}')));
+select tests.ok((select data -> 'tips' -> 'seen' ->> 0 from records where kind = 'users' and id = '00000000-0000-0000-0000-00000000000c') = 'home',
+  'the app saves an owner''s own profile (e.g. a tip closed)');
+select public.save_records('y_test', jsonb_build_array(jsonb_build_object('kind', 'lessons', 'id', 'l1', 'pos', 0,
+  'data', (select data from records where id = 'l1') || '{"booking":{"ownerId":"00000000-0000-0000-0000-00000000000c","bookedAt":"y","invoiced":false}}')));
+select tests.ok((select data ? 'booking' from records where id = 'l1'), 'the app books a lesson for an owner');
+select public.save_records('y_test', jsonb_build_array(jsonb_build_object('kind', 'horses', 'id', 'h3', 'pos', 5,
+  'data', '{"name":"Pip","ownerId":"00000000-0000-0000-0000-00000000000c"}'::jsonb)));
+select tests.ok((select pos from records where id = 'h3') = 5, 'the app adds a new horse, in its place in the list');
+select tests.ok(tests.refused($q$select public.save_records('y_test', '[{"kind":"stables","id":"s1","data":{"name":"Mine"}}]')$q$)
+  or (select data ->> 'name' from records where kind = 'stables' and id = 's1') = 'Box 1', 'the app can''t change the stables for an owner');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok(tests.refused($q$select public.save_records('y_test', '[{"kind":"horses","id":"h1","data":{"name":"Taken","ownerId":"00000000-0000-0000-0000-00000000000d"}}]')$q$),
+  'the app can''t save over another owner''s horse');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select tests.ok((select data ->> 'name' from records where id = 'h1') = 'Bramble', 'and the horse is unchanged');
+
 -- Notifications.
 insert into records (yard_id, kind, id, data) values ('y_test', 'notifications', 'n_o1', '{"userId":"00000000-0000-0000-0000-00000000000a","title":"Paid","read":false}');
 select tests.ok((select count(*) from records where kind = 'notifications' and id = 'n_o1') = 0, 'an owner can tell the yard something, then not read it back');

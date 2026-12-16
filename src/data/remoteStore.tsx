@@ -113,12 +113,11 @@ async function send(yardId: string, c: Changes): Promise<string | undefined> {
   for (const kind of kinds) {
     const rows = c.upserts.filter((r) => r.kind === kind);
     if (!rows.length) continue;
-    const { error } = await sb()
-      .from('records')
-      .upsert(
-        rows.map((r) => ({ yard_id: yardId, kind: r.kind, id: r.id, data: r.data, pos: r.pos ?? null })),
-        { onConflict: 'yard_id,kind,id' },
-      );
+    // Updates rows that are there and adds new ones (see supabase/migrations/20261217000000_save_records.sql).
+    const { error } = await sb().rpc('save_records', {
+      p_yard: yardId,
+      p_rows: rows.map((r) => ({ kind: r.kind, id: r.id, data: r.data, pos: r.pos ?? null })),
+    });
     if (error) return error.message;
   }
   if (c.settings) {

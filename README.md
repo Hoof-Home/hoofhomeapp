@@ -135,7 +135,7 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 
 **1. Make the project.** Sign up at supabase.com and create a project (the free tier is enough to start). Pick a region near your yards, e.g. London.
 
-**2. Set up the database.** In the project, open **SQL Editor**, paste in the whole of `supabase/migrations/20261216000000_hoof_and_home.sql` and run it. This makes the tables, the privacy rules, the yard-joining functions and a private `yard-files` bucket for photos. If you use the [Supabase CLI](https://supabase.com/docs/guides/cli), `supabase link` then `supabase db push` does the same.
+**2. Set up the database.** In the project, open **SQL Editor**, paste in the whole of `supabase/migrations/20261216000000_hoof_and_home.sql` and run it. Then do the same, in a new query, with each later file in that folder, in date order (e.g. `20261217000000_save_records.sql`). This makes the tables, the privacy rules, the yard-joining functions and a private `yard-files` bucket for photos. If you use the [Supabase CLI](https://supabase.com/docs/guides/cli), `supabase link` then `supabase db push` does the same.
 
 **3. Set up sign-in** (in **Authentication**):
 - Keep **Confirm email** on, so people prove their email before they can be matched to a yard.
