@@ -190,6 +190,8 @@ export type Update = {
   body: string;
   date: string;
   pinned: boolean;
+  /** When the notice was last edited, if it has been. */
+  edited?: string;
 };
 
 export type Message = {

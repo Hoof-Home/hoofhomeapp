@@ -61,7 +61,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Yard view with a stable map grouped by barn, turnout fields (including resting fields), turnout routines and livery clients.
 - Message one owner, or several or all of them at once. Each person receives it in their own private conversation.
 - Barn groups (Messages): a group chat for each barn, with the yard owner, staff and the owners of the horses in that barn. Everyone in the group can post and reply, and gets a notification. Owner requests (care and extra services) don't go into messages: they wait in Needs attention, and an extra service goes on the owner's next invoice once it's accepted or ticked done.
-- Post updates to the noticeboard page (pinned or not). A ticker at the top of Today cycles through the latest.
+- Post updates to the noticeboard page. The yard owner and staff can edit any notice and pin or unpin it; pinned notices sit at the top. A ticker at the top of Today cycles through the latest.
 - Add yard events to the diary, with a start and end time, an optional arena (which then shows as booked in the arena diary) and an optional announcement to everyone. Add your own event types or rename them.
 - Calendars: tap the month name (or "Month view") to open the whole month.
 - Horse profile: a **Last seen** section with the last farrier, dentist, physio, saddle fitter and vaccination dates. Adding a newer vaccination clears the older one's overdue warning.

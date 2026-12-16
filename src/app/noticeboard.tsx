@@ -8,7 +8,7 @@ import { useMe, useStore } from '@/data/store';
 import { formatDate, relativeDay } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
-/** The yard noticeboard: everyone can read it; the yard owner and staff post, the yard owner tidies up. */
+/** The yard noticeboard: everyone can read it; the yard owner and staff post, edit and pin or unpin notices; the yard owner takes them down. */
 function NoticeboardPage() {
   const { db, mutate } = useStore();
   const me = useMe();
@@ -35,12 +35,35 @@ function NoticeboardPage() {
                   <Small>
                     {relativeDay(u.date) === formatDate(u.date) ? formatDate(u.date, { year: true }) : relativeDay(u.date)}
                     {u.pinned ? ' · pinned' : ''}
+                    {u.edited ? ` · edited ${relativeDay(u.edited).replace(/^(Today|Yesterday|Tomorrow)$/, (w) => w.toLowerCase())}` : ''}
                   </Small>
                 </View>
-                {u.pinned && <Icon name="bookmark" size={16} color={colors.saddle} />}
+                {u.pinned && !canPost && <Icon name="bookmark" size={16} color={colors.saddle} />}
+                {canPost && (
+                  <>
+                    <IconButton
+                      name="bookmark"
+                      label={u.pinned ? `Unpin “${u.title}”` : `Pin “${u.title}”`}
+                      color={u.pinned ? colors.saddle : colors.faint}
+                      onPress={() =>
+                        mutate((d) => {
+                          const x = d.updates.find((n) => n.id === u.id);
+                          if (x) x.pinned = !x.pinned;
+                        })
+                      }
+                    />
+                    <IconButton
+                      name="edit-2"
+                      label={`Edit “${u.title}”`}
+                      color={colors.faint}
+                      onPress={() => router.push({ pathname: '/notice', params: { id: u.id } })}
+                    />
+                  </>
+                )}
                 {me.role === 'yard' && (
                   <IconButton
                     name="trash-2"
+                    label={`Take down “${u.title}”`}
                     color={colors.faint}
                     onPress={() =>
                       confirm(`Take down “${u.title}”?`, () =>
