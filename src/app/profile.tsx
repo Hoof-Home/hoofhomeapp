@@ -1,9 +1,23 @@
 import { Stack, router } from 'expo-router';
 import React, { useState } from 'react';
 
-import { Body, Button, Card, Field, ListItem, Pill, Screen, Section, Small, Spacer, confirm } from '@/components/ui';
+import {
+  Body,
+  Button,
+  Card,
+  Field,
+  ListItem,
+  PersonAvatar,
+  Pill,
+  Screen,
+  Section,
+  Small,
+  Spacer,
+  confirm,
+} from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
+import type { Role } from '@/data/types';
 import { homeFor } from '@/data/util';
 import { colors, space } from '@/theme';
 
@@ -149,6 +163,8 @@ export default function Profile() {
             </>
           )}
         </Section>
+        <SwitchAccount />
+        <Spacer h={space.md} />
         <Button
           variant="secondary"
           icon="log-out"
@@ -229,6 +245,43 @@ function PasswordSection() {
         <Button variant="secondary" icon="lock" label="Reset password" onPress={() => (setOpen(true), setDone(false))} />
       )}
       <Spacer h={space.md} />
+    </Section>
+  );
+}
+
+const ROLE_LABEL: Record<Role, string> = { yard: 'Yard owner', staff: 'Staff', owner: 'Horse owner' };
+const ROLE_ORDER: Record<Role, number> = { yard: 0, staff: 1, owner: 2 };
+
+/** Demo: jump straight to anyone else's account, without logging out and back in. */
+function SwitchAccount() {
+  const { yards, signIn } = useStore();
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button variant="secondary" icon="users" label="Switch account" onPress={() => setOpen(true)} />;
+  return (
+    <Section title="Switch account">
+      {yards.map((y) => {
+        const people = y.users.filter((u) => u.id !== me.id).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+        if (!people.length) return null;
+        return (
+          <Card key={y.yard.id} style={{ paddingVertical: 0, marginBottom: space.md }}>
+            {people.map((u, i) => (
+              <ListItem
+                key={u.id}
+                last={i === people.length - 1}
+                title={u.name}
+                subtitle={`${ROLE_LABEL[u.role]} · ${y.yard.name}`}
+                left={<PersonAvatar name={u.name} />}
+                onPress={() => {
+                  signIn(u.id, y.yard.id);
+                  router.replace(homeFor(u.role));
+                }}
+              />
+            ))}
+          </Card>
+        );
+      })}
+      <Button variant="ghost" label="Cancel" onPress={() => setOpen(false)} />
     </Section>
   );
 }
