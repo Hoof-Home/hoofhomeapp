@@ -32,7 +32,7 @@ export default function YardDiary() {
                 variant="secondary"
                 icon="tool"
                 label="Add a visit"
-                onPress={() => router.push('/horse/record?type=visit')}
+                onPress={() => router.push('/yard-visit')}
               />
             </>
           )

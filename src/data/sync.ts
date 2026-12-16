@@ -17,6 +17,7 @@ export const KINDS = [
   'paddocks',
   'services',
   'horses',
+  'yardVisits',
   'visits',
   'bookings',
   'lessons',

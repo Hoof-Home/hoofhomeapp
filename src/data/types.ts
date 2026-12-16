@@ -92,6 +92,21 @@ export type Visit = {
   done: boolean;
   /** Horse owners pay the farrier direct and upload a screenshot to show the yard. Deleted 4 days after the visit. */
   paymentProof?: { image: string; at: string; by: string };
+  /** The yard visit this horse was added to by its owner, if any. */
+  yardVisitId?: string;
+};
+
+/**
+ * A visit the yard owner puts in the diary for the whole yard (the farrier coming on Tuesday). Horse owners add their
+ * own horses to it: each horse added gets its own Visit, linked by yardVisitId.
+ */
+export type YardVisit = {
+  id: string;
+  kind: VisitKind;
+  date: string;
+  time?: string;
+  practitioner: string;
+  notes?: string;
 };
 
 export const FORAGES = ['Hay', 'Haylage'] as const;
@@ -417,6 +432,8 @@ export type DB = {
   stables: Stable[];
   paddocks: Paddock[];
   visits: Visit[];
+  /** Visits the yard owner has put in the diary for horse owners to add their horses to. */
+  yardVisits?: YardVisit[];
   bookings: Booking[];
   lessons: Lesson[];
   notifications: AppNotification[];

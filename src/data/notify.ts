@@ -1,4 +1,4 @@
-import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination } from './types';
+import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, YardVisit } from './types';
 import { addDays, careLabel, formatDate, parseDate, today, uid, withQty } from './util';
 
 /**
@@ -219,4 +219,20 @@ export function notifyRequestOutcome(d: DB, r: CareRequest) {
       : `${by} couldn't do this for ${formatDate(r.date)}: ${careLabel(r)}. Message the yard if you need to sort something else.`,
     href: '/owner',
   });
+}
+
+/* ---------- Yard visits ---------- */
+
+/** The yard has booked a vet, farrier or other visit: tell every horse owner so they can add their horse. */
+export function notifyYardVisit(d: DB, yv: YardVisit) {
+  const when = `${formatDate(yv.date)}${yv.time ? ` at ${yv.time}` : ''}`;
+  for (const owner of d.users.filter((u) => u.role === 'owner'))
+    add(d, {
+      userId: owner.id,
+      kind: 'farrier',
+      key: `yv:${yv.id}:${owner.id}`,
+      title: `${yv.kind} coming ${when}`,
+      body: `${yv.practitioner && yv.practitioner !== yv.kind ? `${yv.practitioner} is` : 'They are'} at the yard on ${when}. Add your horse if it needs seeing.`,
+      href: `/yard-visit?id=${yv.id}`,
+    });
 }

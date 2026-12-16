@@ -174,8 +174,32 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       onPress: () => router.push(`/event/${e.id}`),
     });
   }
+  // Visits the yard has booked for everyone: horses added to them show under the one entry.
+  const yardVisits = db.yardVisits ?? [];
+  for (const yv of yardVisits) {
+    const linked = db.visits.filter((v) => v.yardVisitId === yv.id);
+    const mine = linked.filter((v) => horseOk(v.horseId)).map((v) => horseName(v.horseId));
+    const who = opts.ownerId
+      ? mine.length
+        ? `${mine.join(', ')} added`
+        : yv.date >= today()
+          ? 'Tap to add your horse'
+          : undefined
+      : `${linked.length} horse${linked.length === 1 ? '' : 's'}`;
+    items.push({
+      id: `yv-${yv.id}`,
+      date: yv.date,
+      sortKey: yv.time ?? '00:00',
+      icon: yv.kind === 'Vet' ? 'plus-circle' : yv.kind === 'Farrier' ? 'tool' : 'activity',
+      title: `${yv.kind} at the yard`,
+      subtitle: [yv.time, yv.practitioner !== yv.kind ? yv.practitioner : undefined, who].filter(Boolean).join(' · '),
+      tone: yv.kind === 'Vet' ? 'rose' : 'moss',
+      onPress: () => router.push({ pathname: '/yard-visit', params: { id: yv.id } }),
+    });
+  }
   for (const v of db.visits) {
     if (!horseOk(v.horseId)) continue;
+    if (v.yardVisitId && yardVisits.some((yv) => yv.id === v.yardVisitId)) continue;
     items.push({
       id: `v-${v.id}`,
       date: v.date,

@@ -159,6 +159,35 @@ select tests.ok(tests.refused($q$select public.save_records('y_test', '[{"kind":
 select tests.login('00000000-0000-0000-0000-00000000000c');
 select tests.ok((select data ->> 'name' from records where id = 'h1') = 'Bramble', 'and the horse is unchanged');
 
+-- Yard visits: the yard owner books one for everyone; owners add and take off their own horses.
+select tests.login('00000000-0000-0000-0000-00000000000a');
+select public.save_records('y_test', '[{"kind":"yardVisits","id":"yv1","data":{"kind":"Farrier","date":"2030-02-01","practitioner":"Dan"}}]');
+insert into records (yard_id, kind, id, data) values ('y_test', 'horses', 'hy', '{"name":"Yard Cob","ownerId":"00000000-0000-0000-0000-00000000000a"}');
+select public.save_records('y_test', '[{"kind":"visits","id":"vy","data":{"horseId":"hy","kind":"Farrier","date":"2030-02-01","done":false,"yardVisitId":"yv1"}}]');
+select tests.ok((select count(*) from records where kind = 'visits' and id = 'vy') = 1, 'the yard owner adds their own horse to a yard visit');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select tests.ok((select count(*) from records where kind = 'yardVisits') = 1, 'an owner sees the yard visit');
+select tests.ok(tests.refused($q$select public.save_records('y_test', '[{"kind":"yardVisits","id":"yv1","data":{"kind":"Vet","date":"2030-02-01"}}]')$q$)
+  or (select data ->> 'kind' from records where id = 'yv1') = 'Farrier', 'an owner can''t change the yard visit');
+select tests.ok(tests.refused($q$delete from records where kind = 'yardVisits'$q$), 'an owner can''t delete the yard visit');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'yardVisits', 'yv2', '{"kind":"Vet","date":"2030-03-01"}')$q$),
+  'an owner can''t add a yard visit');
+select public.save_records('y_test', '[{"kind":"visits","id":"vc","data":{"horseId":"h1","kind":"Farrier","date":"2030-02-01","done":false,"yardVisitId":"yv1"}}]');
+select tests.ok((select owner_id from records where id = 'vc') = '00000000-0000-0000-0000-00000000000c', 'an owner adds their horse to the yard visit');
+select tests.ok(tests.refused($q$select public.save_records('y_test', '[{"kind":"visits","id":"vx","data":{"horseId":"hy","kind":"Farrier","date":"2030-02-01","done":false,"yardVisitId":"yv1"}}]')$q$),
+  'an owner can''t add someone else''s horse');
+select tests.ok((select count(*) from records where kind = 'visits' and data ->> 'yardVisitId' = 'yv1') = 1, 'an owner sees only their own horse on it');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok((select count(*) from records where kind = 'visits' and data ->> 'yardVisitId' = 'yv1') = 0, 'another owner doesn''t see who was added');
+select tests.login('00000000-0000-0000-0000-00000000000a');
+select tests.ok((select count(*) from records where kind = 'visits' and data ->> 'yardVisitId' = 'yv1') = 2, 'the yard owner sees every horse added');
+delete from records where kind = 'visits' and id = 'vc';
+select tests.ok((select count(*) from records where kind = 'visits' and id = 'vc') = 0, 'the yard owner can take an owner''s horse off');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select public.save_records('y_test', '[{"kind":"visits","id":"vc","data":{"horseId":"h1","kind":"Farrier","date":"2030-02-01","done":false,"yardVisitId":"yv1"}}]');
+delete from records where kind = 'visits' and id = 'vc';
+select tests.ok((select count(*) from records where kind = 'visits' and id = 'vc') = 0, 'an owner can take their own horse off');
+
 -- Notifications.
 insert into records (yard_id, kind, id, data) values ('y_test', 'notifications', 'n_o1', '{"userId":"00000000-0000-0000-0000-00000000000a","title":"Paid","read":false}');
 select tests.ok((select count(*) from records where kind = 'notifications' and id = 'n_o1') = 0, 'an owner can tell the yard something, then not read it back');

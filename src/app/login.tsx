@@ -1,4 +1,4 @@
-import { type Href, Redirect, router } from 'expo-router';
+import { type Href, Redirect, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 
 import { Body, Button, Card, Field, Screen, Section, Small, Spacer } from '@/components/ui';
@@ -20,7 +20,9 @@ export default function LogIn() {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState<Href>();
   const [problem, setProblem] = useState('');
-  const [note, setNote] = useState('');
+  // Arriving from the confirm-your-email link.
+  const { confirmed } = useLocalSearchParams<{ confirmed?: string }>();
+  const [note, setNote] = useState(confirmed ? 'Your email is confirmed. Log in to carry on.' : '');
   // While signing in, this screen chooses where to go next; the redirects are for arriving here already signed in.
   const signingIn = busy || !!leaving;
   if (me && !signingIn) return <Redirect href={homeFor(me.role)} />;

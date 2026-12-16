@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User as AuthUser } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import * as Linking from 'expo-linking';
+import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { passwordProblem } from './auth';
@@ -144,6 +145,17 @@ async function makeYard(owner: Account, name: string): Promise<string> {
   });
   if (error) throw new Error(error.message);
   return y.yard.id;
+}
+
+/**
+ * Where the confirm-your-email link comes back to: the log-in page of this app (the web page it's open on, or the
+ * phone app). Supabase only uses it if it's in Authentication → URL Configuration → Redirect URLs; otherwise it
+ * falls back to the Site URL there.
+ */
+function confirmedUrl(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined')
+    return `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}/login?confirmed=1`;
+  return Linking.createURL('/login', { queryParams: { confirmed: '1' } });
 }
 
 export function useRemoteStore(): Store {
@@ -386,7 +398,7 @@ export function useRemoteStore(): Store {
       const { data, error } = await sb().auth.signUp({
         email,
         password: p.password,
-        options: { data: { name: p.name.trim(), phone: p.phone.trim(), pending } },
+        options: { data: { name: p.name.trim(), phone: p.phone.trim(), pending }, emailRedirectTo: confirmedUrl() },
       });
       if (error) return { problem: say(error.message) };
       if (!data.session || !data.user)

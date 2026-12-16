@@ -50,7 +50,7 @@ create table if not exists public.records (
   yard_id text not null references public.yards (id) on delete cascade,
   kind text not null check (kind in (
     'users', 'horses', 'stables', 'paddocks', 'visits', 'bookings', 'lessons', 'notifications', 'careRequests',
-    'events', 'updates', 'threads', 'barnGroups', 'services', 'serviceRequests', 'invoices', 'payments',
+    'events', 'updates', 'threads', 'barnGroups', 'services', 'serviceRequests', 'invoices', 'payments', 'yardVisits',
     'private_users', 'private_careRequests', 'private_serviceRequests'
   )),
   id text not null,
@@ -186,7 +186,7 @@ begin
       when 'visits' then
         select h.data ->> 'ownerId' into new.owner_id from public.records h
           where h.yard_id = new.yard_id and h.kind = 'horses' and h.id = new.data ->> 'horseId';
-      when 'stables', 'paddocks', 'bookings', 'lessons', 'events', 'updates', 'services', 'barnGroups' then
+      when 'stables', 'paddocks', 'bookings', 'lessons', 'events', 'updates', 'services', 'barnGroups', 'yardVisits' then
         new.shared := true;
       else
         null; -- private_*: the yard team only
