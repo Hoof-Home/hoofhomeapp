@@ -518,7 +518,8 @@ export function MonthCalendar({
     const daysIn = new Date(cursor.y, cursor.m + 1, 0).getDate();
     const out: (string | null)[] = Array(offset).fill(null);
     for (let i = 1; i <= daysIn; i++) out.push(toISODate(new Date(cursor.y, cursor.m, i)));
-    while (out.length % 7) out.push(null);
+    // Always six weeks, so the calendar stays the same height from month to month instead of jumping about.
+    while (out.length < 42) out.push(null);
     return out;
   }, [cursor]);
   const move = (delta: number) => {
