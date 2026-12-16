@@ -10,8 +10,10 @@ import { AppState, Platform } from 'react-native';
  * Both values are meant to be public: the database's row level security (supabase/migrations) decides who sees what.
  * Never put the database password or a secret key here.
  */
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Just the project's address: the dashboard's "Data API" page shows it with /rest/v1/ on the end, which would break
+// sign-in, so anything after the host (and stray spaces) is dropped.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/^(https?:\/\/[^/]+).*$/, '$1') || undefined;
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined;
 
 export const supabase: SupabaseClient | null =
   url && key
