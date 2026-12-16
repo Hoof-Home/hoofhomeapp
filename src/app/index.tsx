@@ -11,7 +11,8 @@ import { colors, fonts, space } from '@/theme';
 const ROLE_ORDER: Record<Role, number> = { yard: 0, staff: 1, owner: 2 };
 
 export default function Welcome() {
-  const { yards, accounts, me, account, signIn } = useStore();
+  const { yards, accounts, me, account, signIn, backend } = useStore();
+  const demo = backend === 'demo';
   if (me) return <Redirect href={homeFor(me.role)} />;
   if (account) return <Redirect href="/join" />;
 
@@ -50,78 +51,84 @@ export default function Welcome() {
       </ImageBackground>
       <Spacer h={space.xl} />
 
-      <Card tone="moss">
-        <Eyebrow>Demo</Eyebrow>
-        <Spacer h={6} />
-        <Body>
-          Try the app as anyone below, or create your own account. Horse owners join their yard with the code their yard owner
-          gives them{sample ? ` (try ${sample.yard.code} for ${sample.yard.name})` : ''}. Changes are saved on this device.
-        </Body>
-      </Card>
+      {demo && (
+        <Card tone="moss">
+          <Eyebrow>Demo</Eyebrow>
+          <Spacer h={6} />
+          <Body>
+            Try the app as anyone below, or create your own account. Horse owners join their yard with the code their yard owner
+            gives them{sample ? ` (try ${sample.yard.code} for ${sample.yard.name})` : ''}. Changes are saved on this device.
+          </Body>
+        </Card>
+      )}
       <Spacer h={space.lg} />
       <Button icon="log-in" label="Log in" onPress={() => router.push('/login')} />
       <Spacer h={space.sm} />
       <Button variant="secondary" icon="user-plus" label="Create an account" onPress={() => router.push('/signup')} />
-      <Spacer h={space.xl} />
-      <Eyebrow>Or try a sample account</Eyebrow>
-      <Spacer h={6} />
-      <Small>Tap a name to go straight in. To try logging in, use their email with the password {DEMO_PASSWORD}.</Small>
-
-      {yards.map((y) => {
-        const people = [...y.users].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
-        return (
-          <View key={y.yard.id}>
-            <Spacer h={space.xl} />
-            <Heading>{y.yard.name}</Heading>
-            <Spacer h={space.sm} />
-            <Card style={{ paddingVertical: 0 }}>
-              {people.map((u, i) => {
-                const horses = y.horses.filter((h) => h.ownerId === u.id).map((h) => h.name);
-                return (
-                  <ListItem
-                    key={u.id}
-                    last={i === people.length - 1}
-                    title={u.name}
-                    subtitle={
-                      u.role === 'yard'
-                        ? `Yard owner · ${y.yard.name}`
-                        : u.role === 'staff'
-                          ? 'Yard staff · horse care, no passports, vaccinations or billing'
-                          : `Horse owner · ${horses.join(' & ') || 'no horses yet'}`
-                    }
-                    left={<PersonAvatar name={u.name} />}
-                    onPress={() => go(u.id, y, u.role)}
-                  />
-                );
-              })}
-            </Card>
-          </View>
-        );
-      })}
-
-      {noYard.length > 0 && (
+      {demo && (
         <>
           <Spacer h={space.xl} />
-          <Heading>Not in a yard yet</Heading>
-          <Spacer h={space.sm} />
-          <Card style={{ paddingVertical: 0 }}>
-            {noYard.map((a, i) => (
-              <ListItem
-                key={a.id}
-                last={i === noYard.length - 1}
-                title={a.name}
-                subtitle="Needs a yard code"
-                left={<PersonAvatar name={a.name} />}
-                onPress={() => go(a.id, undefined)}
-              />
-            ))}
-          </Card>
+          <Eyebrow>Or try a sample account</Eyebrow>
+          <Spacer h={6} />
+          <Small>Tap a name to go straight in. To try logging in, use their email with the password {DEMO_PASSWORD}.</Small>
+
+          {yards.map((y) => {
+            const people = [...y.users].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+            return (
+              <View key={y.yard.id}>
+                <Spacer h={space.xl} />
+                <Heading>{y.yard.name}</Heading>
+                <Spacer h={space.sm} />
+                <Card style={{ paddingVertical: 0 }}>
+                  {people.map((u, i) => {
+                    const horses = y.horses.filter((h) => h.ownerId === u.id).map((h) => h.name);
+                    return (
+                      <ListItem
+                        key={u.id}
+                        last={i === people.length - 1}
+                        title={u.name}
+                        subtitle={
+                          u.role === 'yard'
+                            ? `Yard owner · ${y.yard.name}`
+                            : u.role === 'staff'
+                              ? 'Yard staff · horse care, no passports, vaccinations or billing'
+                              : `Horse owner · ${horses.join(' & ') || 'no horses yet'}`
+                        }
+                        left={<PersonAvatar name={u.name} />}
+                        onPress={() => go(u.id, y, u.role)}
+                      />
+                    );
+                  })}
+                </Card>
+              </View>
+            );
+          })}
+
+          {noYard.length > 0 && (
+            <>
+              <Spacer h={space.xl} />
+              <Heading>Not in a yard yet</Heading>
+              <Spacer h={space.sm} />
+              <Card style={{ paddingVertical: 0 }}>
+                {noYard.map((a, i) => (
+                  <ListItem
+                    key={a.id}
+                    last={i === noYard.length - 1}
+                    title={a.name}
+                    subtitle="Needs a yard code"
+                    left={<PersonAvatar name={a.name} />}
+                    onPress={() => go(a.id, undefined)}
+                  />
+                ))}
+              </Card>
+            </>
+          )}
+          <Spacer h={space.lg} />
+          <Small style={{ textAlign: 'center' }}>
+            Demo: passwords are checked on this device until the app is connected to a server.
+          </Small>
         </>
       )}
-      <Spacer h={space.lg} />
-      <Small style={{ textAlign: 'center' }}>
-        Demo: passwords are checked on this device until the app is connected to a server.
-      </Small>
     </Screen>
   );
 }

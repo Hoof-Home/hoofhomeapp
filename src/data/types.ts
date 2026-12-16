@@ -328,6 +328,8 @@ export type Yard = {
     promo?: string;
     /** The yard whose referral code this yard used, if any. */
     referredBy?: string;
+    /** That yard's name, kept by the server (other yards aren't visible to this one). */
+    referredByName?: string;
     /** Yards that signed up with this yard's referral code. */
     referrals?: { yardId: string; name: string; date: string }[];
     /** Free months earned by referring other yards run until this date (YYYY-MM-DD). */

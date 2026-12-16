@@ -1,7 +1,7 @@
 import { Tip } from '@/components/help';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 
 import {
   Body,
@@ -33,6 +33,7 @@ import { colors, fonts, radius, space } from '@/theme';
 import { on } from '@/data/features';
 import { MoveHorse } from '@/components/MoveHorse';
 import { Arranged } from '@/components/Arranged';
+import { StoredImage } from '@/components/StoredImage';
 
 // The visits the profile shows the last date for.
 const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
@@ -597,7 +598,7 @@ export default function HorseProfile() {
                             }}
                           >
                             {doc.image ? (
-                              <Image source={{ uri: doc.image }} style={{ width: '100%', height: 110 }} resizeMode="cover" />
+                              <StoredImage uri={doc.image} style={{ width: '100%', height: 110 }} resizeMode="cover" />
                             ) : (
                               <View
                                 style={{
@@ -717,7 +718,7 @@ export default function HorseProfile() {
             padding: space.lg,
           }}
         >
-          {viewing && <Image source={{ uri: viewing }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
+          {viewing && <StoredImage uri={viewing} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
           <Small style={{ color: colors.cream, marginTop: space.md }}>Tap to close</Small>
         </Pressable>
       </Modal>

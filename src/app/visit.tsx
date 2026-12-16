@@ -1,12 +1,13 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, Empty, Eyebrow, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { useMe, useStore } from '@/data/store';
 import { addDays, formatDate, isYardSide, relativeDay } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
+import { StoredImage } from '@/components/StoredImage';
 
 /** One vet, farrier or physio visit. For the farrier, horse owners upload proof they've paid. */
 export default function VisitScreen() {
@@ -97,8 +98,8 @@ export default function VisitScreen() {
                     <Small>Uploaded {formatDate(proof.at.slice(0, 10))}</Small>
                   </Row>
                   <Pressable onPress={() => setBig(true)} accessibilityLabel="Payment screenshot" accessibilityRole="imagebutton">
-                    <Image
-                      source={{ uri: proof.image }}
+                    <StoredImage
+                      uri={proof.image}
                       resizeMode="contain"
                       style={{
                         width: '100%',
@@ -146,7 +147,7 @@ export default function VisitScreen() {
             padding: space.lg,
           }}
         >
-          {proof && <Image source={{ uri: proof.image }} resizeMode="contain" style={{ width: '100%', height: '90%' }} />}
+          {proof && <StoredImage uri={proof.image} resizeMode="contain" style={{ width: '100%', height: '90%' }} />}
         </Pressable>
       </Modal>
     </>

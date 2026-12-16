@@ -20,7 +20,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - **Set-up guides:** a new yard owner is taken through their yard, barns and stables, staff, billing, services and the horse owners' code. A new horse owner is taken through their horse: details, feeding, bedding and turnout, health (vaccination, farrier, vet), tack and quirks, and their own mobile and next of kin. Until it's complete they get a reminder once a day.
 - **How-to tips:** people new to the app see a short pop-up the first time they open each main screen (they can turn them off). *My profile → Help & support* has the how-to guide, FAQs and a contact form.
 - **Support:** *Settings → Support* (and Help & support for everyone) sends a message to Hoof & Home with the type of issue, using the email from the person's profile.
-- **Log in and out:** people create an account with a password (8 characters or more) and log in with their email. *Log in → Forgot password?* sets a new one, and *My profile → Password → Reset password* changes it. *My profile → Log out* signs out. For trying the demo, *My profile → Switch account* jumps straight to anyone else's account. The sample accounts use the password `hoofandhome`, or tap a name on the welcome screen to go straight in. For now passwords are checked on the device; a real server (see below) would keep them safely and email a reset link.
+- **Log in and out:** people create an account with a password (8 characters or more) and log in with their email. *Log in → Forgot password?* sets a new one, and *My profile → Password → Reset password* changes it. *My profile → Log out* signs out. For trying the demo, *My profile → Switch account* jumps straight to anyone else's account. The sample accounts use the password `hoofandhome`, or tap a name on the welcome screen to go straight in. In the demo, passwords are checked on the device. With the server connected (see *Connect the server*), accounts live on the server and a forgotten password is reset with a 6-digit code sent by email.
 - **FAQs** are different for yard owners and staff (`YARD_FAQS`) and for horse owners (`OWNER_FAQS`), both in `src/data/help.ts`.
 - Anyone can set up a new yard when they sign up. It starts with one barn of ten stables, the usual price list and its own code.
 - One person can be in more than one yard (say, a horse at two yards). They switch between them under *My profile → Your yards*, or add another with *Join another yard*.
@@ -129,6 +129,38 @@ One-time setup: in the repository on GitHub, open **Settings → Pages** and set
 
 Each visitor gets their own copy of the sample data, saved in their browser.
 
+## Connect the server
+
+Without any settings the app runs as the demo above. Give it a [Supabase](https://supabase.com) project and it becomes the real thing: proper accounts, one shared copy of each yard for everyone in it, photos stored online, and live updates when someone else makes a change.
+
+**1. Make the project.** Sign up at supabase.com and create a project (the free tier is enough to start). Pick a region near your yards, e.g. London.
+
+**2. Set up the database.** In the project, open **SQL Editor**, paste in the whole of `supabase/migrations/20261216000000_hoof_and_home.sql` and run it. This makes the tables, the privacy rules, the yard-joining functions and a private `yard-files` bucket for photos. If you use the [Supabase CLI](https://supabase.com/docs/guides/cli), `supabase link` then `supabase db push` does the same.
+
+**3. Set up sign-in** (in **Authentication**):
+- Keep **Confirm email** on, so people prove their email before they can be matched to a yard.
+- Under **Emails → Reset Password**, make the email show the code: add `Your code is {{ .Token }}` to the template. The app asks for this 6-digit code.
+- Set **URL Configuration → Site URL** to a page people land on after confirming their email (your web preview or website).
+- Before launch, set up your own email sender (**SMTP settings**): the built-in one only sends a few emails an hour.
+
+**4. Connect the app.** Under **Project Settings → API Keys**, copy the project URL and the **publishable** key. Copy `.env.example` to `.env.local` and fill them in, then restart `npm start`. For builds, add the same two values as [EAS environment variables](https://docs.expo.dev/eas/environment-variables/) (`npx eas-cli env:create`). Never put the database password or a secret key in the app.
+
+**5. Optional: tidy-up job.** Turn on the **pg_cron** extension (Database → Extensions), then run the migration's last block (*Daily clean-up*) again. Each night it then deletes yards that were closed and have reached their deletion date.
+
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should. Run it against a test project (it undoes everything when it finishes):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
+```
+
+**How the server keeps things private.** Each yard is a set of rows, one per horse, visit, invoice and so on, and the database decides who may read or change each one. Horse owners see the yard's shared things (stables, lessons, notices) and only their own horses, bills and messages. Staff see horse care but not invoices or payments. Notes only the yard team should read (a client's notes and checks, the yard's notes on requests) are kept in separate rows owners can't read. Joining by code, creating a yard and referral codes all run on the server.
+
+**Not on the server yet:**
+- Push notifications are still sent by the app on each person's phone, and the daily reminders run when the yard owner (or, for their own horses, the horse owner) opens the app.
+- Card payments: see *Next steps*.
+- Changes need a connection: with no signal, the app says so and doesn't keep them for later.
+- Everyone in a yard can open its uploaded photos if they have the link (each link lasts a few hours).
+
 ## How it's built
 
 ```
@@ -146,10 +178,17 @@ src/
     types.ts            the data model
     seed.ts             the sample yard
     yards.ts            many yards: codes, joining, new yards
-    store.tsx           where data lives (on the device for now, one saved entry per yard)
+    store.tsx           useStore(): the demo store, or the server's when it's set up
+    localStore.tsx      the demo: everything saved on this device
+    remoteStore.tsx     the server: accounts, loading and saving yards, live updates, photo uploads
+    sync.ts             turns a yard into the server's rows and back, and works out what changed
+  lib/supabase.ts       the server connection (made only when .env.local has its settings)
     util.ts             dates, money, running-balance calculations
   theme.ts              brand colours and fonts
 assets/                 logo, app icon, splash, arch pattern
+supabase/
+  migrations/           the database: tables, privacy rules, server functions, photo storage
+  tests/                permission checks for each kind of person
 ```
 
 **Brand:** Hunter Green `#1B3526`, Warm Cream `#F5E7D6`, Stone Taupe `#B8A38C` and Saddle Brown `#7A4A34`, with Montserrat for text and Playfair Display for headings. The app icon and logo files come from the Hoof & Home logo.
@@ -158,9 +197,9 @@ Checks: `npm run typecheck`.
 
 ## Next steps
 
-1. **Real accounts and shared data.** Right now each device keeps its own copy of the data, so yard codes only work on one device. Connect a backend such as [Supabase](https://supabase.com), which provides sign-in with passwords, a database and file storage for passport photos and has a free tier. Each yard becomes its own set of records, guarded so people only reach the yards they belong to, and joining by code becomes a server call. All data access goes through `src/data/store.tsx` (with the yard rules in `src/data/yards.ts`), so that's where the backend gets connected.
+1. **Go live on the server.** The backend is built (see *Connect the server*): make the Supabase project, connect the app, and try it with a friendly yard before launch.
 2. **Invite links.** A link that fills in the yard code for the horse owner.
-3. **Push from a server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. With the backend, the same rules run on the server and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
+3. **Push from the server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. Next, the same rules run on the server each morning (a Supabase Edge Function on a schedule) and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
 4. **Online payments.** For example Stripe or GoCardless, so invoices can be paid in the app, and so the Hoof & Home subscription takes a real card payment (it's a demo button for now).
 5. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, hello@hoofandhome.co.uk), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
 6. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

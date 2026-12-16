@@ -42,7 +42,7 @@ const METHODS = ['Bank transfer', 'Card', 'Cash', 'Standing order'] as const;
 
 function InvoiceDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { db, mutate } = useStore();
+  const { db, mutate, backend } = useStore();
   const me = useMe();
   const inv = db.invoices.find((i) => i.id === id);
   const [amount, setAmount] = useState('');
@@ -381,12 +381,14 @@ function InvoiceDetail() {
                     </>
                   )}
                 </>
-              ) : (
+              ) : backend === 'demo' ? (
                 <>
                   <Small>Pay straight away with a debit or credit card.</Small>
                   <Spacer h={space.sm} />
                   <Button icon="credit-card" label={`Pay ${money(outstanding)} by card`} onPress={payByCardDemo} />
                 </>
+              ) : (
+                <Small>{db.yard.name} hasn't set up card payments yet. Pay by bank transfer, or ask the yard.</Small>
               )}
             </Card>
             {hasBank && (

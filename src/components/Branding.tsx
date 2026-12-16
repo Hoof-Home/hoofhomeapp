@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Button, Card, Row, Section, Small, Spacer } from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { useStore } from '@/data/store';
 import { BRAND_COLOURS, colors, fonts, space } from '@/theme';
+import { StoredImage } from '@/components/StoredImage';
 
 /** The yard's own logo and app colour. Everyone signed in to the yard sees them. */
 export function Branding() {
@@ -46,8 +47,8 @@ export function Branding() {
             }}
           >
             {brand.logo ? (
-              <Image
-                source={{ uri: brand.logo }}
+              <StoredImage
+                uri={brand.logo}
                 style={{ width: 64, height: 64 }}
                 resizeMode="contain"
                 accessibilityLabel="Your logo"

@@ -1,0 +1,201 @@
+-- Checks who can see and change what. Run it against a local or throwaway database that has the migration applied:
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
+-- Everything happens inside one transaction that is rolled back at the end, so it leaves nothing behind.
+-- It stops at the first check that fails and says which.
+
+begin;
+
+create schema tests;
+grant usage on schema tests to authenticated;
+
+-- Acts as a signed-in person, as the Supabase API would.
+create function tests.login(p uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end;
+$$;
+create function tests.logout() returns void language plpgsql as $$
+begin
+  perform set_config('role', 'none', true);
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+create function tests.ok(cond boolean, what text) returns void language plpgsql as $$
+begin
+  if cond is distinct from true then
+    raise exception 'FAILED: %', what;
+  end if;
+  raise notice 'ok: %', what;
+end;
+$$;
+-- True if the statement is refused (an error, or it touches no rows).
+create function tests.refused(q text) returns boolean language plpgsql as $$
+declare
+  n integer;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n = 0;
+exception when others then
+  return true;
+end;
+$$;
+grant execute on all functions in schema tests to authenticated;
+
+-- The people.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-00000000000a', 'yard@example.com', now()),   -- yard owner
+  ('00000000-0000-0000-0000-00000000000b', 'staff@example.com', now()),  -- staff
+  ('00000000-0000-0000-0000-00000000000c', 'one@example.com', now()),    -- horse owner 1
+  ('00000000-0000-0000-0000-00000000000d', 'two@example.com', now()),    -- horse owner 2
+  ('00000000-0000-0000-0000-00000000000e', 'other@example.com', now()),  -- someone at another yard
+  ('00000000-0000-0000-0000-00000000000f', 'hand@example.com', now());   -- added by hand before signing up
+
+-- The yard owner sets up a yard.
+select tests.login('00000000-0000-0000-0000-00000000000a');
+select public.create_yard('y_test', '{"name":"Test Yard","code":"IGNORED","arenas":["Arena"]}',
+  '{"code":"TESTYARD","staffCode":"STAFF-111111","referralCode":"HH-111111"}',
+  '[{"kind":"users","id":"00000000-0000-0000-0000-00000000000a","data":{"name":"Yara","role":"yard","email":"yard@example.com"}},
+    {"kind":"users","id":"u_sneaky","data":{"name":"Not allowed","role":"yard"}},
+    {"kind":"stables","id":"s1","data":{"name":"Box 1","block":"Main Barn"}},
+    {"kind":"services","id":"sv1","data":{"name":"Clip","price":40}}]');
+select tests.ok((select count(*) from records where kind = 'users') = 1, 'a new yard keeps only its owner''s own record');
+select tests.ok((select settings ? 'code' from yards where id = 'y_test') = false, 'codes are not kept in the settings');
+select tests.ok((select code from yard_codes where yard_id = 'y_test') = 'TESTYARD', 'the yard owner reads the yard code');
+
+-- People join with the codes.
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select tests.ok(public.join_yard('testyard', 'Olly', '07700') ->> 'role' = 'owner', 'the yard code joins as a horse owner');
+select tests.ok(public.join_yard('TESTYARD', 'Olly', '07700') ? 'problem', 'joining twice is refused');
+select tests.ok(public.join_yard('NOPE', 'Olly', '') ? 'problem', 'a wrong code is refused');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select public.join_yard('TESTYARD', 'Tess', '');
+select tests.login('00000000-0000-0000-0000-00000000000b');
+select tests.ok(public.join_yard('staff-111111', 'Sid', '') ->> 'role' = 'staff', 'the staff invite joins as staff');
+
+select tests.login('00000000-0000-0000-0000-00000000000a');
+select tests.ok((select count(*) from records where kind = 'notifications') = 3, 'the yard owner is told when each person joins');
+
+-- Horses.
+select tests.login('00000000-0000-0000-0000-00000000000c');
+insert into records (yard_id, kind, id, data) values ('y_test', 'horses', 'h1', '{"name":"Bramble","ownerId":"00000000-0000-0000-0000-00000000000c"}');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'horses', 'h2', '{"name":"Not mine","ownerId":"00000000-0000-0000-0000-00000000000d"}')$q$),
+  'an owner can''t add a horse for someone else');
+select tests.ok((select count(*) from records where kind = 'horses') = 1, 'an owner sees their own horse');
+select tests.ok((select count(*) from records where kind = 'stables') = 1, 'an owner sees the stables');
+select tests.ok((select count(*) from records where kind = 'users') = 3, 'an owner sees themselves and the yard team, not other owners');
+select tests.ok(tests.refused($q$update records set data = data || '{"name":"Box 9"}' where kind = 'stables'$q$), 'an owner can''t change the stables');
+select tests.ok((select count(*) from yard_codes) = 0, 'an owner can''t read the yard''s codes');
+select tests.ok(tests.refused($q$update yards set settings = settings || '{"name":"Mine now"}'$q$), 'an owner can''t change the yard''s settings');
+insert into records (yard_id, kind, id, data) values ('y_test', 'visits', 'v1', '{"horseId":"h1","kind":"Farrier","date":"2030-01-01","done":false}');
+select tests.ok((select owner_id from records where kind = 'visits' and id = 'v1') = '00000000-0000-0000-0000-00000000000c', 'a visit belongs to the horse''s owner');
+update records set data = data || '{"role":"yard"}' where kind = 'users' and id = '00000000-0000-0000-0000-00000000000c';
+select tests.ok((select data ->> 'role' from records where kind = 'users' and id = '00000000-0000-0000-0000-00000000000c') = 'owner', 'an owner can''t make themselves the yard owner');
+
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok((select count(*) from records where kind in ('horses', 'visits')) = 0, 'another owner doesn''t see that horse or its visits');
+select tests.ok(tests.refused($q$delete from records where kind = 'horses'$q$), 'another owner can''t delete it');
+
+select tests.login('00000000-0000-0000-0000-00000000000b');
+select tests.ok((select count(*) from records where kind = 'horses') = 1, 'staff see every horse');
+update records set data = data || '{"quirks":"Bites"}' where kind = 'horses' and id = 'h1';
+select tests.ok((select data ->> 'quirks' from records where id = 'h1') = 'Bites', 'staff can update horse care');
+
+-- Requests and the yard's private notes.
+select tests.login('00000000-0000-0000-0000-00000000000c');
+insert into records (yard_id, kind, id, data) values ('y_test', 'careRequests', 'cr1', '{"ownerId":"00000000-0000-0000-0000-00000000000c","horseId":"h1","status":"Sent"}');
+select tests.login('00000000-0000-0000-0000-00000000000b');
+insert into records (yard_id, kind, id, data) values ('y_test', 'private_careRequests', 'cr1', '{"yardNote":"Owner is late paying"}');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select tests.ok((select count(*) from records where kind like 'private_%') = 0, 'owners never see the yard''s private notes');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'private_careRequests', 'cr1', '{}')$q$), 'owners can''t write private notes');
+
+-- Lessons.
+select tests.login('00000000-0000-0000-0000-00000000000a');
+insert into records (yard_id, kind, id, data) values ('y_test', 'lessons', 'l1', '{"date":"2030-01-01","time":"10:00"}');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+update records set data = data || '{"booking":{"ownerId":"00000000-0000-0000-0000-00000000000c","bookedAt":"x","invoiced":false}}' where kind = 'lessons' and id = 'l1';
+select tests.ok((select data -> 'booking' ->> 'ownerId' from records where id = 'l1') = '00000000-0000-0000-0000-00000000000c', 'an owner books a lesson');
+select tests.ok(tests.refused($q$update records set data = data || '{"time":"11:00"}' where kind = 'lessons'$q$), 'an owner can''t move a lesson');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok(tests.refused($q$update records set data = data - 'booking' where kind = 'lessons'$q$), 'an owner can''t cancel someone else''s lesson');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+update records set data = data - 'booking' where kind = 'lessons' and id = 'l1';
+select tests.ok((select not data ? 'booking' from records where id = 'l1'), 'an owner cancels their own lesson');
+
+-- Invoices and payments.
+select tests.login('00000000-0000-0000-0000-00000000000a');
+insert into records (yard_id, kind, id, data) values ('y_test', 'invoices', 'i1', '{"ownerId":"00000000-0000-0000-0000-00000000000c","number":"1","lines":[{"qty":1,"unitPrice":400}],"status":"Sent"}');
+select tests.login('00000000-0000-0000-0000-00000000000b');
+select tests.ok((select count(*) from records where kind in ('invoices', 'payments')) = 0, 'staff don''t see invoices');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'invoices', 'i2', '{"ownerId":"00000000-0000-0000-0000-00000000000c"}')$q$), 'staff can''t raise invoices');
+select tests.login('00000000-0000-0000-0000-00000000000d');
+select tests.ok((select count(*) from records where kind = 'invoices') = 0, 'an owner doesn''t see other owners'' invoices');
+select tests.login('00000000-0000-0000-0000-00000000000c');
+select tests.ok((select count(*) from records where kind = 'invoices') = 1, 'an owner sees their own invoice');
+update records set data = data || '{"paidClaim":{"at":"x","method":"Bank transfer"}}' where kind = 'invoices' and id = 'i1';
+select tests.ok((select data ? 'paidClaim' from records where id = 'i1'), 'an owner says they''ve paid');
+select tests.ok(tests.refused($q$update records set data = data || '{"lines":[]}' where kind = 'invoices'$q$), 'an owner can''t change the invoice itself');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'payments', 'p1', '{"ownerId":"00000000-0000-0000-0000-00000000000c","amount":400}')$q$), 'an owner can''t record their own payment');
+
+-- Notifications.
+insert into records (yard_id, kind, id, data) values ('y_test', 'notifications', 'n_o1', '{"userId":"00000000-0000-0000-0000-00000000000a","title":"Paid","read":false}');
+select tests.ok((select count(*) from records where kind = 'notifications' and id = 'n_o1') = 0, 'an owner can tell the yard something, then not read it back');
+select tests.login('00000000-0000-0000-0000-00000000000b');
+select tests.ok((select count(*) from records where kind = 'notifications') = 0, 'staff only see their own notifications');
+
+-- The yard owner changes someone's access, and the server keeps the referral rewards.
+select tests.login('00000000-0000-0000-0000-00000000000a');
+update records set data = data || '{"role":"staff"}' where kind = 'users' and id = '00000000-0000-0000-0000-00000000000d';
+select tests.ok((select role from memberships where user_id = '00000000-0000-0000-0000-00000000000d') = 'staff', 'the yard owner makes someone staff');
+update yards set settings = settings || '{"subscription":{"freeUntil":"2099-01-01"},"name":"Test Yard Ltd"}' where id = 'y_test';
+select tests.ok((select settings -> 'subscription' is null and settings ->> 'name' = 'Test Yard Ltd' from yards where id = 'y_test'),
+  'the yard owner renames the yard, but can''t give themselves free months');
+select tests.ok(public.set_yard_code('y_test', 'staff-111111') is not null, 'the yard code can''t clash with a staff code');
+select tests.ok(public.set_yard_code('y_test', 'new code') is null, 'the yard owner changes the yard code');
+select tests.ok((select code from yard_codes) = 'NEW-CODE', 'the new code is written the usual way');
+
+-- Someone at another yard sees nothing here, and a referral rewards the yard that shared its code.
+select tests.login('00000000-0000-0000-0000-00000000000e');
+select tests.ok((select count(*) from records) = 0 and (select count(*) from yards) = 0, 'someone outside the yard sees nothing');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'horses', 'hx', '{"ownerId":"00000000-0000-0000-0000-00000000000e"}')$q$), 'someone outside the yard can''t add to it');
+select public.create_yard('y_other', '{"name":"Other Yard"}', '{"code":"NEW-CODE"}', '[]');
+select tests.ok((select code from yard_codes) <> 'NEW-CODE', 'a taken code is replaced with a free one');
+select tests.ok(public.apply_referral('y_other', 'hh-111111') ? 'done', 'a referral code is accepted');
+select tests.ok(public.apply_referral('y_other', 'hh-111111') ? 'problem', 'a yard can only use one referral code');
+select tests.login('00000000-0000-0000-0000-00000000000a');
+select tests.ok((select settings -> 'subscription' ->> 'freeUntil' from yards where id = 'y_test') is not null, 'the referring yard earns free months');
+
+-- Someone the yard owner added by hand signs up and gets their horse and invoice.
+insert into records (yard_id, kind, id, data) values
+  ('y_test', 'users', 'u_hand1', '{"name":"Hana","role":"owner","email":"Hand@Example.com"}'),
+  ('y_test', 'horses', 'h_hand', '{"name":"Pip","ownerId":"u_hand1"}'),
+  ('y_test', 'visits', 'v_hand', '{"horseId":"h_hand","kind":"Vet"}'),
+  ('y_test', 'invoices', 'i_hand', '{"ownerId":"u_hand1","number":"2"}');
+select tests.login('00000000-0000-0000-0000-00000000000f');
+select tests.ok(public.claim_invites() = 1, 'signing up with the same email links the person');
+select tests.ok((select count(*) from records where kind in ('horses', 'visits', 'invoices')) = 3, 'they see their horse, its visits and their invoice');
+select tests.ok((select data ->> 'ownerId' from records where id = 'h_hand') = '00000000-0000-0000-0000-00000000000f', 'their horse now belongs to their account');
+
+select tests.ok(tests.refused($q$delete from records where (kind = 'users' and id = '00000000-0000-0000-0000-00000000000f') or kind = 'lessons'$q$),
+  'leaving can''t be used to sneak past the checks in the same request');
+select tests.ok((select count(*) from records where kind = 'lessons') = 1, 'the lesson is still there');
+
+-- Leaving: the person's record goes, and with it their membership. Their name is kept for old invoices.
+select tests.login('00000000-0000-0000-0000-00000000000c');
+delete from records where kind = 'horses' and id = 'h1';
+delete from records where kind = 'users' and id = '00000000-0000-0000-0000-00000000000c';
+select tests.ok((select count(*) from memberships where yard_id = 'y_test') = 0, 'after leaving, they''re no longer a member');
+select tests.ok((select count(*) from records) = 0, 'after leaving, they see nothing of the yard');
+select tests.logout();
+select tests.ok((select former ->> '00000000-0000-0000-0000-00000000000c' from yards where id = 'y_test') = 'Olly', 'their name is kept for old invoices');
+select tests.ok((select count(*) from records where kind = 'invoices' and id = 'i1') = 1, 'their invoice stays with the yard');
+
+-- A yard its owner removed is deleted for good after its 7 days.
+update yards set settings = settings || '{"closing":{"deleteOn":"2000-01-01"}}' where id = 'y_other';
+select tests.ok(public.purge_closed_yards() = 1, 'closed yards are deleted when their time is up');
+select tests.ok(not exists (select 1 from yards where id = 'y_other'), 'and they are gone');
+
+select tests.ok(true, 'ALL CHECKS PASSED');
+rollback;

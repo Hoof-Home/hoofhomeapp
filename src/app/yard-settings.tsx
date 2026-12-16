@@ -351,8 +351,8 @@ export function JoiningCode() {
   const [saved, setSaved] = useState(false);
   const message = `Join ${db.yard.name} on Hoof & Home: download the app, create an account and enter the yard code ${db.yard.code}`;
 
-  const save = (code: string) => {
-    const p = setYardCode(code);
+  const save = async (code: string) => {
+    const p = await setYardCode(code);
     setProblem(p ?? '');
     if (!p) {
       setEditing(false);

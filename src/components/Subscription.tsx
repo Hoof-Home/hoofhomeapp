@@ -27,10 +27,12 @@ export function Subscription() {
   const free = !!sub?.freeUntil && sub.freeUntil >= today();
   const [code, setCode] = useState('');
   const [result, setResult] = useState<{ problem?: string; done?: string }>({});
-  const referredBy = sub?.referredBy ? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name : undefined;
+  const referredBy = sub?.referredBy
+    ? (sub.referredByName ?? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name)
+    : undefined;
 
-  const apply = () => {
-    const r = applyCode(code);
+  const apply = async () => {
+    const r = await applyCode(code);
     setResult(r);
     if (r.done) setCode('');
   };

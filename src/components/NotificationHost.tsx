@@ -40,7 +40,7 @@ async function canNotify(): Promise<boolean> {
  * - On a phone, also schedules the coming vaccination reminders so they arrive with the app closed.
  */
 export function NotificationHost() {
-  const { ready, db, me, mutate } = useStore();
+  const { ready, db, me, mutate, backend } = useStore();
   const insets = useSafeAreaInsets();
   const [banner, setBanner] = useState<AppNotification | undefined>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -48,15 +48,17 @@ export function NotificationHost() {
   dbRef.current = db;
 
   // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
+  // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
+  const role = backend === 'server' ? (me?.role ?? 'staff') : undefined;
   useEffect(() => {
     if (!ready) return;
     const sweep = () => {
-      if (hasRulesDue(dbRef.current)) mutate((d) => void dailyRules(d));
+      if (hasRulesDue(dbRef.current, undefined, role)) mutate((d) => void dailyRules(d, undefined, role));
     };
     sweep();
     const id = setInterval(sweep, 60 * 60 * 1000);
     return () => clearInterval(id);
-  }, [ready, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate]);
+  }, [ready, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate, role]);
 
   // Deliver anything new for the signed-in person.
   const pending = me ? db.notifications.filter((n) => n.userId === me.id && !n.delivered) : [];

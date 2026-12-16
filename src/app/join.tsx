@@ -3,24 +3,41 @@ import React, { useState } from 'react';
 
 import { Body, Button, Card, Field, Screen, Section, Small, Spacer } from '@/components/ui';
 import { useStore } from '@/data/store';
-import { joinTarget } from '@/data/yards';
-import { homeFor } from '@/data/util';
 import { colors, space } from '@/theme';
 
 /** Join a yard with its code, or set up a new one. For new accounts with no yard yet, and anyone adding another yard. */
 export default function Join() {
-  const { account, myYards, joinYard, createYard, signOut, yards, accounts } = useStore();
+  const { account, myYards, joinYard, createYard, signOut } = useStore();
   const [code, setCode] = useState('');
   const [yardName, setYardName] = useState('');
   const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const join = () => {
-    const role = joinTarget({ yards, accounts }, code)?.role;
-    const p = joinYard(code);
-    setProblem(p ?? '');
-    // New horse owners go straight to setting up their horse; staff to the yard.
-    if (!p) router.replace(role === 'staff' ? '/yard' : '/setup/horse');
+  const run = async (step: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await step();
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const join = () =>
+    run(async () => {
+      const r = await joinYard(code);
+      setProblem(r.problem ?? '');
+      // New horse owners go straight to setting up their horse; staff to the yard.
+      if (!r.problem) router.replace(r.role === 'staff' ? '/yard' : '/setup/horse');
+    });
+
+  const setUp = () =>
+    run(async () => {
+      if (!yardName.trim()) return setProblem('Add the name of your yard.');
+      const p = await createYard(yardName);
+      setProblem(p ?? '');
+      if (!p) router.replace('/setup/yard');
+    });
 
   return (
     <Screen>
@@ -45,22 +62,14 @@ export default function Join() {
             <Body style={{ color: colors.rose }}>{problem}</Body>
           </Card>
         )}
-        <Button label="Join yard" onPress={join} />
+        <Button label={busy ? 'Joining…' : 'Join yard'} onPress={join} />
       </Section>
       <Section title="Run a yard?">
         <Small style={{ marginBottom: space.md }}>
           Set up your own yard. It gets its own code to share with your horse owners.
         </Small>
         <Field label="Yard name" value={yardName} onChangeText={setYardName} placeholder="e.g. Oakfield Livery" />
-        <Button
-          variant="secondary"
-          label="Set up my yard"
-          onPress={() => {
-            if (!yardName.trim()) return setProblem('Add the name of your yard.');
-            createYard(yardName);
-            router.replace('/setup/yard');
-          }}
-        />
+        <Button variant="secondary" label="Set up my yard" onPress={setUp} />
       </Section>
       {!myYards.length && (
         <Button

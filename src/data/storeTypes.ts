@@ -1,0 +1,69 @@
+import { passwordProblem } from './auth';
+import type { Account, DB, Role, User } from './types';
+
+/**
+ * What screens get from useStore(), whichever store is behind it: the on-device demo (localStore.tsx) or the server
+ * (remoteStore.tsx). Anything that may need the server returns a promise.
+ */
+
+export type NewPerson = { name: string; email: string; phone: string; password: string };
+export type YardChoice = { yardName: string } | { code: string } | { later: true };
+
+/** The outcome of a sign-in step: a problem to show, a note to show (e.g. "check your email"), and where to go. */
+export type Result = { problem?: string; notice?: string; role?: Role };
+
+export type Store = {
+  ready: boolean;
+  /** 'demo': everything is saved on this device. 'server': accounts and yards are on the Hoof & Home server. */
+  backend: 'demo' | 'server';
+  /** The yard the person is signed in to. */
+  db: DB;
+  /** The demo's yards (every yard on this device). With the server, just the yard the person is signed in to. */
+  yards: DB[];
+  /** The demo's accounts. Empty with the server. */
+  accounts: Account[];
+  /** The person's record in the current yard, with their role there. */
+  me: User | undefined;
+  /** The person signed in, even before they've joined a yard. */
+  account: Account | undefined;
+  /** The yards the signed-in person belongs to. */
+  myYards: { id: string; name: string; role: Role }[];
+  /** Demo only: go straight in as anyone. */
+  signIn: (userId: string, yardId?: string) => void;
+  signOut: () => void;
+  switchYard: (yardId: string) => void;
+  /** Makes an account and either joins a yard by code, sets up a new yard, or leaves it for later. */
+  signUp: (person: NewPerson, choice: YardChoice) => Promise<Result>;
+  /** The signed-in person joins a yard (as a horse owner, or as staff with a staff invite code). */
+  joinYard: (code: string) => Promise<Result>;
+  /** The signed-in person sets up a new yard of their own. Returns a problem, if any. */
+  createYard: (name: string) => Promise<string | undefined>;
+  /** The signed-in person leaves the yard they're in. Returns the yard they move to, if they're in another. */
+  leaveYard: () => Promise<{ id: string; role: Role } | undefined>;
+  /** Changes the current yard's joining code. Returns a problem, if any. */
+  setYardCode: (code: string) => Promise<string | undefined>;
+  mutate: (recipe: (draft: DB) => void) => void;
+  resetDemo: () => void;
+  /** Signs in with email and password. */
+  logIn: (email: string, password: string) => Promise<Result>;
+  /** The signed-in person changes their password. Returns a problem, if any. */
+  changePassword: (current: string, next: string) => Promise<string | undefined>;
+  /** Forgotten password, step 1: emails a 6-digit code (the demo has no email, so it does nothing). */
+  sendResetCode: (email: string) => Promise<Result>;
+  /** Forgotten password, step 2: sets the new password (with the emailed code, on the server). */
+  resetPassword: (email: string, next: string, code?: string) => Promise<Result>;
+  /** Applies a promo code or another yard's referral code to the current yard. */
+  applyCode: (code: string) => Promise<{ problem?: string; done?: string }>;
+  /** Set when changes couldn't be saved to the server (no signal, say). Cleared once they are. */
+  syncProblem?: string;
+};
+
+/** Checks a sign-up form before anything is made. Returns a problem, if any. */
+export function signUpProblem(p: NewPerson, choice: YardChoice): string | undefined {
+  if (!p.name.trim()) return 'Add your name.';
+  if (!/^\S+@\S+\.\S+$/.test(p.email.trim())) return 'Add an email address, like name@example.com.';
+  const weak = passwordProblem(p.password);
+  if (weak) return `Password: ${weak}`;
+  if ('yardName' in choice && !choice.yardName.trim()) return 'Add the name of your yard.';
+  return undefined;
+}

@@ -22,7 +22,7 @@ import { homeFor } from '@/data/util';
 import { colors, space } from '@/theme';
 
 export default function Profile() {
-  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard } = useStore();
+  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, backend } = useStore();
   const me = useMe();
   const [form, setForm] = useState({
     name: me.name,
@@ -152,8 +152,8 @@ export default function Profile() {
                     ]
                       .filter(Boolean)
                       .join(' '),
-                    () => {
-                      const next = leaveYard();
+                    async () => {
+                      const next = await leaveYard();
                       router.replace(next ? homeFor(next.role) : '/join');
                     },
                     'Leave yard',
@@ -163,7 +163,7 @@ export default function Profile() {
             </>
           )}
         </Section>
-        <SwitchAccount />
+        {backend === 'demo' && <SwitchAccount />}
         <Spacer h={space.md} />
         <Button
           variant="secondary"
@@ -174,23 +174,27 @@ export default function Profile() {
             router.replace('/');
           }}
         />
-        <Spacer h={space.md} />
-        <Button
-          variant="danger"
-          label="Reset demo data"
-          onPress={() =>
-            confirm(
-              'Reset every change back to the sample yard?',
-              () => {
-                resetDemo();
-                goBack();
-              },
-              'Reset',
-            )
-          }
-        />
-        <Spacer h={space.sm} />
-        <Small style={{ textAlign: 'center' }}>Demo mode — data is saved on this device only.</Small>
+        {backend === 'demo' && (
+          <>
+            <Spacer h={space.md} />
+            <Button
+              variant="danger"
+              label="Reset demo data"
+              onPress={() =>
+                confirm(
+                  'Reset every change back to the sample yard?',
+                  () => {
+                    resetDemo();
+                    goBack();
+                  },
+                  'Reset',
+                )
+              }
+            />
+            <Spacer h={space.sm} />
+            <Small style={{ textAlign: 'center' }}>Demo mode — data is saved on this device only.</Small>
+          </>
+        )}
       </Screen>
     </>
   );
@@ -204,8 +208,8 @@ function PasswordSection() {
   const [problem, setProblem] = useState('');
   const [done, setDone] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const save = () => {
-    const p = f.next !== f.again ? "The new passwords don't match." : changePassword(f.current, f.next);
+  const save = async () => {
+    const p = f.next !== f.again ? "The new passwords don't match." : await changePassword(f.current, f.next);
     setProblem(p ?? '');
     if (p) return;
     setDone(true);

@@ -2,14 +2,16 @@ import { autoInvoices } from './billing';
 import { gapsText, setupGaps } from './setup';
 import { on } from './features';
 import { daysUntil, vaccineReminders } from './notify';
-import type { AppNotification, DB } from './types';
+import type { AppNotification, DB, Role } from './types';
 import { addDays, formatDate, invoiceOutstanding, money, today, uid } from './util';
 
 /**
  * Rules that run by the calendar: polite reminders for overdue invoices, farrier visits for horse
  * owners, and clearing away farrier payment screenshots 4 days after the visit.
  *
- * In this demo they run on the device; with a backend they'd run on the server each morning.
+ * They run on the device. In the demo, every rule runs. With the server, each person's device runs only what they
+ * may change there: the yard owner's runs everything, a horse owner's runs the rules about their own horses, and
+ * staff run none.
  */
 
 type New = Omit<AppNotification, 'id' | 'at' | 'read' | 'delivered'>;
@@ -114,12 +116,17 @@ export function setupReminders(d: DB, now = today()): boolean {
   return changed;
 }
 
-/** Runs every calendar rule. Returns true if anything changed. */
-export function dailyRules(d: DB, now = today()): boolean {
+/**
+ * Runs the calendar rules. Returns true if anything changed. With `role`, only the rules that person may run (see
+ * above); without it, all of them.
+ */
+export function dailyRules(d: DB, now = today(), role?: Role): boolean {
+  if (role === 'staff') return false;
+  const all = role === undefined || role === 'yard';
   let changed = false;
   if (on(d, 'vaccineReminders')) changed = vaccineReminders(d, now) || changed;
-  changed = autoInvoices(d, now) || changed;
-  changed = invoiceReminders(d, now) || changed;
+  if (all) changed = autoInvoices(d, now) || changed;
+  if (all) changed = invoiceReminders(d, now) || changed;
   changed = farrierNotices(d, now) || changed;
   changed = clearOldProofs(d, now) || changed;
   changed = setupReminders(d, now) || changed;
@@ -127,6 +134,6 @@ export function dailyRules(d: DB, now = today()): boolean {
 }
 
 /** Whether dailyRules would change anything: lets callers skip a needless save. */
-export function hasRulesDue(db: DB, now = today()): boolean {
-  return dailyRules(structuredClone(db), now);
+export function hasRulesDue(db: DB, now = today(), role?: Role): boolean {
+  return dailyRules(structuredClone(db), now, role);
 }

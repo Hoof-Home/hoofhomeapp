@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/data/nav';
 import { useStore } from '@/data/store';
 import { colors, fonts, space } from '@/theme';
+import { StoredImage } from '@/components/StoredImage';
 
 /** The Hoof & Home mark and name, as on the home screens; or the yard's own logo and name, if it has added one. */
 export function BrandMark() {
@@ -15,8 +16,8 @@ export function BrandMark() {
   if (logo)
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Image
-          source={{ uri: logo }}
+        <StoredImage
+          uri={logo}
           style={{ width: 30, height: 30, borderRadius: 6 }}
           resizeMode="contain"
           accessibilityLabel={`${db.yard.name} logo`}

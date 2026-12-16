@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, Chips, DateField, Field, Row, Screen, Section, Small, Spacer, Toggle } from '@/components/ui';
 import { pickImage } from '@/data/images';
@@ -10,6 +10,7 @@ import type { DocKind, VisitKind } from '@/data/types';
 import { addDays, tidyVaccinations, today, uid } from '@/data/util';
 import { radius, space } from '@/theme';
 import { only } from '@/components/guards';
+import { StoredImage } from '@/components/StoredImage';
 
 type RecordType = 'visit' | 'vaccination' | 'training' | 'document';
 
@@ -181,11 +182,7 @@ function AddRecord() {
             <DateField label="Date" value={date} onChange={setDate} />
             {image ? (
               <View style={{ marginBottom: space.md }}>
-                <Image
-                  source={{ uri: image }}
-                  style={{ width: '100%', height: 240, borderRadius: radius.md }}
-                  resizeMode="cover"
-                />
+                <StoredImage uri={image} style={{ width: '100%', height: 240, borderRadius: radius.md }} resizeMode="cover" />
                 <Spacer h={space.sm} />
                 <Button
                   small

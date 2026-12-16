@@ -2,7 +2,6 @@ import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import {
   Alert,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, formatDate, MONTHS_LONG, parseDate, relativeDay, toISODate, today } from '@/data/util';
 import { coatColour, colors, fonts, radius, space } from '@/theme';
+import { StoredImage } from '@/components/StoredImage';
 
 export type IconName = React.ComponentProps<typeof Feather>['name'];
 
@@ -599,7 +599,7 @@ export function HorseAvatar({ name, colour, photo, size = 48 }: { name: string; 
   const bg = coatColour(colour);
   const light = ['#A8A49C', '#C2A36B', '#D3B370', '#E7DCC2'].includes(bg);
   if (photo) {
-    return <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+    return <StoredImage uri={photo} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   }
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
