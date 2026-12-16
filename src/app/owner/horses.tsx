@@ -22,7 +22,7 @@ export default function MyHorses() {
       {horses.map((h) => (
         <HorseCard key={h.id} horse={h} db={db} />
       ))}
-      <Button icon="plus" label="Add a horse" onPress={() => router.push('/setup/horse?fresh=1')} />
+      <Button icon="plus" label={mine.length ? 'Add another horse' : 'Add a horse'} onPress={() => router.push('/setup/horse?fresh=1')} />
     </Screen>
   );
 }

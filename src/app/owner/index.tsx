@@ -101,7 +101,7 @@ export default function OwnerHome() {
             key: 'horses',
             title: 'Your horses',
             node: (
-              <Section title="Your horses" action={{ label: 'Add a horse', onPress: () => router.push('/setup/horse?fresh=1') }}>
+              <Section title="Your horses" action={{ label: horses.length ? 'Add another horse' : 'Add a horse', onPress: () => router.push('/setup/horse?fresh=1') }}>
                 {horses.map((h) => (
                   <HorseCard key={h.id} horse={h} db={db} />
                 ))}

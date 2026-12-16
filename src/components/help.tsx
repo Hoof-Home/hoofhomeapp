@@ -1,8 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, View } from 'react-native';
 
-import { ISSUE_TYPES, SUPPORT_EMAIL, TIPS, faqsFor, tipsFor } from '@/data/help';
+import { ISSUE_TYPES, TIPS, faqsFor, tipsFor } from '@/data/help';
+import { sendSupportMessage } from '@/data/support';
 import { useMe, useStore } from '@/data/store';
 import { colors, fonts, radius, space } from '@/theme';
 
@@ -154,31 +155,34 @@ export function Faqs() {
   );
 }
 
-/** Contact Hoof & Home: the type of issue, the person's email from their profile, and a message. Opens their email app. */
+/** Contact Hoof & Home: the type of issue, the person's email from their profile, and a message. Sent from the app. */
 export function Support() {
   const { db } = useStore();
   const me = useMe();
   const [type, setType] = useState<string | undefined>();
   const [email, setEmail] = useState(me.email);
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const ok = !!type && /^\S+@\S+\.\S+$/.test(email.trim()) && !!message.trim();
+  const [problem, setProblem] = useState('');
+  const ok = !!type && /^\S+@\S+\.\S+$/.test(email.trim()) && !!message.trim() && !busy;
 
-  const send = () => {
+  const send = async () => {
     if (!ok) return;
-    const subject = `[${type}] ${db.yard.name}`;
-    const body = [
-      message.trim(),
-      '',
-      '—',
-      `From: ${me.name} (${ROLE_NAMES[me.role]})`,
-      `Reply to: ${email.trim()}`,
-      `Yard: ${db.yard.name}`,
-      `App: ${Platform.OS}`,
-    ].join('\n');
-    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    Linking.openURL(url).catch(() => {});
+    setBusy(true);
+    setProblem('');
+    const r = await sendSupportMessage({
+      subject: `[${type}] ${db.yard.name}`,
+      message: message.trim(),
+      email: email.trim(),
+      name: me.name,
+      details: { type: type!, role: ROLE_NAMES[me.role], yard: db.yard.name, app: Platform.OS },
+    });
+    setBusy(false);
+    if ('problem' in r) return setProblem(r.problem);
     setSent(true);
+    setMessage('');
+    setType(undefined);
   };
 
   return (
@@ -206,15 +210,17 @@ export function Support() {
         onChangeText={(v) => {
           setMessage(v);
           setSent(false);
+          setProblem('');
         }}
         placeholder="What happened, and what you expected"
       />
-      <Button icon="send" label="Send to Hoof & Home" onPress={send} disabled={!ok} />
-      <Small style={{ marginTop: 6, textAlign: 'center' }}>
-        {sent
-          ? 'Your email app has opened with the message ready to send.'
-          : `Opens your email app, addressed to ${SUPPORT_EMAIL}.`}
-      </Small>
+      <Button icon="send" label={busy ? 'Sending…' : 'Send to Hoof & Home'} onPress={send} disabled={!ok} />
+      {!!problem && <Small style={{ marginTop: 6, textAlign: 'center', color: colors.rose }}>{problem}</Small>}
+      {sent && (
+        <Small style={{ marginTop: 6, textAlign: 'center', color: colors.forest }}>
+          Thanks, your message has been sent. We’ll reply to {email.trim()}.
+        </Small>
+      )}
     </Card>
   );
 }

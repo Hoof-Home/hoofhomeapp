@@ -145,6 +145,8 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 
 **4. Connect the app.** Under **Project Settings → API Keys**, copy the project URL and the **publishable** key. Copy `.env.example` to `.env.local` and fill them in, then restart `npm start`. For builds, add the same two values as [EAS environment variables](https://docs.expo.dev/eas/environment-variables/) (`npx eas-cli env:create`). Never put the database password or a secret key in the app.
 
+**Contact form.** Help & support messages are sent from the app through [Formspree](https://formspree.io), which emails them to hello@hoofandhome.co.uk (reply to the email to answer the person). Make a free Formspree account with that address, create a form, and copy its ID (the letters after `/f/` in its address). Set it as `EXPO_PUBLIC_CONTACT_FORM` in `.env.local`, as an EAS environment variable for builds, and as a repository variable for the web preview. Until it's set, the form says messages can't be sent yet.
+
 **5. Optional: tidy-up job.** Turn on the **pg_cron** extension (Database → Extensions), then run the migration's last block (*Daily clean-up*) again. Each night it then deletes yards that were closed and have reached their deletion date.
 
 **Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should. Run it against a test project (it undoes everything when it finishes):

@@ -108,7 +108,11 @@ export function setupReminders(d: DB, now = today()): boolean {
         userId: u.id,
         kind: 'setup',
         key: `setup:${u.id}:${now}`,
-        title: horse ? `Finish setting up ${horse}` : `Add your horse to ${d.yard.name}`,
+        title: horse
+          ? `Finish setting up ${horse}`
+          : gaps.some((g) => g.missing.includes('add your horse'))
+            ? `Add your horse to ${d.yard.name}`
+            : 'Add your mobile and next of kin',
         body: `${n} thing${n === 1 ? '' : 's'} left: ${gapsText(gaps)}. It only takes a few minutes.`,
         href: '/setup/horse',
       }) || changed;

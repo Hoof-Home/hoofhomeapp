@@ -22,15 +22,22 @@ function HorseSetup() {
   const { db, mutate } = useStore();
   const me = useMe();
   const mine = db.horses.filter((x) => x.ownerId === me.id);
-  // Carry on with a horse that's not finished, or start a new one.
+  // Carry on with a horse that's not finished. If every horse is done, go to what's left (their own details), or
+  // show that it's all set up. Only start a new horse when they have none, or ask to add another.
+  const unfinished = mine.find((x) => horseMissing(x).length);
+  const youLeft = !me.phone.trim() || !me.emergency?.name || !me.emergency.phone;
   const start = params.id
     ? mine.find((x) => x.id === params.id)
     : params.fresh
       ? undefined
-      : mine.find((x) => horseMissing(x).length);
+      : (unfinished ?? mine[0]);
   const [h, setH] = useState<Horse>(() => (start ? structuredClone(start) : blankHorse(me.id)));
-  const [step, setStep] = useState(0);
-  const [done, setDone] = useState(false);
+  const [step, setStep] = useState(() => (start && !params.id && !unfinished && youLeft ? STEPS.length - 1 : 0));
+  const [done, setDone] = useState(() => !!start && !params.id && !unfinished && !youLeft);
+  const [problem, setProblem] = useState('');
+  // Adding a horse when they already have one (or more).
+  const adding = !mine.some((x) => x.id === h.id) && mine.length > 0;
+  const twin = mine.find((x) => x.id !== h.id && x.name.trim().toLowerCase() === h.name.trim().toLowerCase());
   const [vacc, setVacc] = useState({ type: VACCINES[0] as string, date: '' });
   const [farrier, setFarrier] = useState('');
   const [you, setYou] = useState({
@@ -90,6 +97,10 @@ function HorseSetup() {
   const canNext = step !== 0 || !!h.name.trim();
   const next = () => {
     if (!canNext) return;
+    if (step === 0 && twin) {
+      setProblem(`${twin.name} is already added. To change ${twin.name}'s details, open ${twin.name} from your horses.`);
+      return;
+    }
     if (step < STEPS.length - 1) {
       saveHorse();
       setStep(step + 1);
@@ -129,9 +140,10 @@ function HorseSetup() {
           <Button
             variant="secondary"
             icon="plus"
-            label="Set up another horse"
+            label="Add another horse"
             onPress={() => {
               setH(blankHorse(me.id));
+              setProblem('');
               setVacc({ type: VACCINES[0], date: '' });
               setFarrier('');
               setStep(0);
@@ -147,7 +159,7 @@ function HorseSetup() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Set up your horse' }} />
+      <Stack.Screen options={{ title: adding ? 'Add another horse' : 'Set up your horse' }} />
       <Screen>
         {/* Progress */}
         <Row gap={4} style={{ marginBottom: space.sm }}>
@@ -166,9 +178,34 @@ function HorseSetup() {
         {step === 0 && (
           <>
             <Body muted style={{ marginBottom: space.md }}>
-              Tell {db.yard.name} about your horse. It takes a few minutes, and you can stop and finish later.
+              {adding
+                ? `Tell ${db.yard.name} about your other horse. Already added: ${mine.map((x) => x.name).join(', ')}.`
+                : `Tell ${db.yard.name} about your horse. It takes a few minutes, and you can stop and finish later.`}
             </Body>
-            <Field label="Name" value={h.name} onChangeText={(v) => set('name', v)} placeholder="e.g. Pip" />
+            <Field
+              label="Name"
+              value={h.name}
+              onChangeText={(v) => {
+                set('name', v);
+                setProblem('');
+              }}
+              placeholder="e.g. Pip"
+            />
+            {!!problem && (
+              <>
+                <Small style={{ color: colors.rose, marginBottom: space.sm }}>{problem}</Small>
+                {twin && (
+                  <Button
+                    small
+                    variant="secondary"
+                    icon="heart"
+                    label={`Open ${twin.name}`}
+                    onPress={() => router.replace(`/horse/${twin.id}`)}
+                    style={{ alignSelf: 'flex-start', marginBottom: space.md }}
+                  />
+                )}
+              </>
+            )}
             <Field label="Passport name (optional)" value={h.stableName ?? ''} onChangeText={(v) => set('stableName', v)} />
             <Field label="Breed" value={h.breed} onChangeText={(v) => set('breed', v)} placeholder="e.g. Irish Sport Horse" />
             <Chips label="Sex" options={SEXES} value={h.sex} onChange={(v) => set('sex', v)} />

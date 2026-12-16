@@ -33,6 +33,7 @@ jobs:
           # Empty unless set as repository variables; then the app runs as the demo.
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_CONTACT_FORM: ${{ vars.EXPO_PUBLIC_CONTACT_FORM }}
         run: |
           # Pages serves the site from /<repository name>/, so the app needs to know its base path.
           REPO="${GITHUB_REPOSITORY#*/}"
