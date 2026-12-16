@@ -36,6 +36,8 @@ function Billing() {
       <Spacer h={space.sm} />
       <Button variant="secondary" icon="file-plus" label="New single invoice" onPress={() => router.push('/invoice/new')} />
       <Spacer h={space.sm} />
+      <Button variant="secondary" icon="book-open" label="Export for accounts" onPress={() => router.push('/accounts')} />
+      <Spacer h={space.sm} />
       <Small style={{ textAlign: 'center' }}>
         {db.yard.autoInvoice?.on
           ? `Automatic invoices: day ${db.yard.autoInvoice.day} of each month, ${db.yard.autoInvoice.send ? 'sent straight away' : 'saved as drafts for you'}.`

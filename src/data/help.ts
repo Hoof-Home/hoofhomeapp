@@ -37,6 +37,11 @@ export const YARD_FAQS: Faq[] = [
     a: 'Settings → Users → “Invite staff” shares a staff invite code. Staff enter it when they sign up and join as staff. Staff accounts are always free.',
   },
   {
+    q: 'Can I put my invoices into Xero or QuickBooks?',
+    a: 'Yes. Billing → “Export for accounts”. Pick the period (a month or a UK tax year) and your package, then download the invoices file and import it into Xero or QuickBooks. There is also a plain spreadsheet for Sage, FreeAgent or your accountant, and a payments file. Draft invoices are left out until they are sent.',
+    for: ['yard'],
+  },
+  {
     q: 'What can staff see?',
     a: 'Every horse’s care, turnout, livery contacts, owner requests and Needs attention. Not passports, vaccinations, billing or messages.',
   },

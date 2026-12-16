@@ -322,6 +322,8 @@ export type Yard = {
   referralCode?: string;
   /** The yard's own look: its logo (an image) and the app's main colour. */
   brand?: { logo?: string; colour?: string };
+  /** How invoices go into the yard's accounts package: the sales account code, product name and VAT. */
+  accounts?: { salesAccount: string; item: string; vat: boolean };
   /** The code horse owners type in to join this yard. The yard owner can change it; it's unique across all yards. */
   code: string;
   name: string;
