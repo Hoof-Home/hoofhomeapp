@@ -80,6 +80,8 @@ export default function HorseProfile() {
   const isOwner = horse.ownerId === me.id;
   const horseOwner = db.users.find((u) => u.id === horse.ownerId);
   const canEdit = isOwner || me.role === 'yard';
+  // Horse owners ask the yard for extras (a clip, a bag of feed) straight from their horse.
+  const askService = isOwner && me.role === 'owner' && on(db, 'services');
   // Yard staff see everything about a horse's care, but not its passport or vaccinations.
   const staff = me.role === 'staff';
   const docs = staff ? horse.documents.filter((x) => x.kind !== 'passport' && x.kind !== 'vaccination') : horse.documents;
@@ -210,7 +212,7 @@ export default function HorseProfile() {
 
         {/* Vet care */}
         {horse.underVetCare ? (
-          <Card tone="rose" style={{ marginBottom: space.xl }}>
+          <Card tone="rose" style={{ marginBottom: askService ? space.md : space.xl }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.rose }}>Under vet care</Text>
@@ -226,9 +228,18 @@ export default function HorseProfile() {
               icon="plus-circle"
               label="Mark as under vet care"
               onPress={() => router.push(`/horse/edit?id=${horse.id}&vet=1`)}
-              style={{ marginBottom: space.xl }}
+              style={{ marginBottom: askService ? space.md : space.xl }}
             />
           )
+        )}
+        {askService && (
+          <Button
+            variant="secondary"
+            icon="shopping-bag"
+            label="Add a service request"
+            onPress={() => router.push({ pathname: '/service-request', params: { horse: horse.id } })}
+            style={{ marginBottom: space.xl }}
+          />
         )}
 
         <Arranged

@@ -15,11 +15,13 @@ import { only } from '@/components/guards';
 function ServiceRequest() {
   const { db, mutate } = useStore();
   const me = useMe();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, horse } = useLocalSearchParams<{ id?: string; horse?: string }>();
   // Changing a request they sent, while the yard hasn't done it yet.
   const editing = id ? db.serviceRequests.find((r) => r.id === id && r.ownerId === me.id) : undefined;
   const horses = db.horses.filter((h) => h.ownerId === me.id);
-  const [horseId, setHorseId] = useState<string | undefined>(editing?.horseId ?? horses[0]?.id);
+  const [horseId, setHorseId] = useState<string | undefined>(
+    editing?.horseId ?? horses.find((h) => h.id === horse)?.id ?? horses[0]?.id,
+  );
   const [serviceId, setServiceId] = useState<string | undefined>(editing?.serviceId);
   const [date, setDate] = useState(editing?.date ?? today());
   const [qty, setQty] = useState(editing?.quantity ?? 1);
