@@ -86,7 +86,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Can I download my data?',
-    a: 'Yes. Account → Your data → Download my data (CSV): you, your horses, their health records, requests, invoices, payments and messages.',
+    a: 'Yes. Tap the settings button at the top to open your profile, then Your data → Download my data (CSV): your details, your horses, their health and care records, requests, invoices and payments. Messages aren\'t included.',
     for: ['owner'],
   },
   {

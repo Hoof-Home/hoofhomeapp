@@ -9,12 +9,14 @@ import {
   ListItem,
   PersonAvatar,
   Pill,
+  Row,
   Screen,
   Section,
   Small,
   Spacer,
   confirm,
 } from '@/components/ui';
+import { DownloadMyData } from '@/components/YardData';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import type { Role } from '@/data/types';
@@ -162,6 +164,16 @@ export default function Profile() {
               />
             </>
           )}
+        </Section>
+        <Section title="Your data">
+          <Small style={{ marginBottom: space.sm }}>
+            {me.role === 'owner'
+              ? 'Your details, your horses, their health and care records (vaccinations, farrier, vet and other visits), your service requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren\'t included.'
+              : 'Your details, any horses of your own, their health and care records, requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren\'t included.'}
+          </Small>
+          <Row>
+            <DownloadMyData />
+          </Row>
         </Section>
         {backend === 'demo' && <SwitchAccount />}
         <Spacer h={space.md} />
@@ -319,7 +331,7 @@ function DeleteAccount({ runsYard, onDelete }: { runsYard: string[]; onDelete: (
       <Small>
         Your horses, their records and your requests are deleted, and any lessons you&apos;ve booked are cancelled. The yard
         owner is told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to
-        download your data first (Account, then Your data).
+        download your data first, under Your data above.
       </Small>
       {runsYard.length > 0 && (
         <>

@@ -19,7 +19,7 @@ import {
 } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
-import { ClosingBanner, DownloadMyData } from '@/components/YardData';
+import { ClosingBanner } from '@/components/YardData';
 import { on } from '@/data/features';
 
 function OwnerAccount() {
@@ -141,15 +141,6 @@ function OwnerAccount() {
           )}
         </Section>
       )}
-
-      <Section title="Your data">
-        <Small style={{ marginBottom: space.sm }}>
-          You, your horses, their health records, your requests, invoices, payments and messages, in one CSV file.
-        </Small>
-        <Row>
-          <DownloadMyData />
-        </Row>
-      </Section>
 
       <Button variant="secondary" icon="user" label="My profile" onPress={() => router.push('/profile')} />
     </Screen>

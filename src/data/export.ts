@@ -1,4 +1,3 @@
-import { groupsFor } from './groups';
 import type { DB, User } from './types';
 
 /**
@@ -114,6 +113,7 @@ export function yardDataRows(db: DB): string[][] {
 }
 
 /** Everything about one horse owner and their horses, for that owner. */
+/** A person's own download: their details, horses, health and care dates, requests and invoicing. No messages. */
 export function ownerDataRows(db: DB, me: User): string[][] {
   const horses = db.horses.filter((h) => h.ownerId === me.id);
   const ids = new Set(horses.map((h) => h.id));
@@ -151,21 +151,6 @@ export function ownerDataRows(db: DB, me: User): string[][] {
         db.payments.filter((p) => p.ownerId === me.id),
       ),
     },
-    {
-      title: 'Your lessons',
-      rows: records(
-        db,
-        db.lessons.filter((l) => l.booking?.ownerId === me.id),
-      ),
-    },
-    {
-      title: 'Messages with the yard',
-      rows: threadMessages(
-        db,
-        db.threads.filter((t) => t.ownerId === me.id),
-      ),
-    },
-    { title: 'Barn group messages', rows: groupMessages(db, groupsFor(db, me)) },
   ]);
 }
 
