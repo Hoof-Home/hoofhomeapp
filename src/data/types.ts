@@ -158,7 +158,16 @@ export type Horse = {
   feeding: { am: string; pm: string; forage?: Forage[]; hay: string; supplements: string; notes: string };
   bedding?: Bedding[];
   beddingOther?: string; // what "Other" bedding is
-  tack: { saddle: string; bridle: string; bit: string; rugs: string; boots: string; peg?: string; notes: string };
+  tack: {
+    saddle: string;
+    bridle: string;
+    bit: string;
+    rugs: string;
+    rugSize?: string;
+    boots: string;
+    peg?: string;
+    notes: string;
+  };
   quirks: string;
   worming?: Worming;
   // Who the yard calls about this horse if the owner can't be reached, and whether they can agree vet treatment.

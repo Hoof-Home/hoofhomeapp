@@ -390,3 +390,11 @@ export const HALF_HOURS = Array.from(
   { length: 48 },
   (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
 );
+
+/** The names of a horse owner's horses at the yard, e.g. "Pip, Bramble" (empty if they have none). */
+export function horseNames(db: DB, ownerId: string): string {
+  return db.horses
+    .filter((h) => h.ownerId === ownerId)
+    .map((h) => h.name)
+    .join(', ');
+}

@@ -26,11 +26,7 @@ function HorseSetup() {
   // show that it's all set up. Only start a new horse when they have none, or ask to add another.
   const unfinished = mine.find((x) => horseMissing(x).length);
   const youLeft = !me.phone.trim() || !me.emergency?.name || !me.emergency.phone;
-  const start = params.id
-    ? mine.find((x) => x.id === params.id)
-    : params.fresh
-      ? undefined
-      : (unfinished ?? mine[0]);
+  const start = params.id ? mine.find((x) => x.id === params.id) : params.fresh ? undefined : (unfinished ?? mine[0]);
   const [h, setH] = useState<Horse>(() => (start ? structuredClone(start) : blankHorse(me.id)));
   const [step, setStep] = useState(() => (start && !params.id && !unfinished && youLeft ? STEPS.length - 1 : 0));
   const [done, setDone] = useState(() => !!start && !params.id && !unfinished && !youLeft);
@@ -353,6 +349,12 @@ function HorseSetup() {
               value={h.tack.rugs}
               onChangeText={(v) => tack({ rugs: v })}
               placeholder="e.g. 100g turnout, fleece"
+            />
+            <Field
+              label="Rug size"
+              value={h.tack.rugSize ?? ''}
+              onChangeText={(v) => tack({ rugSize: v })}
+              placeholder={'e.g. 6\'3" or 190cm'}
             />
             <Field
               label="Quirks & needs"

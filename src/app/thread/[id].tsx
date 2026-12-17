@@ -3,6 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ThreadView } from '@/components/ThreadView';
 import { IconButton } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
+import { horseNames } from '@/data/util';
 import { only } from '@/components/guards';
 
 /** A conversation, keyed by the horse owner's id. */
@@ -11,7 +12,8 @@ function ThreadScreen() {
   const { db } = useStore();
   const me = useMe();
   const owner = db.users.find((u) => u.id === id);
-  const title = me.role === 'yard' ? (owner?.name ?? 'Message') : 'Yard team';
+  const title =
+    me.role === 'yard' ? (owner ? [owner.name, horseNames(db, owner.id)].filter(Boolean).join(' · ') : 'Message') : 'Yard team';
   return (
     <>
       <Stack.Screen

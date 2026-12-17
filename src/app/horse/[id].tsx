@@ -356,6 +356,7 @@ export default function HorseProfile() {
                     <KeyValue label="Bridle" value={horse.tack.bridle} />
                     <KeyValue label="Bit" value={horse.tack.bit} />
                     <KeyValue label="Rugs" value={horse.tack.rugs} />
+                    <KeyValue label="Rug size" value={horse.tack.rugSize} />
                     <KeyValue label="Boots" value={horse.tack.boots} />
                     <KeyValue label="Peg number" value={horse.tack.peg} last />
                   </Card>

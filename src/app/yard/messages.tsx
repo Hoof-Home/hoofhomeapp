@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { GroupList } from '@/components/GroupList';
 import { Button, Card, Eyebrow, ListItem, PersonAvatar, Screen, Small, Spacer } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
-import { formatTime, unreadCount } from '@/data/util';
+import { formatTime, horseNames, unreadCount } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
 
@@ -45,7 +45,7 @@ function YardMessages() {
             <ListItem
               key={o.id}
               last={i === owners.length - 1}
-              title={o.name}
+              title={[o.name, horseNames(db, o.id)].filter(Boolean).join(' · ')}
               subtitle={last ? `${last.fromId === me.id ? 'You: ' : ''}${last.body}`.slice(0, 80) : 'No messages yet'}
               left={<PersonAvatar name={o.name} />}
               onPress={() => router.push(`/thread/${o.id}`)}

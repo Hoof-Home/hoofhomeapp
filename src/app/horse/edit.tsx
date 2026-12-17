@@ -357,6 +357,12 @@ function EditHorse() {
           <Field label="Bridle" value={h.tack.bridle} onChangeText={(v) => setTack('bridle', v)} />
           <Field label="Bit" value={h.tack.bit} onChangeText={(v) => setTack('bit', v)} />
           <Field label="Rugs" value={h.tack.rugs} onChangeText={(v) => setTack('rugs', v)} />
+          <Field
+            label="Rug size"
+            value={h.tack.rugSize ?? ''}
+            onChangeText={(v) => setTack('rugSize', v)}
+            placeholder={'e.g. 6\'3" or 190cm'}
+          />
           <Field label="Boots" value={h.tack.boots} onChangeText={(v) => setTack('boots', v)} />
           <Field label="Peg number" value={h.tack.peg ?? ''} onChangeText={(v) => setTack('peg', v)} placeholder="e.g. 12" />
         </Section>
