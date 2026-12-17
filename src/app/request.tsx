@@ -5,7 +5,15 @@ import { Text, TextInput, View } from 'react-native';
 import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
 import { notifyRequestChanged, notifyRequestOutcome } from '@/data/notify';
 import { goBack } from '@/data/nav';
-import { acceptRequest, requestStatusForOwner, setYardNote, cancelRequest } from '@/data/requests';
+import {
+  acceptRequest,
+  canUndoDone,
+  cancelRequest,
+  requestStatusForOwner,
+  setRequestDone,
+  setYardNote,
+  unacceptRequest,
+} from '@/data/requests';
 import { CancelRequest } from '@/components/CancelRequest';
 import { useMe, useStore } from '@/data/store';
 import { careLabel, formatDate, horseWhere, isYardSide, relativeDay, withQty } from '@/data/util';
@@ -105,6 +113,32 @@ export default function RequestScreen() {
             <Button icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
           </Row>
         )}
+        {yardSide && (raw === 'Accepted' || raw === 'Confirmed') && (
+          <Row style={{ marginTop: space.md }}>
+            <Button
+              small
+              variant="ghost"
+              icon="rotate-ccw"
+              label="Undo accept"
+              onPress={() => mutate((d) => unacceptRequest(d, r.id))}
+            />
+          </Row>
+        )}
+        {yardSide && raw === 'Done' && (
+          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+            {canUndoDone(db, r.id) ? (
+              <Button
+                small
+                variant="ghost"
+                icon="rotate-ccw"
+                label="Undo done"
+                onPress={() => mutate((d) => setRequestDone(d, r.id, false, me.id))}
+              />
+            ) : (
+              <Small>This is on an invoice, so it can&apos;t be undone.</Small>
+            )}
+          </Row>
+        )}
         {yardSide && care && care.status !== 'Cancelled' && (
           <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
             {care.status !== 'Done' && <Button small icon="check" label="Done" onPress={() => answer('Done')} />}
@@ -136,7 +170,7 @@ export default function RequestScreen() {
           </Small>
         )}
         {!yardSide && pending && (
-          <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it's done.</Small>
+          <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it&apos;s done.</Small>
         )}
         {!yardSide && (raw === 'Accepted' || raw === 'Confirmed') && (
           <Small style={{ marginTop: space.md }}>The yard has accepted this and will let you know when it&apos;s done.</Small>

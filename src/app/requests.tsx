@@ -3,11 +3,20 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { only } from '@/components/guards';
-import { Button, Card, Checkbox, DateField, Empty, Icon, Pill, Row, Screen, Small } from '@/components/ui';
+import { Button, Card, Checkbox, Chips, DateField, Empty, Heading, Icon, Pill, Row, Screen, Small } from '@/components/ui';
 import { CancelRequest } from '@/components/CancelRequest';
-import { RequestItem as Item, acceptRequest, cancelRequest, requestsOn, setRequestDone, setYardNote } from '@/data/requests';
+import {
+  RequestItem as Item,
+  acceptRequest,
+  cancelRequest,
+  doneRequests,
+  requestsOn,
+  setRequestDone,
+  setYardNote,
+  unacceptRequest,
+} from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
-import { today } from '@/data/util';
+import { formatDate, today } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
 function RequestRow({ item }: { item: Item }) {
@@ -50,8 +59,16 @@ function RequestRow({ item }: { item: Item }) {
       </Row>
       {(item.pending || (!item.done && !item.notDone)) && (
         <Row style={{ marginTop: space.sm, flexWrap: 'wrap' }}>
-          {item.pending && (
+          {item.pending ? (
             <Button small icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, item.id, me.id))} />
+          ) : (
+            <Button
+              small
+              variant="ghost"
+              icon="rotate-ccw"
+              label="Undo accept"
+              onPress={() => mutate((d) => unacceptRequest(d, item.id))}
+            />
           )}
           {!item.done && !item.notDone && (
             <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, item.id, reason, me.id))} />
@@ -60,6 +77,24 @@ function RequestRow({ item }: { item: Item }) {
       )}
       {item.status === 'Cancelled' ? (
         <Small style={{ marginTop: space.sm }}>Cancelled: {item.reason}</Small>
+      ) : item.done ? (
+        <Row style={{ marginTop: space.sm, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <Small style={{ flex: 1 }}>
+            {['Done', item.doneBy && `by ${item.doneBy}`, item.doneAt && new Date(item.doneAt).toTimeString().slice(0, 5)]
+              .filter(Boolean)
+              .join(' ')}
+            {item.invoiced ? ' · on an invoice, so it can’t be undone' : ''}
+          </Small>
+          {!item.invoiced && (
+            <Button
+              small
+              variant="ghost"
+              icon="rotate-ccw"
+              label="Undo done"
+              onPress={() => mutate((d) => setRequestDone(d, item.id, false, me.id))}
+            />
+          )}
+        </Row>
       ) : (
         <View style={{ marginTop: space.sm }}>
           <Checkbox
@@ -99,27 +134,61 @@ function Requests() {
   const { db } = useStore();
   const params = useLocalSearchParams<{ date?: string }>();
   const [date, setDate] = useState(params.date || today());
+  const [view, setView] = useState<'By day' | 'Done list'>('By day');
   const items = requestsOn(db, date);
   const left = items.filter((i) => !i.done && !i.notDone).length;
   return (
     <>
       <Stack.Screen options={{ title: 'Owner requests' }} />
       <Screen>
-        <DateField label="Day" value={date} onChange={setDate} />
-        {items.length > 0 && (
-          <Row style={{ marginBottom: space.md }} gap={space.sm}>
-            <Pill tone={left ? 'saddle' : 'moss'} label={left ? `${left} to do` : 'All done'} />
-            <Small>
-              {items.length} request{items.length === 1 ? '' : 's'} · notes are only seen by the yard and staff
-            </Small>
-          </Row>
-        )}
-        {items.length ? (
-          items.map((i) => <RequestRow key={i.id} item={i} />)
+        <Chips options={['By day', 'Done list'] as const} value={view} onChange={setView} />
+        {view === 'Done list' ? (
+          <DoneList />
         ) : (
-          <Empty icon="inbox" text="No owner requests for this day." />
+          <>
+            <DateField label="Day" value={date} onChange={setDate} />
+            {items.length > 0 && (
+              <Row style={{ marginBottom: space.md }} gap={space.sm}>
+                <Pill tone={left ? 'saddle' : 'moss'} label={left ? `${left} to do` : 'All done'} />
+                <Small>
+                  {items.length} request{items.length === 1 ? '' : 's'} · notes are only seen by the yard and staff
+                </Small>
+              </Row>
+            )}
+            {items.length ? (
+              items.map((i) => <RequestRow key={i.id} item={i} />)
+            ) : (
+              <Empty icon="inbox" text="No owner requests for this day." />
+            )}
+          </>
         )}
       </Screen>
+    </>
+  );
+}
+
+/** Everything marked done, newest day first, so the yard can look back (and undo a tick made by mistake). */
+function DoneList() {
+  const { db } = useStore();
+  const [shown, setShown] = useState(40);
+  const all = doneRequests(db);
+  if (!all.length)
+    return <Empty icon="check-circle" text="Nothing marked done yet. Requests you tick off will be listed here." />;
+  const items = all.slice(0, shown);
+  return (
+    <>
+      <Small style={{ marginBottom: space.md }}>
+        {all.length} done request{all.length === 1 ? '' : 's'}, newest first.
+      </Small>
+      {items.map((i, n) => (
+        <View key={i.id}>
+          {(n === 0 || items[n - 1].date !== i.date) && (
+            <Heading style={{ marginTop: n ? space.md : 0, marginBottom: space.sm }}>{formatDate(i.date)}</Heading>
+          )}
+          <RequestRow item={i} />
+        </View>
+      ))}
+      {all.length > shown && <Button variant="secondary" label="Show more" onPress={() => setShown(shown + 40)} />}
     </>
   );
 }

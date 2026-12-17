@@ -54,6 +54,26 @@ export function acceptRequest(d: DB, id: string, by: string) {
   );
 }
 
+/** Undo an accept made by mistake: the request goes back to new (pending for the owner). */
+export function unacceptRequest(d: DB, id: string) {
+  const care = d.careRequests.find((r) => r.id === id);
+  if (care && care.status === 'Accepted') {
+    care.status = 'Sent';
+    care.acceptedBy = undefined;
+    return;
+  }
+  const service = d.serviceRequests.find((r) => r.id === id);
+  if (service && service.status === 'Confirmed') service.status = 'Requested';
+}
+
+/** Whether a done request can be undone: an extra service already on an invoice can't. */
+export function canUndoDone(d: DB, id: string) {
+  const care = d.careRequests.find((r) => r.id === id);
+  if (care) return care.status === 'Done';
+  const service = d.serviceRequests.find((r) => r.id === id);
+  return !!service && service.status === 'Done' && !service.invoiced;
+}
+
 /** Save the yard's private note on a request. */
 export function setYardNote(d: DB, id: string, note: string) {
   const r = d.careRequests.find((x) => x.id === id) ?? d.serviceRequests.find((x) => x.id === id);
@@ -63,6 +83,7 @@ export function setYardNote(d: DB, id: string, note: string) {
 export type RequestItem = {
   where?: string;
   id: string;
+  date: string;
   horse: string;
   owner: string;
   what: string;
@@ -77,50 +98,67 @@ export type RequestItem = {
   status: string;
   note?: string;
   ownerNotes?: string;
+  /** An extra service already on an invoice (can't be undone). */
+  invoiced?: boolean;
+  /** Who ticked it done, and when (care requests). */
+  doneBy?: string;
+  doneAt?: string;
 };
 
 /** Every owner request for one day, care requests and extra services. */
 export function requestsOn(db: DB, date: string): RequestItem[] {
+  return requestItems(db, (r) => r.date === date).sort((a, b) => (a.horse < b.horse ? -1 : 1));
+}
+
+/** Every request marked done, newest day first: the yard's list of what's been done. */
+export function doneRequests(db: DB): RequestItem[] {
+  return requestItems(db, (r) => r.status === 'Done').sort((a, b) =>
+    a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.horse < b.horse ? -1 : 1,
+  );
+}
+
+function requestItems(db: DB, keep: (r: { date: string; status: string }) => boolean): RequestItem[] {
   const horse = (id: string) => db.horses.find((h) => h.id === id)?.name ?? 'Horse';
   const owner = (id: string) => db.users.find((u) => u.id === id)?.name ?? 'Owner';
-  const care: RequestItem[] = (on(db, 'requests') ? db.careRequests : [])
-    .filter((r) => r.date === date)
-    .map((r) => ({
-      id: r.id,
-      horse: horse(r.horseId),
-      where: horseWhere(db, r.horseId),
-      owner: owner(r.ownerId),
-      what: careLabel(r),
-      done: r.status === 'Done',
-      notDone: r.status === 'Not done' || r.status === 'Cancelled',
-      pending: r.status === 'Sent',
-      reason: r.reason,
-      status: r.status === 'Sent' ? 'New' : r.status === 'Accepted' ? 'To do' : r.status,
-      note: r.yardNote,
-    }));
-  const services: RequestItem[] = (on(db, 'services') ? db.serviceRequests : [])
-    .filter((r) => r.date === date)
-    .map((r) => ({
-      id: r.id,
-      horse: horse(r.horseId),
-      where: horseWhere(db, r.horseId),
-      owner: owner(r.ownerId),
-      what: withQty(db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service', r.quantity),
-      done: r.status === 'Done',
-      notDone: r.status === 'Not done' || r.status === 'Cancelled',
-      pending: r.status === 'Requested',
-      service: true,
-      reason: r.reason,
-      status:
-        r.status === 'Done' || r.status === 'Not done' || r.status === 'Cancelled'
-          ? r.status
-          : r.status === 'Requested'
-            ? 'New'
-            : 'To do',
-      note: r.yardNote,
-      ownerNotes: r.notes,
-    }));
-  return [...care, ...services].sort((a, b) => (a.horse < b.horse ? -1 : 1));
+  const care: RequestItem[] = (on(db, 'requests') ? db.careRequests : []).filter(keep).map((r) => ({
+    id: r.id,
+    date: r.date,
+    horse: horse(r.horseId),
+    where: horseWhere(db, r.horseId),
+    owner: owner(r.ownerId),
+    what: careLabel(r),
+    doneBy: r.status === 'Done' && r.handledBy ? db.users.find((u) => u.id === r.handledBy)?.name : undefined,
+    doneAt: r.status === 'Done' ? r.handledAt : undefined,
+    done: r.status === 'Done',
+    notDone: r.status === 'Not done' || r.status === 'Cancelled',
+    pending: r.status === 'Sent',
+    reason: r.reason,
+    status: r.status === 'Sent' ? 'New' : r.status === 'Accepted' ? 'To do' : r.status,
+    note: r.yardNote,
+  }));
+  const services: RequestItem[] = (on(db, 'services') ? db.serviceRequests : []).filter(keep).map((r) => ({
+    id: r.id,
+    date: r.date,
+    invoiced: r.invoiced,
+    horse: horse(r.horseId),
+    where: horseWhere(db, r.horseId),
+    owner: owner(r.ownerId),
+    what: withQty(db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service', r.quantity),
+    done: r.status === 'Done',
+    notDone: r.status === 'Not done' || r.status === 'Cancelled',
+    pending: r.status === 'Requested',
+    service: true,
+    reason: r.reason,
+    status:
+      r.status === 'Done' || r.status === 'Not done' || r.status === 'Cancelled'
+        ? r.status
+        : r.status === 'Requested'
+          ? 'New'
+          : 'To do',
+    note: r.yardNote,
+    ownerNotes: r.notes,
+  }));
+  return [...care, ...services];
 }
 
 /** Tells an owner something about one of their requests or invoices, in their inbox and as a push. */
