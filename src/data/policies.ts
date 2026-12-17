@@ -37,6 +37,9 @@ export const PRIVACY: Policy = {
           p: 'Hoof & Home ("we", "us" or "our") operates the Hoof & Home website and application.',
         },
         {
+          p: 'Hoof & Home is owned and run by Ceitidh Williams.',
+        },
+        {
           p: 'For information we collect to operate and manage the Platform, we act as the data controller. This includes account registration, platform security, customer support and website analytics where consent has been given.',
         },
         {
