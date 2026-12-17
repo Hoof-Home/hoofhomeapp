@@ -9,6 +9,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomBar } from '@/components/BottomBar';
+import { CookieBanner } from '@/components/CookieBanner';
 import { NotificationHost } from '@/components/NotificationHost';
 import { ConfirmHost } from '@/components/ui';
 import { StoreProvider, useStore } from '@/data/store';
@@ -49,6 +50,7 @@ export default function RootLayout() {
           </View>
           <ConfirmHost />
           <NotificationHost />
+          <CookieBanner />
         </Gate>
       </StoreProvider>
     </SafeAreaProvider>

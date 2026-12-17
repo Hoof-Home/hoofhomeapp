@@ -9,7 +9,7 @@ import { LIVERY_FEE, YARD_FEE } from './plan';
 export type PolicySection = { heading: string; body: string[] };
 export type Policy = { title: string; updated: string; intro: string; sections: PolicySection[] };
 
-const UPDATED = '16 December 2026';
+const UPDATED = '17 December 2026';
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
@@ -59,6 +59,7 @@ export const PRIVACY: Policy = {
         'Supabase stores the app\'s data, photos and sign-ins on servers in Frankfurt, Germany (in the EU).',
         'GitHub Pages hosts the web app. Like any website host, it keeps short-lived technical logs, such as IP addresses, to keep the site running and secure.',
         'Formspree passes on messages sent through the Contact us form to our inbox.',
+        'Microsoft Clarity, only if you allow it, shows us how people use the web app, with everything written on the screen hidden.',
         'Email from the app (such as confirming your email address) is sent through our email provider.',
         'Some of these companies are based in the United States. Where your information leaves the UK, it is protected by the safeguards UK law requires, such as the UK International Data Transfer Addendum or the UK–US data bridge.',
         'These companies only process information on our instructions, to provide their service.',
@@ -84,8 +85,10 @@ export const PRIVACY: Policy = {
     {
       heading: 'Cookies and storage on your device',
       body: [
-        "The app does not use advertising or tracking cookies, and doesn't use analytics.",
-        'It stores a few things on your phone or in your browser that it needs to work: your sign-in, so you stay logged in, and, in the demo, the sample data. These are strictly necessary, so the law does not need us to ask first. Logging out removes your sign-in; clearing your browser data removes the rest.',
+        'The app does not use advertising cookies.',
+        "With your permission, the web app (app.hoofandhome.co.uk) uses Microsoft Clarity to see how people use it, for example which buttons they tap and where they get stuck, so we can make it easier to use. Clarity records your visit with everything written on the screen hidden, so it never sees your name, your horses' details, messages or invoices. It sets cookies (named _clck and _clsk) that last up to a year. Microsoft processes this data for us, and may store it outside the UK.",
+        "We only use Clarity if you choose Accept on the cookie banner. If you choose Reject, it isn't loaded and no Clarity cookies are set. You can change your mind at any time with Cookie settings, at the bottom of the welcome page and in Help. The phone app doesn't use Clarity.",
+        'It stores a few things on your phone or in your browser that it needs to work: your sign-in, so you stay logged in, your cookie choice, and, in the demo, the sample data. These are strictly necessary, so the law does not need us to ask first. Logging out removes your sign-in; clearing your browser data removes the rest.',
       ],
     },
     {
