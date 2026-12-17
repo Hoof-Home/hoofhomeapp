@@ -358,12 +358,177 @@ def ep06():
                         main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
 
 
+# ============ No. 16 – The Camera Roll ============
+SNIPS = ['Who put Dolly in field 3??', 'He is NOT going out with Monty', 'Mud is over his knees',
+         'Electric fence is off AGAIN', 'Can mine go out on his own?', 'Field 2 is for mares',
+         'Why is my horse still in?', 'Rugs ON. It’s 4 degrees', 'Who left the field gate open',
+         'He was out 9 hours yesterday', 'Winter turnout starts WHEN?', 'My horse needs more grass',
+         'My horse needs LESS grass', 'Who moved the water trough', 'Can we talk about field 3',
+         'She kicked him. Again.', 'Is he in or out today?', 'Not that field, the OTHER one']
+TW, TG, GROWS, FAM = 300, 14, 15, (12, 1)
+GTOP, GBOT = 340, 1400
+
+
+@functools.lru_cache(None)
+def gallery_strip():
+    im = Image.new('RGB', (3 * TW + 2 * TG, GROWS * (TW + TG)), C['linen'])
+    d = ImageDraw.Draw(im)
+    fs, fn = font('sans_semi', 25), font('sans_bold', 19)
+    k = 0; rng = random.Random(16)
+    for r in range(GROWS):
+        for c in range(3):
+            x, y = c * (TW + TG), r * (TW + TG)
+            if (r, c) == FAM:
+                ph = Image.new('RGB', (TW, TW), (176, 196, 214)); pd = ImageDraw.Draw(ph)
+                pd.rectangle([0, 200, TW, TW], fill=(120, 110, 96))
+                pd.ellipse([95, 60, 185, 150], fill=(228, 196, 170)); pd.rounded_rectangle([70, 140, 210, 290], radius=40, fill=(178, 52, 48))
+                pd.ellipse([180, 110, 240, 170], fill=(236, 206, 180)); pd.rounded_rectangle([165, 165, 255, 280], radius=30, fill=(60, 90, 150))
+                im.paste(ph.filter(ImageFilter.GaussianBlur(11)), (x, y))
+                continue
+            bg = C['white'] if (r + c) % 2 else C['paper']
+            d.rectangle([x, y, x + TW, y + TW], fill=bg)
+            d.rectangle([x, y, x + TW, y + 34], fill=C['forest'] if k % 3 else C['forest_soft'])
+            d.text((x + 14, y + 8), 'LIVERIES GROUP', font=fn, fill=C['cream'])
+            picks = rng.sample(SNIPS, 3)
+            for j in range(3):
+                sn = picks[j]
+                by = y + 52 + j * 82
+                lines = wrap(sn, fs, TW - 56)[:2]
+                bw = max(text_w(l, fs) for l in lines) + 28
+                bx = x + 14 if j != 1 else x + TW - 14 - bw
+                d.rounded_rectangle([bx, by, bx + bw, by + 18 + 30 * len(lines)], radius=12,
+                                    fill=C['oat'] if j != 1 else C['forest'])
+                for li, l in enumerate(lines):
+                    d.text((bx + 14, by + 8 + li * 30), l, font=fs, fill=C['ink'] if j != 1 else C['cream'])
+            k += 1
+    return im
+
+
+def ep16_main(fr, lt, dur):
+    strip = gallery_strip()
+    fam_y = FAM[0] * (TW + TG)
+    maxoff = fam_y + TW / 2 - (860 - GTOP)
+    off = maxoff * ease_in_out((lt - 0.8) / 6.6)
+    gx = (W - strip.width) // 2
+    win = strip.crop((0, int(off), strip.width, int(off) + GBOT - GTOP))
+    fr.paste(win, (gx, GTOP))
+    d = ImageDraw.Draw(fr)
+    # fade edges
+    for yy in range(60):
+        a = 1 - yy / 60
+        d.line([0, GTOP + yy, W, GTOP + yy], fill=mix(C['linen'], C['linen'], 0), width=1) if False else None
+    band = new_frame(C['linen'])
+    m = Image.new('L', (1, GBOT - GTOP), 0)
+    for yy in range(GBOT - GTOP):
+        m.putpixel((0, yy), int(255 * max(clamp(1 - yy / 70), clamp((yy - (GBOT - GTOP - 70)) / 70))))
+    fr.paste(band.crop((0, GTOP, W, GBOT)), (0, GTOP), m.resize((W, GBOT - GTOP)))
+    d = ImageDraw.Draw(fr)
+    tracked(d, (W / 2, 290), 'RECENTS · 1,284 ITEMS', font('sans_bold', 26), C['forest'], track=3, anchor='m')
+    if lt >= 7.6:
+        p = ease_out((lt - 7.6) / 0.5)
+        cx = gx + FAM[1] * (TW + TG) + TW / 2; cy = GTOP + fam_y - off + TW / 2
+        d.rounded_rectangle([cx - TW / 2 - 12, cy - TW / 2 - 12, cx + TW / 2 + 12, cy + TW / 2 + 12], radius=18,
+                            outline=mix(C['linen'], C['rose'], p), width=10)
+        band2 = new_frame(C['linen']).crop((0, 1020, W, GBOT))
+        m2 = Image.new('L', (1, GBOT - 1020), 0)
+        for yy in range(GBOT - 1020): m2.putpixel((0, yy), int(255 * p * clamp(yy / 40)))
+        fr.paste(band2, (0, 1020), m2.resize((W, GBOT - 1020)))
+        d = ImageDraw.Draw(fr)
+        text_block(d, 'One blurry child. Probably mine.', font('serif_it', 56), mix(C['linen'], C['saddle'], p), 1080)
+    shots = int(1283 * ease_out((lt - 0.8) / 6.6))
+    counter(d, 1450, 'TURNOUT SCREENSHOTS', f'{shots:,}')
+    counter(d, 1500, 'FAMILY PHOTOS', 1 if lt >= 7.6 else 0, 'rose')
+    header(d, '16')
+    return fr
+
+
+def ep16():
+    ev = [(0.8 + 6.6 * (j / 40) ** 0.7, sfx_tick(j) * 1.5) for j in range(40)]
+    ev += [(7.6, sfx_ding())]
+    return make_episode('16', 'The Camera Roll',
+                        'I have more *screenshots of *turnout *arguments than photos of my own *family.',
+                        ep16_main, 11.0, 'My camera roll is basically evidence.',
+                        'In case anyone asks who moved Dolly into field 3.',
+                        main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
+
+
+# ============ No. 21 – 400 Opinions ============
+OPINIONS = ['Too muddy', 'It’s not THAT muddy', 'He needs a friend', 'Not with HER', 'Rugs on!', 'Rugs off!',
+            'Out earlier', 'Out later', 'Field 2 is ours', 'Strip graze it', 'Rest field 3', 'Who checked the electric?',
+            'He’s lonely', 'She’s a bully', 'In by 4', 'Out overnight?', 'Too much grass', 'Not enough grass',
+            'Mares only!', 'He’s fine, honestly', 'Muzzle on', 'It’s going to rain', 'Shut the gate!', 'Hay in the field?',
+            'Mine’s not going out', 'Why’s mine in?', 'Swap fields?', 'Geldings together', 'He hates field 1', 'Fly rug!']
+FX0, FX1, FY0, FY1 = 90, W - 90, 330, 1180
+
+
+def _ops():
+    rng = random.Random(21); out = []
+    t, k = 0.6, 0
+    while t < 9.0:
+        out.append((t, OPINIONS[k % len(OPINIONS)], rng.uniform(FX0 + 150, FX1 - 150), rng.uniform(FY0 + 70, FY1 - 40)))
+        t += max(0.09, 0.55 * (1 - (t - 0.6) / 6.0)); k += 1
+    return out
+
+
+OPS = _ops()
+HORSES = [(random.Random(i).uniform(FX0 + 50, FX1 - 50), random.Random(i + 99).uniform(FY0 + 60, FY1 - 40),
+           [C['saddle'], C['ink'], C['taupe'], C['wood_d']][i % 4]) for i in range(20)]
+
+
+def ep21_main(fr, lt, dur):
+    d = ImageDraw.Draw(fr)
+    field = mix(C['forest_soft'], C['linen'], 0.55)
+    d.rounded_rectangle([FX0, FY0, FX1, FY1], radius=30, fill=field)
+    for fx in (FX0 + (FX1 - FX0) / 3, FX0 + 2 * (FX1 - FX0) / 3):
+        for yy in range(FY0 + 10, FY1 - 10, 34):
+            d.line([fx, yy, fx, yy + 18], fill=C['cream'], width=6)
+    for i in range(3):
+        tracked(d, (FX0 + (i + 0.5) * (FX1 - FX0) / 3, FY0 + 22), f'FIELD {i + 1}', font('sans_bold', 24), C['forest'], track=3, anchor='m')
+    for i, (hx, hy, col) in enumerate(HORSES):
+        if lt < 0.1 + i * 0.03: continue
+        for lx in (-16, -8, 10, 18):
+            d.line([hx + lx, hy + 6, hx + lx, hy + 30], fill=col, width=5)
+        d.ellipse([hx - 26, hy - 12, hx + 26, hy + 14], fill=col)
+        d.line([hx + 18, hy - 2, hx + 30, hy - 26], fill=col, width=11)
+        d.polygon([(hx + 24, hy - 34), (hx + 46, hy - 24), (hx + 42, hy - 16), (hx + 24, hy - 20)], fill=col)
+        d.line([hx - 26, hy - 4, hx - 36, hy + 18], fill=col, width=5)
+    fo = font('sans_bold', 28)
+    for at, txt, x, y in OPS:
+        if not (at <= lt < at + 1.4): continue
+        a = back_out((lt - at) / 0.25) * (1 - clamp((lt - at - 1.1) / 0.3))
+        if a <= 0.02: continue
+        tw = text_w(txt, fo) + 36
+        sp = Image.new('RGBA', (int(tw) + 4, 80), (0, 0, 0, 0)); sd = ImageDraw.Draw(sp)
+        sd.rounded_rectangle([0, 0, tw, 56], radius=28, fill=C['white'])
+        sd.polygon([(24, 50), (44, 50), (22, 74)], fill=C['white'])
+        sd.text((18, 12), txt, font=fo, fill=C['ink'])
+        paste(fr, sp, x, y - 30, scale=0.7 + 0.3 * clamp(a), alpha=clamp(a))
+    d = ImageDraw.Draw(fr)
+    n = int(400 * clamp((lt - 0.6) / 8.6) ** 1.6)
+    tracked(d, (W / 2, 1260), f'{n}', font('serif_black', 150), C['forest'], anchor='m')
+    tracked(d, (W / 2, 1450), 'OPINIONS ABOUT TURNOUT', font('sans_bold', 30), C['saddle'], track=3, anchor='m')
+    header(d, '21')
+    return fr
+
+
+def ep21():
+    ev = [(at, sfx_pop() * 0.45) for at, *_ in OPS]
+    ev += [(9.2, sfx_ding())]
+    return make_episode('21', '400 Opinions',
+                        '*20 horses. *20 owners. Roughly *400 opinions about turnout.',
+                        ep21_main, 11.0, 'Everyone has an opinion about turnout.',
+                        'Nobody has an opinion about poo picking.',
+                        main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
+
+
 EPISODES = {'01': (ep01, 'confessions-ep01-whatsapp-situation.mp4'),
             '02': (ep02, 'confessions-ep02-nobody-reads-messages.mp4'),
             '03': (ep03, 'confessions-ep03-water-off-tomorrow.mp4'),
             '04': (ep04, 'confessions-ep04-payment-detective.mp4'),
             '05': (ep05, 'confessions-ep05-arena-board.mp4'),
-            '06': (ep06, 'confessions-ep06-feed-room.mp4')}
+            '06': (ep06, 'confessions-ep06-feed-room.mp4'),
+            '16': (ep16, 'confessions-no16-camera-roll.mp4'),
+            '21': (ep21, 'confessions-no21-400-opinions.mp4')}
 
 if __name__ == '__main__':
     num = sys.argv[1]
