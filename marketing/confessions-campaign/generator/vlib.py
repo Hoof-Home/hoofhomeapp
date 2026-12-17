@@ -1,21 +1,23 @@
 """Tiny frame-by-frame video engine for the Confessions series (PIL + numpy + ffmpeg)."""
-import math, random, subprocess, wave, functools
+import math, random, subprocess, wave, functools, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, SR = 1080, 1920, 30, 44100
-FD = '/tmp/claude-0/s/558631035221/scratchpad/fonts/x/package/'
+HERE = os.path.dirname(os.path.abspath(__file__))
+FD = os.path.join(HERE, 'fonts') + '/'
+VIDEOS = os.path.join(HERE, '..', 'videos')
 FONTS = {
-    'serif': FD + '700Bold/PlayfairDisplay_700Bold.ttf',
-    'serif_black': FD + '900Black/PlayfairDisplay_900Black.ttf',
-    'serif_it': FD + '400Regular_Italic/PlayfairDisplay_400Regular_Italic.ttf',
-    'serif_bit': FD + '700Bold_Italic/PlayfairDisplay_700Bold_Italic.ttf',
-    'sans': FD + '500Medium/Montserrat_500Medium.ttf',
-    'sans_semi': FD + '600SemiBold/Montserrat_600SemiBold.ttf',
-    'sans_bold': FD + '700Bold/Montserrat_700Bold.ttf',
-    'sans_xbold': FD + '800ExtraBold/Montserrat_800ExtraBold.ttf',
+    'serif': FD + 'PlayfairDisplay_700Bold.ttf',
+    'serif_black': FD + 'PlayfairDisplay_900Black.ttf',
+    'serif_it': FD + 'PlayfairDisplay_400Regular_Italic.ttf',
+    'serif_bit': FD + 'PlayfairDisplay_700Bold_Italic.ttf',
+    'sans': FD + 'Montserrat_500Medium.ttf',
+    'sans_semi': FD + 'Montserrat_600SemiBold.ttf',
+    'sans_bold': FD + 'Montserrat_700Bold.ttf',
+    'sans_xbold': FD + 'Montserrat_800ExtraBold.ttf',
 }
-ASSETS = '/home/user/hoofhomeapp/assets/'
+ASSETS = os.path.join(HERE, '..', '..', '..', 'assets') + '/'
 
 C = dict(forest=(27, 53, 38), cream=(245, 231, 214), linen=(248, 241, 231), paper=(253, 249, 243),
          saddle=(122, 74, 52), taupe=(184, 163, 140), ink=(31, 42, 34), muted=(110, 102, 91),
@@ -183,22 +185,26 @@ def paste(frame, sprite, cx, cy, scale=1.0, alpha=1.0, rot=0.0):
 
 
 @functools.lru_cache(None)
-def bubble(name, msg, time, maxw=880, name_col='saddle'):
-    fn, fm, ft = font('sans_semi', 30), font('sans', 42), font('sans', 26)
+def bubble(name, msg, time, maxw=880, name_col='saddle', out=False):
+    """Chat bubble sprite. out=True: the yard owner's own message (green, right side)."""
+    fm = font('sans', 42); fn = font('sans_semi', 30)
     lines = wrap(msg, fm, maxw - 80)
     asc, desc = fm.getmetrics(); lh = (asc + desc) * 1.15
-    tw = max([text_w(l, fm) for l in lines] + [text_w(name, fn) + 20])
-    w = int(min(maxw, tw + 80 + 110)); h = int(30 + 44 + len(lines) * lh + 34)
+    has_name = bool(name)
+    tw = max([text_w(l, fm) for l in lines] + [text_w(name, fn) + 20 if has_name else 0])
+    w = int(min(maxw, tw + 80 + 110)); h = int(30 + (44 if has_name else 0) + len(lines) * lh + 34)
+    bg = C['forest'] if out else C['white']; fg = C['cream'] if out else C['ink']
+    sub = C['taupe'] if out else C['muted']
 
     def d(im, dr, k):
-        dr.rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=34 * k, fill=C['white'])
-        dr.polygon([(0, 30 * k), (-1, h * k - 34 * k), (0, h * k)], fill=C['white'])
-        dr.text((40 * k, 26 * k), name, font=font('sans_semi', 30 * k), fill=C[name_col])
-        y = 26 * k + 44 * k
+        dr.rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=34 * k, fill=bg)
+        y = 26 * k
+        if has_name:
+            dr.text((40 * k, 26 * k), name, font=font('sans_semi', 30 * k), fill=sub if out else C[name_col]); y += 44 * k
         for ln in lines:
-            dr.text((40 * k, y), ln, font=font('sans', 42 * k), fill=C['ink']); y += lh * k
+            dr.text((40 * k, y), ln, font=font('sans', 42 * k), fill=fg); y += lh * k
         tws = text_w(time, font('sans', 26 * k))
-        dr.text((w * k - 30 * k - tws, h * k - 46 * k), time, font=font('sans', 26 * k), fill=C['muted'])
+        dr.text((w * k - 30 * k - tws, h * k - 46 * k), time, font=font('sans', 26 * k), fill=sub)
     sp = supersample(d, w, h)
     return with_shadow(sp, blur=16, off=(0, 8), alpha=45)
 
@@ -365,22 +371,24 @@ def chat_stack(fr, t, msgs, top=300, bottom=1000, x=70, out=1.0, gap=18, name_co
     """msgs: (at, name, msg, clock). Stacks bubbles, scrolling up when they overflow [top, bottom]."""
     items = []
     y = 0
-    for at, name, msg, clock in msgs:
-        sp, pad = bubble(name, msg, clock, name_col=name_col)
+    for m in msgs:
+        at, name, msg, clock = m[:4]; is_out = len(m) > 4 and m[4]
+        sp, pad = bubble(name, msg, clock, name_col=name_col, out=is_out)
         hh = sp.height - pad * 2
-        items.append((at, sp, pad, y, hh)); y += hh + gap
+        items.append((at, sp, pad, y, hh, is_out)); y += hh + gap
     # scroll offset
     off, prev = 0.0, 0.0
-    for at, sp, pad, yy, hh in items:
+    for at, sp, pad, yy, hh, _ in items:
         need = max(0.0, top + yy + hh - bottom)
         if t >= at:
             off = lerp(prev, need, ease_out((t - at) / 0.35)); prev = need
-    for at, sp, pad, yy, hh in items:
+    for at, sp, pad, yy, hh, is_out in items:
         if t < at: continue
         a = back_out((t - at) / 0.35)
         cy = top + yy - off
         vis = clamp((cy + hh - top + 40) / 120)
-        paste(fr, sp, x + sp.width / 2 - pad, cy + sp.height / 2 - pad, scale=0.85 + 0.15 * a, alpha=clamp(a) * out * vis)
+        cx = (W - x - (sp.width / 2 - pad)) if is_out else (x + sp.width / 2 - pad)
+        paste(fr, sp, cx, cy + sp.height / 2 - pad, scale=0.85 + 0.15 * a, alpha=clamp(a) * out * vis)
 
     # fade bubbles out under the header
     band = background(C[bg]).crop((0, 0, W, top))
@@ -388,3 +396,62 @@ def chat_stack(fr, t, msgs, top=300, bottom=1000, x=70, out=1.0, gap=18, name_co
     for yy in range(top):
         m.putpixel((0, yy), int(255 * clamp((top - yy) / 50)))
     fr.paste(band, (0, 0), m.resize((W, top)))
+
+
+# ---------- episode template ----------
+def make_episode(num, subtitle, quote, main, main_dur, closing, closing2=None, signoff='confession',
+                 end_extra=None, main_events=(), quote_size=78, quote_dur=None, main_bg='linen'):
+    """Builds frame() and events for a standard episode. main(fr, lt, dur) -> fr, drawn on main_bg."""
+    qd = quote_dur or clamp(2.2 + len(quote.split()) / 5.5, 4.2, 6.4)
+    parts = [('title', 2.4), ('anon', 3.0), ('quote', qd), ('main', main_dur), ('closing', 5.0 if closing2 else 3.6),
+             ('signoff', 4.4), ('end', 3.6)]
+    scenes, t0 = [], 0.0
+    for k, d in parts:
+        scenes.append((t0, t0 + d, k)); t0 += d
+    total = t0
+    bgs = {'title': 'forest', 'signoff': 'forest', 'main': main_bg}
+    mstart = scenes[3][0]
+
+    def frame(i, t):
+        for s, e, kind in scenes:
+            if s <= t < e: break
+        lt, dur = t - s, e - s
+        fr = new_frame(C[bgs.get(kind, 'linen')])
+        d = ImageDraw.Draw(fr)
+        out = 1 - ease_out((lt - (dur - 0.3)) / 0.3)
+        if kind == 'title':
+            scene_title(fr, lt, dur, num, subtitle)
+        elif kind == 'anon':
+            scene_anon(fr, lt, dur, num)
+        elif kind == 'quote':
+            scene_quote(fr, lt, dur, num, toks(quote), size=quote_size)
+        elif kind == 'main':
+            fr = main(fr, lt, dur)
+            if out < 1: fr = Image.blend(new_frame(C[main_bg]), fr, out)
+        elif kind == 'closing':
+            header(d, num)
+            a = ease_out((lt - 0.1) / 0.5) * out
+            y = text_block(d, closing, font('serif', 86), mix(C['linen'], C['ink'], a), 620, maxw=880, lh=1.2)
+            if closing2:
+                b = ease_out((lt - 2.3) / 0.5) * out
+                text_block(d, closing2, font('serif_it', 56), mix(C['linen'], C['saddle'], b), y + 60, maxw=860)
+        elif kind == 'signoff':
+            if signoff == 'organisation':
+                scene_signoff(fr, lt, dur, [('Hoof & Home.', 'serif', 100, 'cream', 0.1),
+                                            ('Because clearly we need some', 'serif_it', 66, 'taupe', 1.0),
+                                            ('bloody organisation.', 'serif_bit', 84, 'cream', 1.7)])
+            else:
+                scene_signoff(fr, lt, dur, [('Confession received.', 'serif', 92, 'cream', 0.1),
+                                            ('No judgement.', 'serif', 92, 'cream', 0.9),
+                                            ('Well, minimal judgement.', 'serif_it', 64, 'taupe', 2.0)])
+        elif kind == 'end':
+            scene_end(fr, lt, dur, end_extra)
+        return fr
+
+    ev = []
+    s = 'An anonymous yard owner has confessed…'
+    for j in range(len(s)):
+        if s[j] != ' ': ev.append((2.6 + 1.7 * j / len(s), sfx_tick(j)))
+    for at, snd in main_events: ev.append((mstart + at, snd))
+    ev.append((scenes[5][0], sfx_whoosh()))
+    return frame, ev, total, mstart

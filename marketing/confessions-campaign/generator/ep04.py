@@ -150,4 +150,4 @@ if __name__ == '__main__':
         for tt in sys.argv[1:]:
             frame(0, float(tt)).save(f'prev04_{tt}.png')
     else:
-        print(render('/tmp/claude-0/s/558631035221/scratchpad/video/out/confessions-no04-quick-question.mp4', TOTAL, frame, events()))
+        print(render(os.path.join(VIDEOS, 'confessions-no04-quick-question.mp4'), TOTAL, frame, events()))

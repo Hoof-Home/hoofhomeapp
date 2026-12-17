@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 from vlib import C, font, wrap, text_w, logo, supersample, with_shadow, clamp
 import ep18
 
-OUT = '/tmp/claude-0/s/558631035221/scratchpad/video/out/social'
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'social')
 for sub in ['confession-cards', 'carousel-things-i-shouldnt-have-to-explain', 'stories', 'bingo', 'printables']:
     os.makedirs(f'{OUT}/{sub}', exist_ok=True)
 
@@ -100,7 +100,7 @@ def confession_card(n, text, heat):
     d.rectangle([480, 1120, 600, 1123], fill=acc)
     centred(d, 'Confession received. No judgement. Well, minimal judgement.', font('serif_it', 32), acc, 1145)
     paste_logo(im, 'cream' if dark else 'forest', 150, 540, 1265)
-    im.save(f'{OUT}/confession-cards/confession-{n:02d}.png')
+    im.save(f'{OUT}/confession-cards/confession-{n:02d}.jpg', quality=92)
 
 
 # ---------------- Confession Bingo ----------------
@@ -173,7 +173,7 @@ def carousel():
     centred(d, 'A list, from an anonymous yard owner. Swipe if you’ve ever laminated something twice.',
             font('serif_it', 40), C['taupe'], y + 50, maxw=800)
     trk(d, 540, 1180, 'SWIPE  ›', font('sans_xbold', 30), C['cream'], 6)
-    im.save(f'{P}/01-cover.png')
+    im.save(f'{P}/01-cover.jpg', quality=92)
     for i, (rule, foot) in enumerate(RULES, 1):
         im, d = canvas(C['linen'] if i % 2 else C['oat'])
         trk(d, 540, 110, 'THINGS I SHOULDN’T HAVE TO EXPLAIN', font('sans_bold', 24), C['saddle'], 5)
@@ -184,13 +184,13 @@ def carousel():
         y = centred(d, rule, f, C['ink'], 600)
         centred(d, foot, font('serif_it', 46), C['saddle'], y + 50)
         trk(d, 540, 1250, f'{i} / {len(RULES)}', font('sans_semi', 24), C['muted'], 3)
-        im.save(f'{P}/{i + 1:02d}-rule.png')
+        im.save(f'{P}/{i + 1:02d}-rule.jpg', quality=92)
     im, d = canvas(C['linen'])
     paste_logo(im, 'forest', 460, 540, 400)
     y = centred(d, 'You didn’t become a yard owner to spend your life doing admin.', font('serif_it', 56), C['forest'], 640, maxw=820)
     d.rectangle([480, y + 50, 600, y + 53], fill=C['taupe'])
     centred(d, 'Which one did we miss? Tell us in the comments.', font('sans_bold', 34), C['saddle'], y + 100, maxw=800)
-    im.save(f'{P}/{len(RULES) + 2:02d}-end.png')
+    im.save(f'{P}/{len(RULES) + 2:02d}-end.jpg', quality=92)
 
 
 # ---------------- stories ----------------
@@ -205,7 +205,7 @@ def stories():
             font('sans_semi', 40), C['cream'], 1020, maxw=820, lh=1.35)
     badge(d, 540, 1330, 'LINK IN BIO', C['saddle'], C['cream'], 34)
     paste_logo(im, 'cream', 200, 540, 1600)
-    im.save(f'{P}/story-confession-box.png')
+    im.save(f'{P}/story-confession-box.jpg', quality=92)
     # Rename your yard
     im, d = canvas(C['linen'], 1080, 1920)
     trk(d, 540, 300, 'LIVERY YARD OWNER CONFESSIONS', font('sans_bold', 28), C['saddle'], 5)
@@ -217,7 +217,7 @@ def stories():
     centred(d, 'Comment your yard’s real name. The best one each month gets a real, hand-painted sign.',
             font('sans_semi', 40), C['ink'], 1380, maxw=820, lh=1.35)
     paste_logo(im, 'forest', 200, 540, 1690)
-    im.save(f'{P}/story-rename-your-yard.png')
+    im.save(f'{P}/story-rename-your-yard.jpg', quality=92)
     # Teaser
     im, d = canvas(C['forest'], 1080, 1920)
     y = 400
@@ -225,7 +225,7 @@ def stories():
         y = centred(d, line, font('serif', 84), C['cream'], y, maxw=900) + 20
     centred(d, 'Something is coming for livery yard owners.', font('serif_it', 56), C['taupe'], y + 120, maxw=800)
     paste_logo(im, 'cream', 200, 540, 1700)
-    im.save(f'{P}/story-teaser-something-is-coming.png')
+    im.save(f'{P}/story-teaser-something-is-coming.jpg', quality=92)
 
 
 # ---------------- printable jar labels (A4, 300 dpi) ----------------
@@ -248,12 +248,12 @@ def jar_labels():
     s = 'Print, cut out and stick on a jar. Post a photo and tag us. Livery Yard Owner Confessions, by Hoof & Home.'
     d.text((1240 - text_w(s, font('sans_semi', 44)) / 2, 3320), s, font=font('sans_semi', 44), fill=C['muted'])
     pg.save(f'{OUT}/printables/jar-label-quick-question-A4.pdf', resolution=300)
-    pg.resize((1240, 1754), Image.LANCZOS).save(f'{OUT}/printables/jar-label-quick-question-preview.png')
+    pg.resize((1240, 1754), Image.LANCZOS).save(f'{OUT}/printables/jar-label-quick-question-preview.jpg', quality=92)
 
 
 if __name__ == '__main__':
     for i, (t, heat) in enumerate(CONFESSIONS, 1): confession_card(i, t, heat)
-    bingo().save(f'{OUT}/bingo/confession-bingo-post.png')
+    bingo().save(f'{OUT}/bingo/confession-bingo-post.jpg', quality=92)
     b2 = bingo(2); A4 = Image.new('RGB', (2480, 3508), C['white'])
     b2 = b2.resize((2300, int(2700 * 2300 / 2160)), Image.LANCZOS); A4.paste(b2, (90, (3508 - b2.height) // 2))
     A4.save(f'{OUT}/bingo/confession-bingo-printable-A4.pdf', resolution=300)
