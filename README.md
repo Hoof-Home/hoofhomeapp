@@ -139,9 +139,9 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 
 **3. Set up sign-in** (in **Authentication**):
 - Keep **Confirm email** on, so people prove their email before they can be matched to a yard.
-- Under **Emails → Reset Password**, make the email show the code: add `Your code is {{ .Token }}` to the template. The app asks for this 6-digit code.
-- Under **URL Configuration**, set **Site URL** to the app's web address (e.g. `https://hoof-home.github.io/hoofhomeapp/`), and add these **Redirect URLs** so the confirm-your-email link opens the app's log-in page: `https://hoof-home.github.io/hoofhomeapp/**` (the web app), `hoofandhome://**` (the phone app) and, for development, `http://localhost:8081/**`.
-- Before launch, set up your own email sender (**SMTP settings**): the built-in one only sends a few emails an hour.
+- Under **Emails** (called **Notifications → Email** in newer dashboards), replace two templates with the branded ones in `supabase/email-templates/`: **Confirm signup** gets `confirm-signup.html` (subject *Confirm your email for Hoof & Home*), and **Reset password** gets `reset-password.html` (subject *Your Hoof & Home password reset code*). The reset one shows the 6-digit code (`{{ .Token }}`) the app asks for.
+- Under **URL Configuration**, set **Site URL** to the app's web address (e.g. `https://app.hoofandhome.co.uk`), and add these **Redirect URLs** so the confirm-your-email link opens the app's log-in page: `https://app.hoofandhome.co.uk/**` (the web app), `hoofandhome://**` (the phone app) and, for development, `http://localhost:8081/**`.
+- Set up your own email sender under **Emails → SMTP Settings**: the built-in one only sends a couple of emails an hour, and only to your own team. With [Resend](https://resend.com) (free for up to 3,000 emails a month): add and verify the domain `hoofandhome.co.uk` there, make an API key, then in Supabase turn on custom SMTP with host `smtp.resend.com`, port `465`, username `resend`, the API key as the password, sender `hello@hoofandhome.co.uk` and sender name `Hoof & Home`. Then raise **Rate Limits → emails sent per hour** (e.g. to 100).
 
 **4. Connect the app.** Under **Project Settings → API Keys**, copy the project URL and the **publishable** key. Copy `.env.example` to `.env.local` and fill them in, then restart `npm start`. For builds, add the same two values as [EAS environment variables](https://docs.expo.dev/eas/environment-variables/) (`npx eas-cli env:create`). Never put the database password or a secret key in the app.
 
