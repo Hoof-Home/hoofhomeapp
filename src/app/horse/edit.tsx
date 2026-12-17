@@ -132,6 +132,7 @@ function EditHorse() {
           ['vet', 'Vet', 'Practice or vet', 'e.g. Ashby Equine Vets'],
           ['farrier', 'Farrier', 'Farrier', 'e.g. Will Barker'],
           ['physio', 'Physio', 'Physio', 'e.g. Jess Morgan'],
+          ['dentist', 'Dentist', 'Equine dentist', 'e.g. Sam Price'],
         ] as const
       ).map(([k, label, nameLabel, eg]) => (
         <React.Fragment key={k}>

@@ -38,10 +38,11 @@ import { StoredImage } from '@/components/StoredImage';
 // The visits the profile shows the last date for.
 const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
 
-const CONTACT_KINDS: { key: ContactKind; label: string; icon: 'plus-circle' | 'tool' | 'activity' }[] = [
+const CONTACT_KINDS: { key: ContactKind; label: string; icon: 'plus-circle' | 'tool' | 'activity' | 'smile' }[] = [
   { key: 'vet', label: 'Vet', icon: 'plus-circle' },
   { key: 'farrier', label: 'Farrier', icon: 'tool' },
   { key: 'physio', label: 'Physio', icon: 'activity' },
+  { key: 'dentist', label: 'Dentist', icon: 'smile' },
 ];
 
 const DOC_LABEL: Record<DocKind, string> = {

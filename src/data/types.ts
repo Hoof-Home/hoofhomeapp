@@ -128,7 +128,7 @@ export type Worming = {
 export type EmergencyContact = { name: string; phone: string; relation?: string };
 
 export type Contact = { name: string; phone: string; practice?: string };
-export type ContactKind = 'vet' | 'farrier' | 'physio';
+export type ContactKind = 'vet' | 'farrier' | 'physio' | 'dentist';
 
 export type Horse = {
   id: string;
@@ -172,7 +172,7 @@ export type Horse = {
   worming?: Worming;
   // Who the yard calls about this horse if the owner can't be reached, and whether they can agree vet treatment.
   emergency?: EmergencyContact & { canAuthoriseVet?: boolean };
-  contacts?: Partial<Record<ContactKind, Contact>>; // the horse's own vet, farrier and physio
+  contacts?: Partial<Record<ContactKind, Contact>>; // the horse's own vet, farrier, physio and dentist
   documents: HorseDoc[];
   vaccinations: Vaccination[];
   training: TrainingEntry[];
