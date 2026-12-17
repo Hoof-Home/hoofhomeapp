@@ -118,48 +118,49 @@ def ep02():
                         'The pigeon also didn’t read it.', main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
 
 
-# ============ EP 03 – The 11pm Message ============
-EP03_TEXT = 'Water off tomorrow 8am–12pm for pipe repairs. Please fill your buckets tonight.'
-EP03_MSG = [(6.0, 'Becky (Stable 1)', 'thanks', '23:07'),
-            (9.6, 'Jules (Stable 3)', 'Morning! Is the water off today?', '07:45')]
+# ============ EP 03 – The Water's Off Tomorrow ============
+EP03_TEXT = 'Water off tomorrow 8am–12pm for pipe repairs. Please fill your buckets before you go home tonight.'
+EP03_MSG = [(6.4, '', 'Reminder: water OFF tomorrow 8am–12pm. Buckets!', 'Tue 15:00 · Read by 24', True),
+            (10.0, 'Jules (Stable 3)', 'Morning! Is the water off today?', 'Wed 08:02')]
+EP03_TIMES = [(0.0, '08:00', 'Tuesday. The day before.'), (6.0, '15:00', 'Same day. The reminder.'),
+              (9.6, '08:02', 'Wednesday. The water is off.')]
 
 
 def ep03_main(fr, lt, dur):
+    chat_stack(fr, lt, EP03_MSG, top=1090, bottom=1480)
     d = ImageDraw.Draw(fr)
-    chat_stack(fr, lt, EP03_MSG, top=1100, bottom=1450, bg='forest')
-    d = ImageDraw.Draw(fr)
-    if lt < 6.2: clock = '23:07'
-    elif lt < 9.6: clock = f'23:{7 + int(clamp((lt - 6.2) / 3.0) * 12):02d}'
-    else: clock = '07:45'
+    at, clock, sub = [x for x in EP03_TIMES if lt >= x[0]][-1]
+    a = ease_out((lt - at) / 0.3) if at else 1.0
     fc = font('serif_black', 190)
-    d.text((W / 2 - text_w(clock, fc) / 2, 250), clock, font=fc, fill=C['cream'])
-    sub = 'Pyjamas: on. Tea: cold.' if lt < 9.6 else 'Next morning.'
-    text_block(d, sub, font('serif_it', 48), C['taupe'], 500)
+    d.text((W / 2 - text_w(clock, fc) / 2, 270), clock, font=fc, fill=mix(C['linen'], C['forest'], a))
+    text_block(d, sub, font('serif_it', 48), mix(C['linen'], C['saddle'], a), 515)
     # compose box
-    d.rounded_rectangle([70, 610, W - 70, 860], radius=30, fill=C['paper'])
-    n = int(clamp((lt - 0.6) / 3.2) * len(EP03_TEXT))
-    text_block(d, EP03_TEXT + ('|' if (int(lt * 3) % 2 and n < len(EP03_TEXT)) else ''), font('sans', 40), C['ink'], 650,
+    d.rounded_rectangle([70, 610, W - 70, 860], radius=30, fill=C['white'], outline=C['stone'], width=3)
+    n = int(clamp((lt - 0.6) / 3.4) * len(EP03_TEXT))
+    text_block(d, EP03_TEXT + ('|' if (int(lt * 3) % 2 and n < len(EP03_TEXT)) else ''), font('sans', 40), C['ink'], 645,
                maxw=860, lh=1.3, align='l', x=110, chars=n + 1)
     for i, lab in enumerate(['SENT: LIVERIES GROUP', 'SENT: STAFF GROUP', 'SENT: FACEBOOK']):
-        at = 4.2 + i * 0.35
+        at = 4.3 + i * 0.35
         if lt >= at:
             a = clamp(back_out((lt - at) / 0.3))
-            pill(d, W / 2, 890 + i * 62, lab, mix(C['forest'], C['saddle'], a), mix(C['forest'], C['cream'], a), size=22)
-    thanks = 0 if lt < 6.0 else 1 + int(clamp((lt - 6.2) / 3.0) * 16)
-    tracked(d, (W / 2, 1500), f'‘THANKS’ REPLIES: {thanks}', font('sans_bold', 30), C['taupe'], track=3, anchor='m')
-    header(d, '03', dark=True)
+            pill(d, W / 2, 890 + i * 58, lab, mix(C['linen'], C['saddle'], a), mix(C['linen'], C['cream'], a), size=22)
+    thanks = 0 if lt < 4.8 else 1 + int(clamp((lt - 4.8) / 4.6) * 21)
+    counter(d, 1520, '‘THANKS’ REPLIES', thanks)
+    header(d, '03')
     return fr
 
 
 def ep03():
-    ev = [(0.6 + 3.2 * j / len(EP03_TEXT), sfx_tick(j)) for j in range(len(EP03_TEXT)) if EP03_TEXT[j] != ' ']
-    ev += [(4.2 + i * 0.35, sfx_pop()) for i in range(3)]
-    ev += [(6.0, sfx_pop()), (9.6, sfx_pop())]
-    ev += [(6.2 + j * 0.19, sfx_tick(j) * 2) for j in range(16)]
-    return make_episode('03', 'The 11pm Message',
-                        'It’s *11.07pm. I’m in my *pyjamas. I’ve just remembered I need to tell everyone the water’s off tomorrow.',
-                        ep03_main, 12.4, 'Apparently owning a livery yard means you’re on call 24 hours a day.', 'Lovely.',
-                        main_events=ev, main_bg='forest', end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
+    ev = [(0.6 + 3.4 * j / len(EP03_TEXT), sfx_tick(j)) for j in range(len(EP03_TEXT)) if EP03_TEXT[j] != ' ']
+    ev += [(4.3 + i * 0.35, sfx_pop()) for i in range(3)]
+    ev += [(6.0, sfx_whoosh() * 0.5), (6.4, sfx_pop()), (9.6, sfx_whoosh() * 0.5), (10.0, sfx_pop()), (10.1, sfx_ding())]
+    ev += [(4.8 + j * 0.22, sfx_tick(j) * 2) for j in range(21)]
+    return make_episode('03', 'The Water’s Off Tomorrow',
+                        'I told everyone the *day *before. I *reminded them that afternoon. '
+                        'And the next morning, someone still asked if the water was off.',
+                        ep03_main, 13.4, 'I told them twice, in three places, in writing.',
+                        'Next time I’m just turning it off and seeing who notices.',
+                        main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
 
 
 # ============ EP 04 – The Payment Detective ============
@@ -226,59 +227,64 @@ def ep04():
                         end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
 
 
-# ============ EP 05 – The Weather Forecast ============
-STATES = [(0.4, 'ON', 'forest'), (2.4, 'OFF', 'rose'), (4.4, 'ON', 'forest'), (6.4, 'CANCELLED', 'rose')]
-EP05_MSG = [(2.6, 'Gemma (Stable 9)', 'Why is turnout off?', '07:40'),
-            (4.6, 'Tom (Stable 6)', 'So is it on or off now?', '09:15'),
-            (6.6, 'Kev (Stable 2)', 'Who cancelled turnout?? It’s not even raining', '11:02'),
-            (8.6, 'Becky (Stable 1)', 'Quick question, is it raining?', '11:03')]
-
-
-def tally(d, x, y, n, col):
-    for i in range(n):
-        g, j = divmod(i, 5)
-        gx = x + g * 120
-        if j < 4:
-            d.line([gx + j * 22, y, gx + j * 22 + 4, y + 90], fill=col, width=8)
-        else:
-            d.line([gx - 12, y + 70, gx + 82, y + 18], fill=col, width=8)
+# ============ EP 05 – The Arena Board ============
+SLOTS = [('9AM', 'Becky – flatwork', 0.3), ('10AM', 'Jules – lesson', 0.6), ('11AM', 'Tom – jumping', 0.9),
+         ('12PM', '', 0), ('5PM', 'Sarah – lunging', 1.2)]
+SIX = [(1.8, 'Gemma', 44), (3.0, 'Kev', 40), (4.2, 'Jules', 34), (5.4, 'Dan’s mum?', 30)]
+EP05_MSG = [(5.6, 'Kev (Stable 2)', 'Who’s left the poles up in the arena?', '17:58'),
+            (7.0, 'Gemma (Stable 9)', 'I’d booked 6pm!!', '18:01'),
+            (8.4, 'Dan (Stable 7)', 'Didn’t know we had to book?', '18:02'),
+            (9.8, 'Becky (Stable 1)', 'Quick question, can I lunge at 6?', '18:03')]
 
 
 def ep05_main(fr, lt, dur):
-    chat_stack(fr, lt, EP05_MSG, top=720, bottom=1400)
+    chat_stack(fr, lt, EP05_MSG, top=910, bottom=1430)
     d = ImageDraw.Draw(fr)
-    # whiteboard
-    d.rounded_rectangle([70, 300, 530, 660], radius=24, fill=C['white'], outline=C['stone'], width=4)
-    tracked(d, (300, 330), 'WEATHER CHECKED', font('sans_bold', 26), C['saddle'], track=3, anchor='m')
-    n = min(14, int(clamp((lt - 0.2) / 9.0) * 14) + (1 if lt > 0.2 else 0))
-    tally(d, 120, 400, n, C['ink'])
-    d.text((300 - text_w(str(n), font('serif_black', 80)) / 2, 520), str(n), font=font('serif_black', 80), fill=C['forest'])
-    # turnout status
-    d.rounded_rectangle([550, 300, W - 70, 660], radius=24, fill=C['white'], outline=C['stone'], width=4)
-    tracked(d, (780, 330), 'TURNOUT TODAY', font('sans_bold', 26), C['saddle'], track=3, anchor='m')
-    st = None
-    for at, s, col in STATES:
-        if lt >= at: st = (at, s, col)
-    if st:
-        a = back_out((lt - st[0]) / 0.35)
-        f = font('serif_black', 110 if len(st[1]) < 5 else 66)
-        sw = text_w(st[1], f) * (0.7 + 0.3 * clamp(a))
-        d.text((780 - text_w(st[1], f) / 2, 440 if len(st[1]) < 5 else 460), st[1], font=f, fill=mix(C['white'], C[st[2]], clamp(a)))
-    if lt >= 8.9:
-        a = back_out((lt - 8.9) / 0.3)
+    x0, x1, y0, y1 = 70, W - 70, 290, 880
+    d.rounded_rectangle([x0, y0, x1, y1], radius=26, fill=C['white'], outline=C['stone'], width=4)
+    tracked(d, (W / 2, y0 + 30), 'ARENA BOOKINGS · SATURDAY', font('sans_bold', 28), C['forest'], track=3, anchor='m')
+    text_block(d, 'Please book. Yes, you. (Up since 2019.)', font('serif_it', 34), C['muted'], y0 + 72)
+    fn, ft = font('serif_it', 46), font('sans_bold', 30)
+    rows = SLOTS + [('6PM', None, 0)]
+    for i, (tm, who, at) in enumerate(rows):
+        y = y0 + 140 + i * 72
+        d.line([x0 + 30, y, x1 - 30, y], fill=C['oat'], width=2)
+        d.text((x0 + 40, y + 20), tm, font=ft, fill=C['saddle'])
+        if who and lt >= at:
+            a = ease_out((lt - at) / 0.4)
+            n = int(len(who) * a)
+            d.text((x0 + 180, y + 8), who[:n], font=fn, fill=C['ink'])
+        if who is None:
+            if lt >= 1.6:
+                d.rectangle([x0 + 14, y + 4, x1 - 14, y + 68], fill=mix(C['white'], (248, 228, 220), ease_out((lt - 1.6) / 0.4)))
+                d.text((x0 + 40, y + 20), tm, font=ft, fill=C['rose'])
+            x = x0 + 180
+            for at6, nm, sz in SIX:
+                if lt < at6: break
+                f = font('serif_it', sz)
+                k = len(nm) if lt - at6 > 0.4 else int(len(nm) * (lt - at6) / 0.4)
+                d.text((x, y + 8 + (46 - sz) * 0.6), nm[:k], font=f, fill=C['ink'])
+                x += text_w(nm, f) + 26
+    booked = sum(1 for at6, *_ in SIX if lt >= at6)
+    if lt >= 9.9:
         pill(d, W - 220, 1440, '+£1 IN THE JAR', C['gold_d'], C['white'], size=24)
+    counter(d, 1500, 'PEOPLE BOOKED FOR 6PM', booked, 'rose' if booked > 1 else 'saddle')
     header(d, '05')
     return fr
 
 
 def ep05():
-    ev = [(at, sfx_whoosh() * 0.5) for at, *_ in STATES]
+    ev = []
+    for at, *_ in [(x[2],) for x in SLOTS if x[2]] + [(x[0],) for x in SIX]:
+        ev += [(at + j * 0.06, sfx_tick(j) * 1.5) for j in range(6)]
+    ev += [(1.6, sfx_ding())]
     ev += [(at, sfx_pop()) for at, *_ in EP05_MSG]
-    ev += [(8.9, sfx_clink(1))]
-    return make_episode('05', 'The Weather Forecast',
-                        'I’ve checked the weather *14 *times today. I’ve moved turnout, cancelled turnout, reinstated turnout '
-                        'and explained why turnout is cancelled.', ep05_main, 11.4, 'I run a livery yard, not the Met Office.',
-                        main_events=ev, quote_size=70, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
+    ev += [(9.9, sfx_clink(1))]
+    return make_episode('05', 'The Arena Board',
+                        'We have an *arena *booking *board. It’s been on the wall since *2019. Apparently it’s *decorative.',
+                        ep05_main, 11.6, 'I didn’t open a livery yard to referee a whiteboard.',
+                        'Four people. One arena. One set of poles nobody put away.',
+                        main_events=ev, end_extra='CONFESS ANONYMOUSLY · LINK IN BIO')
 
 
 # ============ EP 06 – The Feed Room ============
@@ -354,9 +360,9 @@ def ep06():
 
 EPISODES = {'01': (ep01, 'confessions-ep01-whatsapp-situation.mp4'),
             '02': (ep02, 'confessions-ep02-nobody-reads-messages.mp4'),
-            '03': (ep03, 'confessions-ep03-the-11pm-message.mp4'),
+            '03': (ep03, 'confessions-ep03-water-off-tomorrow.mp4'),
             '04': (ep04, 'confessions-ep04-payment-detective.mp4'),
-            '05': (ep05, 'confessions-ep05-weather-forecast.mp4'),
+            '05': (ep05, 'confessions-ep05-arena-board.mp4'),
             '06': (ep06, 'confessions-ep06-feed-room.mp4')}
 
 if __name__ == '__main__':
