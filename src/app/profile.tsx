@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   Body,
@@ -17,6 +17,7 @@ import {
   confirm,
 } from '@/components/ui';
 import { DownloadMyData } from '@/components/YardData';
+import { amIAdmin } from '@/data/admin';
 import { useMe, useStore } from '@/data/store';
 import { goBack } from '@/data/nav';
 import type { Role } from '@/data/types';
@@ -36,6 +37,15 @@ export default function Profile() {
     phone: me.emergency?.phone ?? '',
     relation: me.emergency?.relation ?? '',
   });
+  // Only the people who run Hoof & Home see the Admin button; the server decides who they are.
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    amIAdmin().then((yes) => live && setAdmin(yes));
+    return () => {
+      live = false;
+    };
+  }, []);
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = () => {
@@ -116,6 +126,12 @@ export default function Profile() {
         )}
         <Button variant="secondary" icon="help-circle" label="Help & support" onPress={() => router.push('/help')} />
         <Spacer h={space.md} />
+        {admin && (
+          <>
+            <Button variant="secondary" icon="shield" label="Admin" onPress={() => router.push('/admin')} />
+            <Spacer h={space.md} />
+          </>
+        )}
         <Section title="Your yards">
           <Card style={{ paddingVertical: 0, marginBottom: space.md }}>
             {myYards.map((y, i) => (
@@ -168,8 +184,8 @@ export default function Profile() {
         <Section title="Your data">
           <Small style={{ marginBottom: space.sm }}>
             {me.role === 'owner'
-              ? 'Your details, your horses, their health and care records (vaccinations, farrier, vet and other visits), your service requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren\'t included.'
-              : 'Your details, any horses of your own, their health and care records, requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren\'t included.'}
+              ? "Your details, your horses, their health and care records (vaccinations, farrier, vet and other visits), your service requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren't included."
+              : "Your details, any horses of your own, their health and care records, requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren't included."}
           </Small>
           <Row>
             <DownloadMyData />
@@ -329,9 +345,9 @@ function DeleteAccount({ runsYard, onDelete }: { runsYard: string[]; onDelete: (
       <Body>This can&apos;t be undone. You&apos;ll leave every yard you belong to and won&apos;t be able to log in again.</Body>
       <Spacer h={space.sm} />
       <Small>
-        Your horses, their records and your requests are deleted, and any lessons you&apos;ve booked are cancelled. The yard
-        owner is told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to
-        download your data first, under Your data above.
+        Your horses, their records and your requests are deleted, and any lessons you&apos;ve booked are cancelled. The yard owner
+        is told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to download your
+        data first, under Your data above.
       </Small>
       {runsYard.length > 0 && (
         <>

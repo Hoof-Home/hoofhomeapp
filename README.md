@@ -149,10 +149,20 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 
 **5. Optional: tidy-up job.** Turn on the **pg_cron** extension (Database → Extensions), then run the migration's last block (*Daily clean-up*) again. Each night it then deletes yards that were closed and have reached their deletion date.
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should. Run it against a test project (it undoes everything when it finishes):
+**6. Admin page.** *Profile → Admin* lists everyone who has signed up, every yard and every horse (names, contact details and counts only: never horse records, messages or invoices). Only logins listed in the `app_admins` table see it. To add one, after running `20261220000000_admin.sql`, run this in the SQL Editor with their login email (they must have signed up first):
+
+```sql
+insert into public.app_admins (user_id) select id from auth.users where email = 'their login email' on conflict do nothing;
+```
+
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. Run them against a test project (they undo everything when they finish):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
+```
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_test.sql
 ```
 
 **How the server keeps things private.** Each yard is a set of rows, one per horse, visit, invoice and so on, and the database decides who may read or change each one. Horse owners see the yard's shared things (stables, lessons, notices) and only their own horses, bills and messages. Staff see horse care but not invoices or payments. Notes only the yard team should read (a client's notes and checks, the yard's notes on requests) are kept in separate rows owners can't read. Joining by code, creating a yard and referral codes all run on the server.

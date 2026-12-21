@@ -92,6 +92,7 @@ const SIGNED_IN_ROUTES = [
   'noticeboard',
   'yard-settings',
   'help',
+  'admin',
   'setup/horse',
   'setup/yard',
 ];
