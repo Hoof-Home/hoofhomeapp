@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horse Wrapped 2026 · Hoof &amp; Home</title>
+<meta name="description" content="What did your horse cost you in 2026? Find out in a minute.">
+<meta property="og:title" content="Horse Wrapped 2026">
+<meta property="og:description" content="What did your horse cost you in 2026? Find out in a minute.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1B3526;color:#F5E7D6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:430px;margin:0 auto;padding:24px 20px 48px}
+h1{font:500 40px/1.1 Georgia,serif;margin:16px 0 8px}
+p{margin:0 0 16px}
+.logo{width:160px;display:block}
+label{display:block;margin:0 0 14px;font-weight:600;font-size:14px}
+input{display:block;width:100%;margin-top:4px;padding:12px;border:0;border-radius:8px;font:inherit;font-size:18px;background:#FDF9F3;color:#1F2A22}
+button,.button{display:block;width:100%;margin-top:12px;padding:15px;border:0;border-radius:999px;font:600 17px system-ui,sans-serif;background:#F5E7D6;color:#1B3526;cursor:pointer;text-align:center;text-decoration:none}
+.ghost{background:transparent;color:#F5E7D6;border:1px solid #B8A38C}
+.check{display:flex;gap:8px;align-items:center;margin-top:14px}
+.check input{width:20px;height:20px;margin:0}
+canvas{width:100%;height:auto;border-radius:14px;display:block}
+small{display:block;color:#B8A38C;margin-top:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="wordmark-cream.png" alt="Hoof &amp; Home">
+<form id="form">
+  <h1>Horse Wrapped 2026</h1>
+  <p>What did your horse really cost you this year? Rough guesses are fine. Leave blank what doesn't apply.</p>
+  <label>Horse's name<input name="name" maxlength="20" placeholder="e.g. Biscuit" autocomplete="off"></label>
+  <div id="fields"></div>
+  <button>Wrap my year</button>
+</form>
+<section id="result" hidden>
+  <canvas id="card" width="1080" height="1920" role="img"></canvas>
+  <label class="check"><input type="checkbox" id="hide"> Hide the pounds (in case someone at home sees)</label>
+  <button id="share">Share my Wrapped</button>
+  <button id="again" class="ghost">Change my answers</button>
+  <a class="button ghost" href="../">Keep track of 2027 with Hoof &amp; Home</a>
+</section>
+<small>Your answers stay on your device. Nothing is sent or saved. Coffees are counted at £3.50 each.</small>
+</main>
+<script>
+// [key, question, times per year, short name, title when it is the biggest cost]
+const COSTS = [
+  ['livery', 'Livery, per month (£)', 12, 'Livery', 'The Five-Star Landlord'],
+  ['feed', 'Feed, hay and bedding, per month (£)', 12, 'Feed & bedding', 'The Hay Baron'],
+  ['farrier', 'Farrier or trims, whole year (£)', 1, 'Farrier', 'The Shoe Collector'],
+  ['vet', 'Vet, dentist and physio, whole year (£)', 1, 'Vet & physio', "The Vet's Favourite"],
+  ['insurance', 'Insurance, per month (£)', 12, 'Insurance', 'The Sensible One'],
+  ['tack', 'Tack, rugs and "bits", whole year (£)', 1, 'Tack & rugs', 'The Rug Hoarder'],
+  ['fun', 'Lessons and competing, whole year (£)', 1, 'Lessons & shows', 'The Rosette Chaser'],
+];
+const $ = (id) => document.getElementById(id);
+const form = $('form'), card = $('card');
+$('fields').innerHTML = COSTS.map(([k, q]) =>
+  `<label>${q}<input name="${k}" type="number" inputmode="decimal" min="0" max="1000000" step="any"></label>`).join('');
+const money = (n) => '£' + Math.round(n).toLocaleString('en-GB');
+let year;
+
+function text(ctx, value, y, size, { colour = '#F5E7D6', font = 'system-ui,sans-serif', weight = 400 } = {}) {
+  ctx.fillStyle = colour;
+  do ctx.font = `${weight} ${size}px ${font}`; while (ctx.measureText(value).width > 940 && --size > 20);
+  ctx.fillText(value, 540, y);
+}
+
+function draw() {
+  const ctx = card.getContext('2d'), hide = $('hide').checked;
+  const serif = { font: 'Georgia,serif' }, soft = { colour: '#B8A38C' };
+  ctx.fillStyle = '#1B3526'; ctx.fillRect(0, 0, 1080, 1920);
+  ctx.strokeStyle = '#B8A38C'; ctx.lineWidth = 3; ctx.strokeRect(40, 40, 1000, 1840);
+  ctx.textAlign = 'center';
+  text(ctx, 'HORSE WRAPPED 2026', 170, 44, soft);
+  text(ctx, year.name, 300, 110, serif);
+  text(ctx, 'cost me', 400, 46, soft);
+  text(ctx, hide ? '£?,???' : money(year.total), 600, 210, serif);
+  text(ctx, hide ? "(we don't talk about it)" : `that's ${money(year.total / 365)} a day`, 690, 46, soft);
+  text(ctx, hide ? 'Far too many coffees' : `or ${Math.round(year.total / 3.5).toLocaleString('en-GB')} coffees`, 830, 66, serif);
+  text(ctx, 'WHERE IT WENT', 990, 38, soft);
+  year.items.slice(0, 3).forEach((item, i) =>
+    text(ctx, `${item.label}  ·  ${Math.round(100 * item.amount / year.total)}%`, 1080 + i * 90, 56));
+  text(ctx, 'MY OWNER TYPE', 1430, 38, soft);
+  text(ctx, year.items[0].title, 1530, 80, serif);
+  text(ctx, 'Worth every penny.', 1660, 50, serif);
+  text(ctx, "What's yours? Horse Wrapped by Hoof & Home", 1780, 36, soft);
+  if (location.protocol.startsWith('http')) text(ctx, location.host + location.pathname.replace(/index\.html$/, ''), 1835, 32);
+  card.setAttribute('aria-label', hide
+    ? `${year.name}'s Horse Wrapped 2026, cost hidden. ${year.items[0].title}.`
+    : `${year.name} cost me ${money(year.total)} in 2026. ${year.items[0].title}.`);
+}
+
+form.onsubmit = (e) => {
+  e.preventDefault();
+  const data = new FormData(form);
+  const items = COSTS.map(([k, , times, label, title]) => ({ label, title, amount: (Number(data.get(k)) || 0) * times }))
+    .filter((i) => i.amount > 0).sort((a, b) => b.amount - a.amount);
+  const first = form.elements[COSTS[0][0]];
+  first.setCustomValidity(items.length ? '' : 'Add at least one cost.');
+  if (!items.length) return form.reportValidity();
+  year = { name: data.get('name').trim() || 'My horse', items, total: items.reduce((sum, i) => sum + i.amount, 0) };
+  draw();
+  form.hidden = true; $('result').hidden = false; scrollTo(0, 0);
+};
+form.oninput = () => form.elements[COSTS[0][0]].setCustomValidity('');
+$('hide').onchange = draw;
+$('again').onclick = () => { $('result').hidden = true; form.hidden = false; };
+$('share').onclick = () => card.toBlob(async (blob) => {
+  const file = new File([blob], 'horse-wrapped-2026.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: "What did your horse cost you? " + location.href }); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+</script>
+</body>
+</html>
