@@ -11,7 +11,7 @@ export type Policy = { title: string; updated: string; intro: PolicyBlock[]; sec
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
-  updated: '17 December 2026',
+  updated: '22 December 2026',
   intro: [
     {
       p: 'At Hoof & Home, we take your privacy seriously.',
@@ -391,6 +391,12 @@ export const PRIVACY: Policy = {
         },
         {
           p: 'We configure Clarity to mask information entered or displayed within the application. It is not intended to collect names, horse details, private messages or invoice information.',
+        },
+        {
+          h: 'Loops',
+        },
+        {
+          p: 'Loops sends our welcome emails. When you join or set up a yard, we share your email address, first name, the name of the yard and whether you joined as a yard owner, horse owner or staff.',
         },
         {
           h: 'Email service provider',

@@ -2,10 +2,10 @@
 
 One per kind of sign-up. Each folder is a Loops custom email: `index.mjml` plus an `img` folder.
 
-| Folder | Suggested trigger event | Subject |
+| Folder | Trigger event | Subject |
 | --- | --- | --- |
 | `welcome-yard-owner` | `yardOwnerSignedUp` | Welcome to Hoof & Home: let's set up your yard |
-| `welcome-horse-owner` | `horseOwnerSignedUp` (with or without a yard code) | Welcome to Hoof & Home: let's add your horse |
+| `welcome-horse-owner` | `horseOwnerSignedUp` (when they join a yard) | Welcome to Hoof & Home: let's add your horse |
 | `welcome-staff` | `staffJoined` | You've joined {contact.yardName} on Hoof & Home |
 
 ## Already in Loops
@@ -25,8 +25,8 @@ The three emails are set up in Loops as draft workflows ("Welcome: yard owner", 
 - `{contact.yardName}`: yard owner and staff. Add `yardName` as a custom contact property in Loops. Suggested fallback: "your yard".
 - `{unsubscribe_link}`: filled in by Loops. Keep it: workflow emails need it.
 
-## Not sent by the app yet
+## How they're sent
 
-Accounts are saved on each person's device. The server described in the main README's next steps would create the Loops contact and send the event. Keep the Loops API key on that server, never in the app.
+The server sends Loops the event, with the person's email, first name and yard name, when they join a yard (`supabase/migrations/20261222000000_welcome_emails.sql`). To switch it on, follow *Connect the server*, step 7, in the main README. The Loops API key is kept on the server, never in the app.
 
 Button names and menu paths match the app. If you rename one in the app, change it here too.

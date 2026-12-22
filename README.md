@@ -155,7 +155,20 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 insert into public.app_admins (user_id) select id from auth.users where email = 'their login email' on conflict do nothing;
 ```
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. Run them against a test project (they undo everything when they finish):
+**7. Welcome emails.** When someone joins as a yard owner, horse owner or staff, the database tells [Loops](https://loops.so), which sends the matching welcome email (see `emails/README.md`). Each person gets each one once, and people already in a yard don't get one. Do these in order, because anyone who joins while the workflows are off is counted as welcomed:
+
+1. In Loops, turn on the three *Welcome* workflows.
+2. In the Supabase **SQL Editor**, run `supabase/migrations/20261222000000_welcome_emails.sql`.
+3. In Loops, make an API key (**Settings → API**). In Supabase, open the **Vault** and add a secret named `loops_api_key` with the key as its value. Nothing is sent until this is there; delete it to stop. Never put the key in the app or in this repository.
+4. Try it: sign up with a new email address and set up or join a yard. To see what Loops answered in the last few hours (200 means it was accepted):
+
+```sql
+select w.created_at, w.role, r.status_code, r.content, r.error_msg from public.welcome_events w left join net._http_response r on r.id = w.request_id order by w.created_at desc limit 20;
+```
+
+Someone who signs up without a yard gets their email when they join or set one up. If Loops can't be reached at that moment, the email isn't tried again. Deleting an account in the app doesn't delete the person from Loops: do that there, under **Audience**.
+
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/welcome_emails_test.sql` checks who is sent to Loops. Run them against a test project (they undo everything when they finish):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
@@ -163,6 +176,10 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_test.sql
+```
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/welcome_emails_test.sql
 ```
 
 **How the server keeps things private.** Each yard is a set of rows, one per horse, visit, invoice and so on, and the database decides who may read or change each one. Horse owners see the yard's shared things (stables, lessons, notices) and only their own horses, bills and messages. Staff see horse care but not invoices or payments. Notes only the yard team should read (a client's notes and checks, the yard's notes on requests) are kept in separate rows owners can't read. Joining by code, creating a yard and referral codes all run on the server.
