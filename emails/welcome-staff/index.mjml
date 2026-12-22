@@ -1,0 +1,79 @@
+<mjml lang="en-GB">
+  <mj-head>
+    <mj-title>Welcome to the team</mj-title>
+    <mj-preview>Where to find the day’s jobs, and every horse’s care details.</mj-preview>
+    <mj-font name="Montserrat" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600" />
+    <mj-font name="Playfair Display" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500" />
+    <mj-attributes>
+      <mj-all font-family="Montserrat, Helvetica Neue, Helvetica, Arial, sans-serif" />
+      <mj-text font-size="16px" line-height="25px" color="#1F2A22" />
+      <mj-table padding="0" />
+    </mj-attributes>
+  </mj-head>
+  <mj-body width="600px" background-color="#F8F1E7">
+    <mj-section padding="12px 0" />
+
+    <!-- Logo -->
+    <mj-section background-color="#1B3526" border-radius="20px 20px 0 0" padding="36px 24px">
+      <mj-column>
+        <mj-image src="img/logo-cream.png" alt="Hoof &amp; Home" width="200px" padding="0" />
+      </mj-column>
+    </mj-section>
+
+    <!-- Welcome and first steps -->
+    <mj-section background-color="#FDF9F3" padding="36px 28px 40px">
+      <mj-column>
+        <mj-text padding="0 0 20px" font-family="Playfair Display, Georgia, Times New Roman, serif" font-size="32px" line-height="38px" font-weight="500" color="#1B3526">Welcome to the team</mj-text>
+        <mj-text padding="0 0 16px">Hi {contact.firstName},</mj-text>
+        <mj-text padding="0 0 28px">You’ve joined {contact.yardName} on Hoof &amp; Home. Here’s where to find what you need for the day.</mj-text>
+        <mj-table>
+<tr>
+<td width="48" valign="top" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="32" height="32" align="center" valign="middle" bgcolor="#1B3526" style="border-radius:16px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:32px;font-weight:600;color:#F5E7D6;">1</td></tr></table></td>
+<td valign="top" style="padding:4px 0 20px;"><p style="margin:0 0 4px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#1F2A22;"><strong>Start on Today</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">It shows the yard’s requests and anything that needs attention.</p></td>
+</tr>
+<tr>
+<td width="48" valign="top" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="32" height="32" align="center" valign="middle" bgcolor="#1B3526" style="border-radius:16px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:32px;font-weight:600;color:#F5E7D6;">2</td></tr></table></td>
+<td valign="top" style="padding:4px 0 20px;"><p style="margin:0 0 4px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#1F2A22;"><strong>Tick jobs off as you go</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">Open <strong>Today’s requests</strong> and tick each one when it’s done. The owner is told, so you don’t have to message them.</p></td>
+</tr>
+<tr>
+<td width="48" valign="top" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="32" height="32" align="center" valign="middle" bgcolor="#1B3526" style="border-radius:16px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:32px;font-weight:600;color:#F5E7D6;">3</td></tr></table></td>
+<td valign="top" style="padding:4px 0 20px;"><p style="margin:0 0 4px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#1F2A22;"><strong>Check a horse’s care</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">Find it in <strong>Horses</strong>. Its page has feeding, rugs, turnout and quirks.</p></td>
+</tr>
+        </mj-table>
+        <mj-button href="https://app.hoofandhome.co.uk" align="left" background-color="#1B3526" color="#F5E7D6" border-radius="24px" font-size="16px" font-weight="600" inner-padding="14px 30px" padding="0">Open the app</mj-button>
+        <mj-text padding="16px 0 0" font-size="14px" line-height="22px" color="#5C554B">It runs in your web browser, so there’s nothing to install. Add it to your home screen to open it like an app.</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <!-- How-tos -->
+    <mj-section background-color="#EFE4D4" padding="36px 28px 28px">
+      <mj-column>
+        <mj-text padding="0 0 16px" font-family="Playfair Display, Georgia, Times New Roman, serif" font-size="24px" line-height="30px" font-weight="500" color="#1B3526">How to…</mj-text>
+        <mj-table>
+<tr><td style="padding:14px 0;border-bottom:1px solid #DDD0BF;"><p style="margin:0 0 2px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1F2A22;"><strong>Find a stable or field</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">The <strong>Yard</strong> tab has the stables, the turnout plan and livery contacts.</p></td></tr>
+<tr><td style="padding:14px 0;border-bottom:1px solid #DDD0BF;"><p style="margin:0 0 2px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1F2A22;"><strong>Call an owner, vet or farrier</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">Open the horse’s page and tap the phone number.</p></td></tr>
+<tr><td style="padding:14px 0;border-bottom:1px solid #DDD0BF;"><p style="margin:0 0 2px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1F2A22;"><strong>Say you can’t do a request</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">Open it, tap <strong>Cancel</strong> and give a short reason. The owner sees it.</p></td></tr>
+<tr><td style="padding:14px 0;"><p style="margin:0 0 2px;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1F2A22;"><strong>Post an update</strong></p><p style="margin:0;font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#5C554B;">Tap <strong>Post update</strong> on Today to put it on the noticeboard.</p></td></tr>
+        </mj-table>
+      </mj-column>
+    </mj-section>
+
+    <!-- Help -->
+    <mj-section background-color="#FDF9F3" border-radius="0 0 20px 20px" padding="32px 28px 36px">
+      <mj-column>
+        <mj-text padding="0 0 16px" font-family="Playfair Display, Georgia, Times New Roman, serif" font-size="24px" line-height="30px" font-weight="500" color="#1B3526">Stuck on something?</mj-text>
+        <mj-text padding="0 0 16px">Tap your picture in the app, then <strong>Help &amp; support</strong> for the how-to guide and FAQs. Or email <a href="mailto:hello@hoofandhome.co.uk" style="color:#7A4A34;text-decoration:underline;">hello@hoofandhome.co.uk</a> and we’ll help.</mj-text>
+        <mj-text padding="0">The Hoof &amp; Home team</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <!-- Footer: Loops needs the unsubscribe link -->
+    <mj-section padding="24px 28px">
+      <mj-column>
+        <mj-text padding="0 0 8px" align="center" font-size="13px" line-height="20px" color="#6E665B">You’re getting this because you joined a yard as staff on Hoof &amp; Home.</mj-text>
+        <mj-text padding="0 0 8px" align="center" font-size="13px" line-height="20px" color="#6E665B"><a href="https://www.instagram.com/hoofandhomeapp/" style="color:#7A4A34;text-decoration:underline;">Instagram</a> &#160;·&#160; <a href="https://www.facebook.com/hoofandhome/" style="color:#7A4A34;text-decoration:underline;">Facebook</a> &#160;·&#160; <a href="https://hoofandhome.co.uk" style="color:#7A4A34;text-decoration:underline;">hoofandhome.co.uk</a></mj-text>
+        <mj-text padding="0" align="center" font-size="13px" line-height="20px" color="#6E665B"><a href="{unsubscribe_link}" style="color:#7A4A34;text-decoration:underline;">Unsubscribe</a></mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
