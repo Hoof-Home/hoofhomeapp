@@ -11,7 +11,7 @@ export type Policy = { title: string; updated: string; intro: PolicyBlock[]; sec
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
-  updated: '17 December 2026',
+  updated: '22 December 2026',
   intro: [
     {
       p: 'At Hoof & Home, we take your privacy seriously.',
@@ -393,6 +393,15 @@ export const PRIVACY: Policy = {
           p: 'We configure Clarity to mask information entered or displayed within the application. It is not intended to collect names, horse details, private messages or invoice information.',
         },
         {
+          h: 'Meta Platforms',
+        },
+        {
+          p: 'Where you have given consent, the Meta Pixel on our website at hoofandhome.co.uk helps us measure how well our Facebook and Instagram adverts work, for example how many people visit the website or send us a message after seeing an advert.',
+        },
+        {
+          p: 'Meta Pixel is not used within the application at app.hoofandhome.co.uk.',
+        },
+        {
           h: 'Email service provider',
         },
         {
@@ -575,7 +584,7 @@ export const PRIVACY: Policy = {
           p: 'Cookies are small files stored on your device when you visit a website. They help websites remember information and provide certain functionality.',
         },
         {
-          p: 'Hoof & Home does not use advertising cookies.',
+          p: 'The Hoof & Home application does not use advertising cookies. With your permission, our website at hoofandhome.co.uk uses Meta Pixel advertising cookies, described below.',
         },
         {
           p: 'We use essential storage technologies to make the Platform work and, with your permission, optional analytics cookies.',
@@ -628,6 +637,31 @@ export const PRIVACY: Policy = {
           p: 'Microsoft may process this information on our behalf and may store or process it outside the UK, subject to the appropriate safeguards described in Section 6.',
         },
         {
+          h: 'Meta Pixel advertising cookies (our website)',
+        },
+        {
+          p: 'With your permission, our website at hoofandhome.co.uk uses the Meta Pixel, provided by Meta Platforms Ireland Limited.',
+        },
+        {
+          p: 'It tells us when people who have seen our Facebook or Instagram adverts visit the website or send us a message, so we can measure and improve our advertising. Meta may also use this information to show you relevant adverts, in line with its own privacy policy.',
+        },
+        {
+          p: 'It may use the following cookies:',
+        },
+        {
+          table: [
+            ['Cookie', 'Purpose', 'Duration'],
+            ['_fbp', 'Identifies browsers for advertising measurement', 'Up to 3 months'],
+            ['_fbc', 'Records that you arrived from a Meta advert', 'Up to 3 months'],
+          ],
+        },
+        {
+          p: 'Meta Pixel is not used within the application, and it does not receive information about your account, horses, messages or invoices.',
+        },
+        {
+          p: 'Meta may process this information outside the UK, subject to the appropriate safeguards described in Section 6.',
+        },
+        {
           h: 'Your cookie choices',
         },
         {
@@ -637,10 +671,13 @@ export const PRIVACY: Policy = {
           p: 'If you select "Reject", Clarity will not be loaded and its analytics cookies will not be set through our application.',
         },
         {
+          p: 'On our website, Meta Pixel is likewise only loaded if you select "Accept" on the cookie banner. If you select "Reject", it is not loaded and its cookies are not set.',
+        },
+        {
           p: 'You can change your preference at any time using "Cookie settings", available at the bottom of the welcome page and within Help.',
         },
         {
-          p: 'The mobile application does not use Microsoft Clarity.',
+          p: 'The mobile application does not use Microsoft Clarity or Meta Pixel.',
         },
       ],
     },
