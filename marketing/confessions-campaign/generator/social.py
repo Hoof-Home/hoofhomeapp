@@ -230,6 +230,14 @@ def stories():
 
 # ---------------- printable jar labels (A4, 300 dpi) ----------------
 def jar_labels():
+    import printable_jar
+    pg = printable_jar.sheet()
+    pg.save(f'{OUT}/printables/jar-label-quick-question-A4.pdf', resolution=300)
+    pg.resize((1240, 1754), Image.LANCZOS).save(f'{OUT}/printables/jar-label-quick-question-preview.jpg', quality=92)
+    return
+
+
+def _old_jar_labels():
     A4 = (2480, 3508)
     pg = Image.new('RGB', A4, C['white']); d = ImageDraw.Draw(pg)
     lw, lh = 1000, 560
