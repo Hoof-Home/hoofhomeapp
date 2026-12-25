@@ -1,3 +1,5 @@
+import type { TextStyle } from 'react-native';
+
 // Hoof & Home brand: Hunter Green, Warm Cream, Stone Taupe, Saddle Brown; Montserrat + Playfair Display.
 
 export const colors = {
@@ -16,8 +18,9 @@ export const colors = {
   moss: '#E1E7DC', // tinted green fill
   saddleSoft: '#F1E2D3',
   ink: '#1F2A22', // body text (near-black green)
-  muted: '#6E665B',
-  faint: '#A69986',
+  muted: '#675F54', // secondary text (at least 4.9:1 on every card colour, so it stays readable out on the yard)
+  hint: '#786E60', // placeholders in boxes
+  faint: '#A69986', // chevrons and decoration only: too pale for words
   rose: '#9E4A3F', // alerts (vet care, overdue)
   roseSoft: '#F4DFD8',
   white: '#FFFFFF',
@@ -76,9 +79,31 @@ export const fonts = {
   sansBold: 'Montserrat_600SemiBold',
 };
 
+/**
+ * Even, same-height figures. Playfair's own numerals step up and down like lower-case letters, which looks lovely in a
+ * paragraph and untidy in a price.
+ */
+export const lining: TextStyle = { fontVariant: ['lining-nums'] };
+/** As above, and every figure the same width, so columns of money line up. */
+export const tabular: TextStyle = { fontVariant: ['lining-nums', 'tabular-nums'] };
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
-export const radius = { sm: 8, md: 14, lg: 20, pill: 999 };
+export const radius = { sm: 10, md: 16, lg: 22, pill: 999 };
+
+/** Soft shadows, in the brand's dark green rather than grey. */
+export const shadow = {
+  card: '0 1px 2px rgba(31, 42, 34, 0.04), 0 3px 10px rgba(31, 42, 34, 0.04)',
+  hover: '0 2px 4px rgba(31, 42, 34, 0.06), 0 8px 22px rgba(31, 42, 34, 0.09)',
+  float: '0 4px 12px rgba(31, 42, 34, 0.14), 0 16px 40px rgba(31, 42, 34, 0.18)',
+  bar: '0 -2px 14px rgba(31, 42, 34, 0.05)',
+};
+
+/** Behind pop-ups. */
+export const SCRIM = 'rgba(20, 32, 25, 0.46)';
+
+/** From this width (a laptop, or a tablet on its side) the menu moves to the left and pages use more columns. */
+export const WIDE = 1000;
 
 // Soft coat colours used for horse avatars.
 export const coatSwatches: Record<string, string> = {

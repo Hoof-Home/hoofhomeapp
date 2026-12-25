@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { passwordProblem } from './auth';
 import { setUploader } from './images';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE } from './plan';
-import type { NewPerson, Result, Store, YardChoice } from './storeTypes';
+import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { signUpProblem } from './storeTypes';
 import { type Changes, type Positions, type Row, KINDS, diff, fromRows, isEmpty, settingsOf, toRows } from './sync';
 import type { Account, DB, Role } from './types';
@@ -158,7 +158,7 @@ function confirmedUrl(): string {
   return Linking.createURL('/login', { queryParams: { confirmed: '1' } });
 }
 
-export function useRemoteStore(): Store {
+export function useRemoteStore(): BaseStore {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [started, setStarted] = useState(false); // the saved sign-in (if any) has been restored and loaded
   const [bootedFor, setBootedFor] = useState<string | undefined>(); // the account whose yards have loaded
@@ -573,6 +573,7 @@ export function useRemoteStore(): Store {
   const current = db ?? EMPTY;
   const yards = useMemo(() => (db ? [db] : []), [db]);
   const noop = useCallback(() => {}, []);
+  const clearSyncProblem = useCallback(() => setSyncProblem(undefined), []);
 
   return useMemo(
     () => ({
@@ -601,6 +602,7 @@ export function useRemoteStore(): Store {
       mutate,
       resetDemo: noop,
       syncProblem,
+      clearSyncProblem,
     }),
     [
       started,
@@ -625,6 +627,7 @@ export function useRemoteStore(): Store {
       deleteAccount,
       mutate,
       syncProblem,
+      clearSyncProblem,
     ],
   );
 }

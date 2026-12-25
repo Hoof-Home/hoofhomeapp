@@ -1,10 +1,10 @@
-import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
+import { Tip } from '@/components/help';
 import { Diary, agendaFor } from '@/components/shared';
-import { Button, Screen } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
+import { Screen } from '@/components/ui';
 import { on } from '@/data/features';
+import { useMe, useStore } from '@/data/store';
 
 export default function YardDiary() {
   const { db } = useStore();
@@ -12,30 +12,40 @@ export default function YardDiary() {
   // Staff can see the diary; planning lessons, arenas, events and visits stays with the yard owner.
   const staff = me.role === 'staff';
   return (
-    <Screen>
+    <Screen roomy>
       <Tip screen="diary" />
       <Diary
         items={agendaFor(db, { yardView: staff ? 'staff' : 'yard' })}
         onRequests={(date) => router.push({ pathname: '/requests', params: { date } })}
-        actions={
-          staff ? null : (
-            <>
-              {on(db, 'events') && <Button small icon="plus" label="Add event" onPress={() => router.push('/event/edit')} />}
-              {on(db, 'lessons') && (
-                <Button small variant="secondary" icon="user-check" label="Lessons" onPress={() => router.push('/lessons')} />
-              )}
-              {on(db, 'arenas') && (
-                <Button small variant="secondary" icon="clock" label="Arenas" onPress={() => router.push('/booking')} />
-              )}
-              <Button
-                small
-                variant="secondary"
-                icon="tool"
-                label="Add a visit"
-                onPress={() => router.push('/yard-visit')}
-              />
-            </>
-          )
+        add={(date) =>
+          staff
+            ? []
+            : [
+                on(db, 'events') && {
+                  icon: 'flag',
+                  label: 'Yard event',
+                  hint: 'A show, clinic, social or yard day',
+                  onPress: () => router.push({ pathname: '/event/edit', params: { date } }),
+                },
+                {
+                  icon: 'tool',
+                  label: 'Farrier, vet or other visit',
+                  hint: 'Owners can add their own horses to it',
+                  onPress: () => router.push({ pathname: '/yard-visit', params: { date } }),
+                },
+                on(db, 'lessons') && {
+                  icon: 'user-check',
+                  label: 'Lesson times',
+                  hint: 'Offer times for owners to book',
+                  onPress: () => router.push({ pathname: '/lessons', params: { date } }),
+                },
+                on(db, 'arenas') && {
+                  icon: 'clock',
+                  label: 'Arena time',
+                  hint: 'Hired out, maintenance or yard use',
+                  onPress: () => router.push({ pathname: '/booking', params: { date } }),
+                },
+              ]
         }
       />
     </Screen>

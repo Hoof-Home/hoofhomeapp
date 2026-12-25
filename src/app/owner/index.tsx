@@ -1,59 +1,84 @@
-import { Tip } from '@/components/help';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
-import { ClosingBanner } from '@/components/YardData';
-import { BalanceCard, BrandHeader, HorseCard, NoticeTicker, UpcomingList, agendaFor, greeting } from '@/components/shared';
-import { Button, Card, ListItem, Pill, Row, Screen, Section, Small, Spacer } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
-import { balance, careLabel, relativeDay, today } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
-import { Text } from 'react-native';
-import { gapsText, setupGaps } from '@/data/setup';
-import { requestStatusForOwner } from '@/data/requests';
-import { on } from '@/data/features';
 import { Arranged } from '@/components/Arranged';
+import { Tip } from '@/components/help';
+import {
+  BalanceCard,
+  BrandHeader,
+  HorseCard,
+  NoticeTicker,
+  UpcomingList,
+  agendaFor,
+  greeting,
+  requestStatus,
+} from '@/components/shared';
+import { Card, Empty, IconBadge, ListItem, Notice, Pill, Screen, Section, Tiles } from '@/components/ui';
+import { ClosingBanner } from '@/components/YardData';
+import { on } from '@/data/features';
+import { gapsText, setupGaps } from '@/data/setup';
+import { useMe, useStore } from '@/data/store';
+import { balance, careLabel, formatDate, invoiceOutstanding, money, relativeDay, today, withQty } from '@/data/util';
 
+/** Home, for a horse owner: anything that needs them, then their horses, requests, week and account. */
 export default function OwnerHome() {
   const { db } = useStore();
   const me = useMe();
   const horses = db.horses.filter((h) => h.ownerId === me.id);
-  const requests = db.careRequests
-    .filter((r) => r.ownerId === me.id && r.date >= today())
-    .sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1));
+  const horseName = (id: string) => db.horses.find((h) => h.id === id)?.name ?? '';
+  const t = today();
+  // What they've asked for from today on, care and extra services together, soonest first.
+  const requests = [
+    ...(on(db, 'requests') ? db.careRequests : []).map((r) => ({ ...r, what: careLabel(r), service: false })),
+    ...(on(db, 'services') ? db.serviceRequests : []).map((r) => ({
+      ...r,
+      what: withQty(db.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service', r.quantity),
+      service: true,
+    })),
+  ]
+    .filter((r) => r.ownerId === me.id && r.date >= t)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const items = agendaFor(db, { horseIds: horses.map((h) => h.id), ownerId: me.id });
   // New owners: what's left of setting up, until it's done.
   const gaps = me.setupDue ? setupGaps(db, me) : [];
+  // The invoice to pay next, unless they've said it's paid.
+  const due = on(db, 'billing')
+    ? db.invoices
+        .filter((i) => i.ownerId === me.id && i.status === 'Sent' && !i.paidClaim && invoiceOutstanding(db, i) > 0.005)
+        .sort((a, b) => a.due.localeCompare(b.due))[0]
+    : undefined;
+  const late = !!due && due.due < t;
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top']} roomy>
       <Tip screen="home" />
       <BrandHeader
         greeting={greeting(me.name)}
         subtitle={`${db.yard.name} · ${horses.length} ${horses.length === 1 ? 'horse' : 'horses'}`}
-        onAvatar={() => router.push('/profile')}
-        bell={{
-          count: db.notifications.filter((n) => n.userId === me.id && !n.read).length,
-          onPress: () => router.push('/notifications'),
-        }}
       />
 
       <ClosingBanner />
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
 
       {gaps.length > 0 && (
-        <Card tone="saddle" onPress={() => router.push('/setup/horse')} style={{ marginBottom: space.lg }}>
-          <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.saddle }}>
-            {horses.length ? `Finish setting up ${gaps.find((g) => g.horseId)?.label ?? 'your details'}` : 'Add your horse'}
-          </Text>
-          <Small style={{ marginTop: 2 }}>{gapsText(gaps)}</Small>
-          <Spacer h={space.sm} />
-          <Button
-            small
-            icon="arrow-right"
-            label={horses.length ? 'Carry on' : 'Set up your horse'}
-            onPress={() => router.push('/setup/horse')}
-          />
-        </Card>
+        <Notice
+          icon="clipboard"
+          title={horses.length ? `Finish setting up ${gaps.find((g) => g.horseId)?.label ?? 'your details'}` : 'Add your horse'}
+          text={
+            horses.length ? `Still to add: ${gapsText(gaps)}` : `Tell ${db.yard.name} what they need to know. It takes a few minutes.`
+          }
+          action={horses.length ? 'Carry on' : 'Get started'}
+          onPress={() => router.push('/setup/horse')}
+        />
+      )}
+      {due && (
+        <Notice
+          icon="credit-card"
+          tone={late ? 'rose' : 'saddle'}
+          title={`${money(invoiceOutstanding(db, due))} ${late ? 'overdue' : 'to pay'}`}
+          text={`${due.number} · ${late ? 'was due' : 'due'} ${relativeDay(due.due) === 'Today' ? 'today' : formatDate(due.due)}`}
+          onPress={() => router.push(`/invoice/${due.id}`)}
+        />
       )}
 
       <Arranged
@@ -62,49 +87,48 @@ export default function OwnerHome() {
           {
             key: 'actions',
             title: 'Quick actions',
+            place: 'side',
             node: (
-              <Row style={{ flexWrap: 'wrap', marginBottom: space.xl }}>
-                {on(db, 'lessons') && (
-                  <Button small icon="user-check" label="Book a lesson" onPress={() => router.push('/lessons')} />
-                )}
-                {on(db, 'requests') && (
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="home"
-                    label="Tell the yard"
-                    onPress={() => router.push('/care-request')}
-                  />
-                )}
-                {on(db, 'messages') && (
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="message-circle"
-                    label="Message yard"
-                    onPress={() => router.push(`/thread/${me.id}`)}
-                  />
-                )}
-                {on(db, 'services') && (
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="plus"
-                    label="Request a service"
-                    onPress={() => router.push('/service-request')}
-                  />
-                )}
-              </Row>
+              <View style={{ marginBottom: 28 }}>
+                <Tiles
+                  items={[
+                    on(db, 'requests') && { icon: 'home', label: 'Tell the yard', onPress: () => router.push('/care-request') },
+                    on(db, 'lessons') && { icon: 'user-check', label: 'Book a lesson', onPress: () => router.push('/lessons') },
+                    on(db, 'services') && {
+                      icon: 'shopping-bag',
+                      label: 'Request a service',
+                      onPress: () => router.push('/service-request'),
+                    },
+                    on(db, 'messages') && {
+                      icon: 'message-circle',
+                      label: 'Message the yard',
+                      onPress: () => router.push(`/thread/${me.id}`),
+                    },
+                  ]}
+                />
+              </View>
             ),
           },
           {
             key: 'horses',
             title: 'Your horses',
             node: (
-              <Section title="Your horses" action={{ label: horses.length ? 'Add another horse' : 'Add a horse', onPress: () => router.push('/setup/horse?fresh=1') }}>
+              <Section
+                title={horses.length === 1 ? 'Your horse' : 'Your horses'}
+                action={horses.length ? { label: 'Add another', onPress: () => router.push('/setup/horse?fresh=1') } : undefined}
+              >
                 {horses.map((h) => (
                   <HorseCard key={h.id} horse={h} db={db} />
                 ))}
+                {!horses.length && (
+                  <Card>
+                    <Empty
+                      icon="heart"
+                      text="Their feeds, rugs, vaccinations and visits all live here, for you and the yard."
+                      action={{ label: 'Add your horse', icon: 'plus', onPress: () => router.push('/setup/horse?fresh=1') }}
+                    />
+                  </Card>
+                )}
               </Section>
             ),
           },
@@ -112,27 +136,21 @@ export default function OwnerHome() {
             key: 'requests',
             title: 'Your requests',
             node:
-              on(db, 'requests') && requests.length > 0 ? (
-                <Section title="Your requests" action={{ label: 'New', onPress: () => router.push('/care-request') }}>
-                  <Card style={{ paddingVertical: 0 }}>
+              requests.length > 0 ? (
+                <Section
+                  title="Your requests"
+                  action={on(db, 'requests') ? { label: 'New', onPress: () => router.push('/care-request') } : undefined}
+                >
+                  <Card style={{ paddingVertical: 4 }}>
                     {requests.map((r, i) => (
                       <ListItem
                         key={r.id}
                         last={i === requests.length - 1}
-                        title={`${db.horses.find((h) => h.id === r.horseId)?.name ?? ''} · ${relativeDay(r.date)}`}
-                        subtitle={careLabel(r)}
-                        right={
-                          <Pill
-                            tone={
-                              r.status === 'Done'
-                                ? 'moss'
-                                : r.status === 'Not done' || r.status === 'Cancelled'
-                                  ? 'rose'
-                                  : 'saddle'
-                            }
-                            label={requestStatusForOwner(r.status)}
-                          />
-                        }
+                        title={r.what}
+                        subtitle={`${horseName(r.horseId)} · ${relativeDay(r.date)}`}
+                        left={<IconBadge name={r.service ? 'shopping-bag' : 'home'} tone={r.service ? 'saddle' : 'moss'} size={38} />}
+                        right={<Pill {...requestStatus(r.status, true)} />}
+                        onPress={() => router.push({ pathname: '/request', params: { id: r.id } })}
                       />
                     ))}
                   </Card>
@@ -151,6 +169,7 @@ export default function OwnerHome() {
           {
             key: 'account',
             title: 'Your account',
+            place: 'side',
             node: on(db, 'billing') ? (
               <Section title="Your account">
                 <BalanceCard

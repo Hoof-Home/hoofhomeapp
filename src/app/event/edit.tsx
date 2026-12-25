@@ -68,7 +68,7 @@ function EventTypes({ kinds, onClose }: { kinds: string[]; onClose: () => void }
 }
 
 function EditEvent() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, date } = useLocalSearchParams<{ id?: string; date?: string }>();
   const { db, mutate, me } = useStore();
   const existing = db.events.find((e) => e.id === id);
   const kinds = db.yard.eventKinds ?? DEFAULT_EVENT_KINDS;
@@ -78,7 +78,7 @@ function EditEvent() {
         id: uid('e'),
         title: '',
         kind: kinds[0] ?? 'Yard',
-        date: addDays(today(), 7),
+        date: date ?? addDays(today(), 7),
         time: '10:00',
         location: db.yard.name,
         description: '',

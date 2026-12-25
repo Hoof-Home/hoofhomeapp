@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { on } from '@/data/features';
+import { requestStatusForOwner } from '@/data/requests';
 import type { DB, Horse } from '@/data/types';
 import {
   addDays,
@@ -18,57 +20,55 @@ import {
   parseDate,
   relativeDay,
   today,
-  toISODate,
   withQty,
 } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, lining, radius, shadow, space, tabular } from '@/theme';
 
+import { BrandMark, HeaderButtons } from './AppHeader';
+import { MenuButton, type MenuItem } from './MoreMenu';
+import { type Press, eased, pressedStyle } from './press';
+import { Sheet } from './Sheet';
 import {
   Body,
   Card,
+  DayCell,
   Empty,
-  Eyebrow,
+  Figure,
   Heading,
   HorseAvatar,
   Icon,
+  IconBadge,
+  IconButton,
   IconName,
+  LinkText,
   ListItem,
   MonthCalendar,
   Pill,
   Row,
+  Section,
   Small,
+  Strong,
+  LongList,
   Title,
+  dateInWords,
+  styles,
 } from './ui';
-import { on } from '@/data/features';
-import { requestStatusForOwner } from '@/data/requests';
-import { BrandMark, NotificationBell } from './AppHeader';
+import { useWide } from './useWide';
 
 /* ---------- Brand header for the home tabs ---------- */
 
-export function BrandHeader({
-  greeting,
-  subtitle,
-  onAvatar,
-  bell,
-}: {
-  greeting: string;
-  subtitle: string;
-  onAvatar?: () => void;
-  bell?: { count: number; onPress: () => void };
-}) {
+/** The top of the home screens: the brand with notifications and settings, then a greeting. */
+export function BrandHeader({ greeting, subtitle }: { greeting: string; subtitle: string }) {
+  const wide = useWide();
   return (
-    <View style={{ marginBottom: space.xl }}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: space.lg }}>
-        <BrandMark />
-        <Row gap={18}>
-          {bell && <NotificationBell count={bell.count} onPress={bell.onPress} />}
-          {onAvatar && (
-            <Pressable onPress={onAvatar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Settings">
-              <Icon name="settings" color={colors.forestSoft} />
-            </Pressable>
-          )}
+    <View style={{ marginBottom: space.lg }}>
+      {/* On a wide screen the brand and its buttons are in the menu down the side. */}
+      {!wide && (
+        <Row style={{ justifyContent: 'space-between', marginTop: -6, marginBottom: 10, minHeight: 44 }} gap={space.md}>
+          <BrandMark />
+          <HeaderButtons />
         </Row>
-      </Row>
+      )}
       <Title>{greeting}</Title>
       <Body muted>{subtitle}</Body>
     </View>
@@ -81,21 +81,27 @@ export function greeting(name: string): string {
   return `${part}, ${name.split(' ')[0]}`;
 }
 
-/* ---------- Horse card ---------- */
+/* ---------- Horses ---------- */
 
+/** A horse's next booked visit, from today on. */
+export function nextVisit(db: DB, horseId: string) {
+  return db.visits
+    .filter((v) => v.horseId === horseId && !v.done && v.date >= today())
+    .sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+}
+
+/** One horse, with room for a few details. For lists of a handful. */
 export function HorseCard({ horse, db, showOwner }: { horse: Horse; db: DB; showOwner?: boolean }) {
   const stable = db.stables.find((s) => s.id === horse.stableId);
   const owner = db.users.find((u) => u.id === horse.ownerId);
-  const nextVisit = db.visits
-    .filter((v) => v.horseId === horse.id && !v.done && v.date >= today())
-    .sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+  const visit = nextVisit(db, horse.id);
   return (
     <Card onPress={() => router.push(`/horse/${horse.id}`)} style={{ marginBottom: space.md }}>
-      <Row gap={space.md}>
-        <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={56} />
+      <Row gap={14}>
+        <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={60} />
         <View style={{ flex: 1 }}>
           <Heading>{horse.name}</Heading>
-          <Small>{[horse.colour, horse.breed, `${horse.heightHands}hh`].filter(Boolean).join(' · ')}</Small>
+          <Small>{[horse.colour, horse.breed, horse.heightHands && `${horse.heightHands}hh`].filter(Boolean).join(' · ')}</Small>
           {showOwner && owner && <Small>{[owner.name, owner.phone].filter(Boolean).join(' · ')}</Small>}
         </View>
         <Icon name="chevron-right" color={colors.faint} />
@@ -104,9 +110,98 @@ export function HorseCard({ horse, db, showOwner }: { horse: Horse; db: DB; show
         {horse.underVetCare && <Pill tone="rose" icon="plus-circle" label="Under vet care" />}
         <Pill tone="moss" label={`${horse.livery} livery`} />
         {(stable || horseBarn(db, horse)) && <Pill label={stable ? `${stable.block} · ${stable.name}` : horseBarn(db, horse)!} />}
-        {nextVisit && <Pill tone="saddle" label={`${nextVisit.kind} · ${relativeDay(nextVisit.date)}`} />}
+        {visit && <Pill tone="saddle" icon="calendar" label={`${visit.kind} · ${relativeDay(visit.date)}`} />}
       </Row>
     </Card>
+  );
+}
+
+/** One horse on one line, for the long lists a full yard has. */
+export function HorseRow({
+  horse,
+  db,
+  last,
+  vetCare,
+}: {
+  horse: Horse;
+  db: DB;
+  last?: boolean;
+  /** In a list that's all vet care: the vet's note in place of the badge. */
+  vetCare?: boolean;
+}) {
+  const stable = db.stables.find((s) => s.id === horse.stableId);
+  const owner = db.users.find((u) => u.id === horse.ownerId);
+  const visit = nextVisit(db, horse.id);
+  return (
+    <ListItem
+      last={last}
+      onPress={() => router.push(`/horse/${horse.id}`)}
+      title={horse.name}
+      subtitle={[stable?.name ?? horseBarn(db, horse), owner?.name, `${horse.livery} livery`].filter(Boolean).join(' · ')}
+      left={<HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={44} />}
+      note={
+        vetCare
+          ? horse.vetCareNote
+          : visit && visit.date <= addDays(today(), 7)
+            ? `${visit.kind} · ${relativeDay(visit.date)}`
+            : undefined
+      }
+      right={
+        horse.underVetCare && !vetCare ? (
+          <Row gap={6}>
+            <Pill tone="rose" label="Vet care" />
+            <Icon name="chevron-right" color={colors.faint} />
+          </Row>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** Which of someone's horses this is for. Nothing to choose with only one. */
+export function HorsePicker({
+  horses,
+  value,
+  onChange,
+  label = 'Which horse?',
+}: {
+  horses: Horse[];
+  value: string | undefined;
+  onChange: (id: string) => void;
+  label?: string;
+}) {
+  if (horses.length < 2) return null;
+  return (
+    <View style={{ marginBottom: space.lg }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={styles.chipWrap}>
+        {horses.map((h) => {
+          const on = h.id === value;
+          return (
+            <Pressable
+              key={h.id}
+              onPress={() => onChange(h.id)}
+              accessibilityRole="radio"
+              aria-checked={on}
+              accessibilityLabel={h.name}
+              style={({ pressed, hovered }: Press) => [
+                styles.chip,
+                eased,
+                { minHeight: 44, paddingLeft: 6, paddingRight: 16, gap: 9 },
+                hovered && !on && { borderColor: colors.taupe },
+                on && { backgroundColor: colors.moss, borderColor: colors.forest },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <HorseAvatar name={h.name} colour={h.colour} photo={h.photo} size={32} />
+              <Text style={{ fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 14.5, color: colors.ink }}>
+                {h.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -121,8 +216,8 @@ export function Noticeboard({ db, limit }: { db: DB; limit?: number }) {
       {shown.map((u) => (
         <Card key={u.id} tone={u.pinned ? 'saddle' : 'paper'} style={{ marginBottom: space.sm }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink, flex: 1 }}>{u.title}</Text>
-            {u.pinned && <Icon name="bookmark" size={14} color={colors.saddle} />}
+            <Strong style={{ flex: 1 }}>{u.title}</Strong>
+            {u.pinned && <Icon name="bookmark" size={15} color={colors.saddle} />}
           </Row>
           <Small style={{ marginBottom: 6 }}>{relativeDay(u.date)}</Small>
           <Body>{u.body}</Body>
@@ -141,6 +236,10 @@ export type AgendaItem = {
   icon: IconName;
   title: string;
   subtitle: string;
+  /** "10:00" or "10:00–13:00": shown on its own so a day reads like a timetable. */
+  time?: string;
+  /** Where a request has got to. */
+  status?: { label: string; tone: 'moss' | 'saddle' | 'rose' };
   tone: 'moss' | 'saddle' | 'rose' | 'oat' | 'forest';
   onPress?: () => void;
   /** Owner requests show in their own 'Requests' list under each day. */
@@ -169,7 +268,8 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
                 ? 'flag'
                 : 'calendar',
       title: e.title,
-      subtitle: [e.kind, eventTime(e), e.arena, e.location !== e.arena ? e.location : undefined].filter(Boolean).join(' · '),
+      time: eventTime(e) || undefined,
+      subtitle: [e.kind, e.arena, e.location !== e.arena ? e.location : undefined].filter(Boolean).join(' · '),
       tone: 'saddle',
       onPress: () => router.push(`/event/${e.id}`),
     });
@@ -192,7 +292,8 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       sortKey: yv.time ?? '00:00',
       icon: yv.kind === 'Vet' ? 'plus-circle' : yv.kind === 'Farrier' ? 'tool' : 'activity',
       title: `${yv.kind} at the yard`,
-      subtitle: [yv.time, yv.practitioner !== yv.kind ? yv.practitioner : undefined, who].filter(Boolean).join(' · '),
+      time: yv.time || undefined,
+      subtitle: [yv.practitioner !== yv.kind ? yv.practitioner : undefined, who].filter(Boolean).join(' · '),
       tone: yv.kind === 'Vet' ? 'rose' : 'moss',
       onPress: () => router.push({ pathname: '/yard-visit', params: { id: yv.id } }),
     });
@@ -206,9 +307,8 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       sortKey: v.time ?? '00:00',
       icon: v.kind === 'Vet' ? 'plus-circle' : v.kind === 'Farrier' ? 'tool' : 'activity',
       title: `${v.kind} · ${horseName(v.horseId) ?? ''}`,
-      subtitle: [v.time, v.practitioner, v.done ? 'Done' : undefined, v.paymentProof ? 'Paid ✓' : undefined]
-        .filter(Boolean)
-        .join(' · '),
+      time: v.time || undefined,
+      subtitle: [v.practitioner, v.done ? 'Done' : undefined, v.paymentProof ? 'Paid ✓' : undefined].filter(Boolean).join(' · '),
       tone: v.kind === 'Vet' ? 'rose' : 'moss',
       onPress: () => router.push({ pathname: '/visit', params: { id: v.id } }),
     });
@@ -218,7 +318,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
   const blocks = [...(on(db, 'arenas') ? db.bookings : [])].sort((a, b) =>
     a.arena + a.date + String(a.hour).padStart(2, '0') < b.arena + b.date + String(b.hour).padStart(2, '0') ? -1 : 1,
   );
-  for (let i = 0; i < blocks.length; ) {
+  for (let i = 0; i < blocks.length;) {
     const first = blocks[i];
     let end = first.hour + 1;
     let j = i + 1;
@@ -237,7 +337,8 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       date: first.date,
       sortKey: hourLabel(first.hour),
       icon: 'clock',
-      title: `${first.arena} · ${hourLabel(first.hour)}–${hourLabel(end)}`,
+      title: first.arena,
+      time: `${hourLabel(first.hour)}–${hourLabel(end)}`,
       subtitle: opts.ownerId ? `Unavailable · ${first.note ?? 'Yard use'}` : (first.note ?? 'Blocked'),
       tone: 'oat',
       onPress: canManage
@@ -255,7 +356,8 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       date: l.date,
       sortKey: l.time,
       icon: 'user-check',
-      title: `Lesson · ${lessonLabel(l.time, l.minutes)}${l.booking?.style ? ` · ${l.booking.style}` : ''}`,
+      title: l.booking?.style ? `${l.booking.style} lesson` : 'Lesson',
+      time: lessonLabel(l.time, l.minutes),
       subtitle: [opts.ownerId ? db.yard.instructor : who, horseName(l.booking.horseId)].filter(Boolean).join(' · '),
       tone: 'forest',
       onPress: opts.yardView === 'staff' ? undefined : () => router.push({ pathname: '/lessons', params: { date: l.date } }),
@@ -281,17 +383,12 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
-        r.status === 'Cancelled' && r.reason
-          ? `Cancelled: ${r.reason}`
-          : opts.ownerId
-            ? requestStatusForOwner(r.status)
-            : r.status === 'Sent'
-              ? 'New'
-              : r.status,
+        r.status === 'Cancelled' && r.reason ? r.reason : undefined,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,
       ]
         .filter(Boolean)
         .join(' · '),
+      status: requestStatus(r.status, !!opts.ownerId),
       tone: r.status === 'Done' ? 'moss' : r.status === 'Not done' || r.status === 'Cancelled' ? 'rose' : 'saddle',
       onPress: requestPress(r.id),
       group: 'requests',
@@ -311,12 +408,13 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
         opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
-        r.status === 'Cancelled' && r.reason ? `Cancelled: ${r.reason}` : r.status,
+        r.status === 'Cancelled' && r.reason ? r.reason : undefined,
         r.notes,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,
       ]
         .filter(Boolean)
         .join(' · '),
+      status: requestStatus(r.status, !!opts.ownerId),
       tone: r.status === 'Done' ? 'moss' : r.status === 'Cancelled' || r.status === 'Not done' ? 'rose' : 'saddle',
       onPress: requestPress(r.id),
       group: 'requests',
@@ -325,12 +423,35 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
   return items.sort((a, b) => (a.date + a.sortKey < b.date + b.sortKey ? -1 : 1));
 }
 
+/** Where a request has got to, in the words of whoever's looking: an owner's is Pending until the yard accepts it. */
+export function requestStatus(status: string, forOwner: boolean): NonNullable<AgendaItem['status']> {
+  const label = forOwner
+    ? requestStatusForOwner(status)
+    : status === 'Sent' || status === 'Requested'
+      ? 'New'
+      : status === 'Confirmed' || status === 'Accepted'
+        ? 'To do'
+        : status;
+  return {
+    label,
+    tone:
+      status === 'Done' || (forOwner && label === 'Accepted')
+        ? 'moss'
+        : status === 'Not done' || status === 'Cancelled'
+          ? 'rose'
+          : 'saddle',
+  };
+}
+
 export function AgendaList({ items, empty = 'Nothing planned.' }: { items: AgendaItem[]; empty?: string }) {
-  if (!items.length) return <Empty icon="sun" text={empty} />;
-  const toneBg = { moss: colors.moss, saddle: colors.saddleSoft, rose: colors.roseSoft, oat: colors.oat, forest: colors.forest };
-  const toneFg = { moss: colors.forest, saddle: colors.saddle, rose: colors.rose, oat: colors.muted, forest: colors.cream };
+  if (!items.length)
+    return (
+      <Card>
+        <Empty icon="sun" text={empty} />
+      </Card>
+    );
   return (
-    <Card style={{ paddingVertical: 0 }}>
+    <Card style={{ paddingVertical: 4 }}>
       {items.map((it, i) => (
         <ListItem
           key={it.id}
@@ -338,19 +459,13 @@ export function AgendaList({ items, empty = 'Nothing planned.' }: { items: Agend
           title={it.title}
           subtitle={it.subtitle}
           onPress={it.onPress}
-          left={
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: toneBg[it.tone],
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name={it.icon} size={16} color={toneFg[it.tone]} />
-            </View>
+          left={<IconBadge name={it.icon} tone={it.tone} size={38} />}
+          right={
+            it.status ? (
+              <Pill tone={it.status.tone} label={it.status.label} />
+            ) : it.time ? (
+              <Text style={[{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.forest }, tabular]}>{it.time}</Text>
+            ) : undefined
           }
         />
       ))}
@@ -371,7 +486,12 @@ export function UpcomingList({
   const t = today();
   const end = addDays(t, days);
   const upcoming = items.filter((i) => !i.group && i.date >= t && i.date <= end);
-  if (!upcoming.length) return <Empty icon="sun" text={empty} />;
+  if (!upcoming.length)
+    return (
+      <Card>
+        <Empty icon="sun" text={empty} />
+      </Card>
+    );
   const groups = upcoming.reduce<Record<string, AgendaItem[]>>((acc, it) => {
     (acc[it.date] ||= []).push(it);
     return acc;
@@ -381,12 +501,26 @@ export function UpcomingList({
       {Object.keys(groups)
         .sort()
         .map((d) => (
-          <View key={d} style={{ marginBottom: space.md }}>
-            <Small style={{ marginBottom: 6, fontFamily: fonts.sansMedium }}>{relativeDay(d)}</Small>
+          <View key={d} style={{ marginBottom: 14 }}>
+            <DayTitle date={d} />
             <AgendaList items={groups[d]} />
           </View>
         ))}
     </>
+  );
+}
+
+/** "Today" or "Tomorrow" with the date beside it, or just the date. */
+export function DayTitle({ date, style }: { date: string; style?: object }) {
+  const near = relativeDay(date);
+  const full = formatDate(date);
+  return (
+    <Row gap={7} style={[{ marginBottom: 7, alignItems: 'baseline' }, style]}>
+      <Text style={{ fontFamily: fonts.sansBold, fontSize: 13.5, color: date === today() ? colors.forest : colors.ink }}>
+        {near}
+      </Text>
+      {near !== full && <Small>{full}</Small>}
+    </Row>
   );
 }
 
@@ -398,16 +532,20 @@ export function WeekCalendar({
   selected,
   onSelect,
   marked,
+  month = false,
 }: {
   selected: string;
   onSelect: (d: string) => void;
   marked: Record<string, string[]>;
+  /** Always the whole month, where there's room for it. */
+  month?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const sel = parseDate(selected);
   const monday = addDays(selected, -((sel.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const t = today();
+  if (month) return <MonthCalendar selected={selected} onSelect={onSelect} marked={marked} />;
   if (open)
     return (
       <View>
@@ -419,84 +557,55 @@ export function WeekCalendar({
           }}
           marked={marked}
         />
-        <Pressable
-          onPress={() => setOpen(false)}
-          accessibilityRole="button"
-          hitSlop={8}
-          style={{ alignSelf: 'center', marginTop: 6 }}
-        >
-          <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>Show one week</Small>
-        </Pressable>
+        <LinkText label="Show one week" onPress={() => setOpen(false)} style={{ alignSelf: 'center', marginTop: 8 }} />
       </View>
     );
   return (
-    <Card style={{ padding: space.md }}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
+    <Card style={{ padding: space.md, paddingBottom: 6 }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+        <IconButton name="chevron-left" label="Previous week" onPress={() => onSelect(addDays(selected, -7))} />
         <Pressable
-          onPress={() => onSelect(addDays(selected, -7))}
-          hitSlop={10}
-          style={{ padding: 6 }}
-          accessibilityLabel="Previous week"
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${MONTHS_LONG[sel.getMonth()]} ${sel.getFullYear()}. Show the whole month`}
+          hitSlop={8}
+          style={({ pressed }) => pressed && { opacity: 0.6 }}
         >
-          <Icon name="chevron-left" color={colors.forest} />
-        </Pressable>
-        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Open month view" hitSlop={8}>
           <Row gap={6}>
             <Heading>
               {MONTHS_LONG[sel.getMonth()]} {sel.getFullYear()}
             </Heading>
-            <Icon name="chevron-down" size={18} color={colors.forest} />
+            <Icon name="chevron-down" size={18} color={colors.saddle} />
           </Row>
         </Pressable>
-        <Pressable
-          onPress={() => onSelect(addDays(selected, 7))}
-          hitSlop={10}
-          style={{ padding: 6 }}
-          accessibilityLabel="Next week"
-        >
-          <Icon name="chevron-right" color={colors.forest} />
-        </Pressable>
+        <IconButton name="chevron-right" label="Next week" onPress={() => onSelect(addDays(selected, 7))} />
       </Row>
+      <View style={{ flexDirection: 'row' }} aria-hidden>
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+          <Text key={i} style={styles.weekday}>
+            {d}
+          </Text>
+        ))}
+      </View>
       <View style={{ flexDirection: 'row' }}>
-        {week.map((d, i) => {
-          const isSel = d === selected;
-          return (
-            <Pressable key={d} onPress={() => onSelect(d)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
-              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11, color: colors.faint }}>
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}
-              </Text>
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  marginTop: 4,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isSel ? colors.forest : 'transparent',
-                  borderWidth: d === t && !isSel ? 1 : 0,
-                  borderColor: colors.forest,
-                }}
-              >
-                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: isSel ? colors.cream : colors.ink }}>
-                  {parseDate(d).getDate()}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 2, height: 6, marginTop: 2 }}>
-                {(marked[d] ?? []).slice(0, 3).map((col, j) => (
-                  <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
+        {week.map((d) => (
+          <DayCell
+            key={d}
+            date={d}
+            selected={d === selected}
+            today={d === t}
+            dots={marked[d]}
+            onPress={onSelect}
+            width={`${100 / 7}%`}
+          />
+        ))}
       </View>
     </Card>
   );
 }
 
 export function markedDays(items: AgendaItem[]): Record<string, string[]> {
-  const col = { moss: colors.forestSoft, saddle: colors.saddle, rose: colors.rose, oat: colors.faint, forest: colors.forest };
+  const col = { moss: colors.forestSoft, saddle: colors.saddle, rose: colors.rose, oat: colors.taupe, forest: colors.forest };
   const out: Record<string, string[]> = {};
   for (const it of items) {
     const arr = (out[it.date] ||= []);
@@ -508,56 +617,78 @@ export function markedDays(items: AgendaItem[]): Record<string, string[]> {
 /** The diary tab for both roles: calendar, the chosen day's plan, and actions. */
 export function Diary({
   items,
-  actions,
+  add,
   onRequests,
   upcoming,
 }: {
   items: AgendaItem[];
-  actions: React.ReactNode;
+  /** What can be put in the diary on the chosen day. */
+  add: (day: string) => (MenuItem | false)[];
   /** Shows every booking from today on in a list under the day (horse owners). */
   upcoming?: boolean;
   /** Opens the day's request list (yard owner and staff). */
   onRequests?: (day: string) => void;
 }) {
   const [day, setDay] = useState(today());
+  const wide = useWide();
   const marked = useMemo(() => markedDays(items), [items]);
   const dayItems = items.filter((i) => i.date === day && !i.group);
   const dayRequests = items.filter((i) => i.date === day && i.group === 'requests');
-  return (
+  const tones = new Set(items.map((i) => i.tone));
+
+  const calendar = (
     <>
-      <WeekCalendar selected={day} onSelect={setDay} marked={marked} />
-      <Row style={{ marginTop: space.md, marginBottom: space.lg, flexWrap: 'wrap' }}>{actions}</Row>
-      <Eyebrow style={{ marginBottom: space.sm }}>
-        {relativeDay(day) === formatDate(day) ? formatDate(day) : `${relativeDay(day)} · ${formatDate(day)}`}
-      </Eyebrow>
+      <WeekCalendar selected={day} onSelect={setDay} marked={marked} month={wide} />
+      <Row style={{ marginTop: 10, marginBottom: 22, flexWrap: 'wrap', justifyContent: 'center' }} gap={12}>
+        {tones.has('saddle') && <Legend colour={colors.saddle} label="Yard" />}
+        {tones.has('rose') && <Legend colour={colors.rose} label="Vet" />}
+        {tones.has('moss') && <Legend colour={colors.forestSoft} label="Farrier & care" />}
+        {tones.has('forest') && <Legend colour={colors.forest} label="Lessons" />}
+        {tones.has('oat') && <Legend colour={colors.taupe} label="Arena" />}
+      </Row>
+    </>
+  );
+  const plan = (
+    <>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 10, minHeight: 40 }}>
+        <Row gap={8} style={{ alignItems: 'baseline', flexShrink: 1 }}>
+          <Heading>{relativeDay(day)}</Heading>
+          {relativeDay(day) !== formatDate(day) && <Small>{formatDate(day)}</Small>}
+        </Row>
+        <Row gap={space.md}>
+          {day !== today() && <LinkText label="Today" onPress={() => setDay(today())} />}
+          <MenuButton icon="plus" label="Add" title="Add to the diary" note={dateInWords(day)} items={add(day)} />
+        </Row>
+      </Row>
       <AgendaList items={dayItems} empty="Nothing in the diary for this day." />
       {dayRequests.length > 0 && (
-        <>
-          <Row style={{ marginTop: space.lg, marginBottom: space.sm, justifyContent: 'space-between' }}>
-            <Eyebrow>{`Requests · ${dayRequests.length}`}</Eyebrow>
-            {onRequests && (
-              <Pressable onPress={() => onRequests(day)} accessibilityRole="button" hitSlop={8}>
-                <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>Tick off & add notes</Small>
-              </Pressable>
-            )}
-          </Row>
+        <Section
+          title="Requests"
+          action={onRequests && { label: 'Tick off & add notes', onPress: () => onRequests(day) }}
+          style={{ marginTop: space.xl }}
+        >
           <AgendaList items={dayRequests} />
-        </>
+        </Section>
       )}
       {upcoming && (
-        <>
-          <Eyebrow style={{ marginTop: space.xl, marginBottom: space.sm }}>Coming up</Eyebrow>
+        <Section title="Coming up" style={{ marginTop: space.xl }}>
           {/* Bookings only: lessons, visits and yard events. Arena closures stay on the calendar. */}
           <UpcomingList items={items.filter((i) => !i.id.startsWith('b-'))} days={366} empty="No bookings coming up." />
-        </>
+        </Section>
       )}
-      <Row style={{ marginTop: space.md, flexWrap: 'wrap' }} gap={12}>
-        <Legend colour={colors.saddle} label="Yard events" />
-        <Legend colour={colors.rose} label="Vet" />
-        <Legend colour={colors.forestSoft} label="Farrier, physio & more" />
-        <Legend colour={colors.forest} label="Lessons" />
-        <Legend colour={colors.faint} label="Arena" />
+    </>
+  );
+  if (wide)
+    return (
+      <Row gap={32} style={{ alignItems: 'flex-start' }}>
+        <View style={{ width: 400 }}>{calendar}</View>
+        <View style={{ flex: 1 }}>{plan}</View>
       </Row>
+    );
+  return (
+    <>
+      {calendar}
+      {plan}
     </>
   );
 }
@@ -566,7 +697,7 @@ function Legend({ colour, label }: { colour: string; label: string }) {
   return (
     <Row gap={6}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colour }} />
-      <Small>{label}</Small>
+      <Small style={{ fontSize: 12 }}>{label}</Small>
     </Row>
   );
 }
@@ -587,7 +718,13 @@ export function DayStrip({
   markLabel?: string;
 }) {
   const [month, setMonth] = useState(false);
-  const list = Array.from({ length: days }, (_, i) => addDays(today(), i));
+  // There's no swiping with a mouse, so on a wide screen arrows step through a week at a time.
+  const wide = useWide();
+  const [from, setFrom] = useState(0);
+  const list = Array.from({ length: wide ? 11 : days }, (_, i) => addDays(today(), (wide ? from : 0) + i));
+  // A day chosen from the month that isn't in the strip goes at whichever end it belongs.
+  if (value < list[0]) list.unshift(value);
+  else if (value > list[list.length - 1]) list.push(value);
   const dots = Object.fromEntries(
     Object.entries(marked)
       .filter(([, n]) => n > 0)
@@ -596,37 +733,44 @@ export function DayStrip({
   return (
     <>
       <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-        <Small style={{ fontFamily: fonts.sansMedium }}>
+        <Heading>
           {MONTHS_LONG[parseDate(value).getMonth()]} {parseDate(value).getFullYear()}
-        </Small>
-        <Pressable onPress={() => setMonth(true)} accessibilityRole="button" hitSlop={8}>
-          <Row gap={4}>
-            <Icon name="calendar" size={14} color={colors.saddle} />
-            <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>Month view</Small>
-          </Row>
-        </Pressable>
+        </Heading>
+        <Row gap={2}>
+          <LinkText
+            icon="calendar"
+            label="Month view"
+            onPress={() => setMonth(true)}
+            style={{ marginRight: wide ? space.sm : 0 }}
+          />
+          {wide && (
+            <>
+              <IconButton
+                name="chevron-left"
+                label="Earlier days"
+                disabled={from <= 0}
+                onPress={() => setFrom(Math.max(0, from - 7))}
+              />
+              <IconButton name="chevron-right" label="Later days" onPress={() => setFrom(from + 7)} />
+            </>
+          )}
+        </Row>
       </Row>
-      <Modal transparent visible={month} animationType="fade" onRequestClose={() => setMonth(false)}>
-        <Pressable
-          onPress={() => setMonth(false)}
-          style={{ flex: 1, backgroundColor: 'rgba(27,53,38,0.45)', justifyContent: 'center', padding: space.lg }}
-        >
-          <Pressable style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-            <MonthCalendar
-              selected={value}
-              onSelect={(d) => {
-                onChange(d);
-                setMonth(false);
-              }}
-              marked={dots}
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <Sheet visible={month} onClose={() => setMonth(false)} title="Pick a day">
+        <MonthCalendar
+          plain
+          selected={value}
+          onSelect={(d) => {
+            onChange(d);
+            setMonth(false);
+          }}
+          marked={dots}
+        />
+      </Sheet>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }}
+        contentContainerStyle={{ gap: space.sm, paddingBottom: space.md, paddingTop: 2, paddingHorizontal: 1 }}
       >
         {list.map((d) => {
           const sel = d === value;
@@ -635,24 +779,40 @@ export function DayStrip({
             <Pressable
               key={d}
               onPress={() => onChange(d)}
-              style={{
-                width: 56,
-                paddingVertical: 8,
-                alignItems: 'center',
-                borderRadius: radius.md,
-                backgroundColor: sel ? colors.forest : colors.paper,
-                borderWidth: 0.5,
-                borderColor: sel ? colors.forest : colors.stone,
-              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${formatDate(d)}${n ? `, ${n} ${markLabel}` : ''}`}
+              accessibilityState={{ selected: sel }}
+              style={({ pressed, hovered }: Press) => [
+                {
+                  width: 58,
+                  paddingVertical: 9,
+                  alignItems: 'center',
+                  borderRadius: radius.md,
+                  backgroundColor: sel ? colors.forest : colors.paper,
+                  borderWidth: 1,
+                  borderColor: sel ? colors.forest : '#EADFCF',
+                  boxShadow: shadow.card,
+                },
+                eased,
+                hovered && !sel && { borderColor: colors.taupe },
+                pressed && pressedStyle,
+              ]}
             >
-              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11, color: sel ? colors.cream : colors.muted }}>
-                {formatDate(d).split(' ')[0]}
+              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 11.5, color: sel ? colors.cream : colors.muted }}>
+                {d === today() ? 'Today' : formatDate(d).split(' ')[0]}
               </Text>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: sel ? colors.cream : colors.ink }}>
+              <Text
+                style={[
+                  { fontFamily: fonts.serif, fontSize: 21, lineHeight: 28, color: sel ? colors.cream : colors.ink },
+                  lining,
+                ]}
+              >
                 {parseDate(d).getDate()}
               </Text>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, color: sel ? colors.cream : colors.saddle, height: 13 }}>
-                {n ? `${n} ${markLabel}` : ''}
+              <Text
+                style={{ fontFamily: fonts.sansBold, fontSize: 10.5, lineHeight: 14, color: sel ? colors.cream : colors.saddle }}
+              >
+                {n ? `${n} ${markLabel}` : ' '}
               </Text>
             </Pressable>
           );
@@ -664,85 +824,107 @@ export function DayStrip({
 
 /* ---------- Running tally ---------- */
 
-export function BalanceCard({ amount, label, onPress }: { amount: number; label: string; onPress?: () => void }) {
+export function BalanceCard({
+  amount,
+  label,
+  note,
+  onPress,
+  children,
+}: {
+  amount: number;
+  label: string;
+  /** In place of the usual line under the amount. */
+  note?: string;
+  onPress?: () => void;
+  children?: React.ReactNode;
+}) {
   const owed = amount > 0.005;
   return (
-    <Card tone="forest" onPress={onPress}>
-      <Eyebrow style={{ color: colors.cream, opacity: 0.8 }}>{label}</Eyebrow>
-      <Text style={{ fontFamily: fonts.serif, fontSize: 40, color: colors.cream, marginTop: 4 }}>{money(amount)}</Text>
-      <Small style={{ color: colors.cream, opacity: 0.8 }}>
-        {owed ? 'Outstanding balance' : amount < -0.005 ? 'In credit' : 'All settled — thank you'}
-      </Small>
+    <Card tone="forest" onPress={onPress} style={{ paddingVertical: 20, paddingHorizontal: 20 }}>
+      <Row gap={space.md}>
+        <View style={{ flex: 1 }}>
+          <Small style={{ color: colors.cream, opacity: 0.85 }}>{label}</Small>
+          <Figure size={38} color={colors.cream}>
+            {money(amount)}
+          </Figure>
+          <Small style={{ color: colors.cream, opacity: 0.85, marginTop: 2 }}>
+            {note ?? (owed ? 'Outstanding balance' : amount < -0.005 ? 'In credit' : 'All settled, thank you')}
+          </Small>
+        </View>
+        {onPress && <Icon name="chevron-right" size={22} color={colors.cream} />}
+      </Row>
+      {children}
     </Card>
   );
 }
 
 export function LedgerList({ db, ownerId }: { db: DB; ownerId: string }) {
   const rows = ledger(db, ownerId).reverse();
-  if (!rows.length) return <Empty icon="file-text" text="No invoices or payments yet." />;
+  if (!rows.length)
+    return (
+      <Card>
+        <Empty icon="file-text" text="No invoices or payments yet." />
+      </Card>
+    );
   return (
-    <Card style={{ paddingVertical: 0 }}>
-      {rows.map((r, i) => (
-        <Pressable
-          key={r.id}
+    <LongList
+      items={rows}
+      row={(r, last) => (
+        <ListItem
+          last={last}
+          title={r.label}
+          subtitle={formatDate(r.date, { year: true })}
           onPress={r.kind === 'invoice' ? () => router.push(`/invoice/${r.refId}`) : undefined}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: space.md,
-            gap: space.md,
-            borderBottomWidth: i === rows.length - 1 ? 0 : 0.5,
-            borderBottomColor: colors.stone,
-          }}
-        >
-          <Icon
-            name={r.kind === 'invoice' ? 'file-text' : 'check-circle'}
-            color={r.kind === 'invoice' ? colors.saddle : colors.forestSoft}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink }}>{r.label}</Text>
-            <Small>{formatDate(r.date, { year: true })}</Small>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: r.amount < 0 ? colors.forestSoft : colors.ink }}>
-              {r.amount < 0 ? `− ${money(-r.amount)}` : money(r.amount)}
-            </Text>
-            <Small>Balance {money(r.balance)}</Small>
-          </View>
-        </Pressable>
-      ))}
-    </Card>
+          left={
+            <IconBadge
+              name={r.kind === 'invoice' ? 'file-text' : 'check'}
+              tone={r.kind === 'invoice' ? 'saddle' : 'moss'}
+              size={38}
+            />
+          }
+          right={
+            <View style={{ alignItems: 'flex-end' }}>
+              <Strong style={[tabular, { color: r.amount < 0 ? colors.forest : colors.ink }]}>
+                {r.amount < 0 ? `− ${money(-r.amount)}` : money(r.amount)}
+              </Strong>
+              <Small style={tabular}>Balance {money(r.balance)}</Small>
+            </View>
+          }
+        />
+      )}
+    />
   );
 }
 
-export const statBoxStyle = {
-  flex: 1,
-  backgroundColor: colors.paper,
-  borderRadius: radius.md,
-  borderWidth: 0.5,
-  borderColor: colors.stone,
-  padding: space.md,
-} as const;
-
+/** One number that matters, and a tap to what's behind it. */
 export function Stat({
   value,
   label,
   onPress,
   alert,
+  icon,
 }: {
   value: string | number;
   label: string;
   onPress?: () => void;
   alert?: boolean;
+  icon?: IconName;
 }) {
   return (
-    <Pressable
+    <Card
       onPress={onPress}
-      style={[statBoxStyle, alert && { backgroundColor: colors.roseSoft, borderColor: colors.roseSoft }]}
+      tone={alert ? 'rose' : 'paper'}
+      label={`${label}: ${value}`}
+      style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14 }}
     >
-      <Text style={{ fontFamily: fonts.serif, fontSize: 30, color: alert ? colors.rose : colors.forest }}>{value}</Text>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Figure size={28} color={alert ? colors.rose : colors.forest}>
+          {value}
+        </Figure>
+        {icon && <Icon name={icon} size={17} color={alert ? colors.rose : colors.taupe} />}
+      </Row>
       <Small>{label}</Small>
-    </Pressable>
+    </Card>
   );
 }
 
@@ -766,29 +948,43 @@ export function NoticeTicker({ db }: { db: DB }) {
       onPress={() => router.push('/noticeboard')}
       accessibilityRole="link"
       accessibilityLabel={`Noticeboard: ${u.title}. Open the noticeboard`}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.sm,
-        paddingVertical: 8,
-        paddingHorizontal: space.md,
-        marginBottom: space.lg,
-        borderRadius: 999,
-        backgroundColor: colors.saddleSoft,
-        opacity: pressed ? 0.8 : 1,
-      })}
+      style={({ pressed, hovered }: Press) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.sm,
+          minHeight: 40,
+          paddingHorizontal: 14,
+          marginBottom: space.lg,
+          borderRadius: radius.pill,
+          backgroundColor: colors.saddleSoft,
+        },
+        eased,
+        hovered && { opacity: 0.88 },
+        pressed && pressedStyle,
+      ]}
     >
-      <Icon name={u.pinned ? 'bookmark' : 'clipboard'} size={14} color={colors.saddle} />
-      <Text style={{ fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 1.4, color: colors.saddle }}>NOTICE</Text>
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink }}>
+      <Icon name={u.pinned ? 'bookmark' : 'clipboard'} size={15} color={colors.saddle} />
+      <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 13.5, color: colors.ink }}>
         {u.title}
       </Text>
       {items.length > 1 && (
-        <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.muted }}>
-          {(i % items.length) + 1}/{items.length}
-        </Text>
+        <Row gap={4}>
+          {items.map((x, j) => (
+            <View
+              key={x.id}
+              style={{
+                width: 5,
+                height: 5,
+                borderRadius: 3,
+                backgroundColor: colors.saddle,
+                opacity: j === i % items.length ? 1 : 0.28,
+              }}
+            />
+          ))}
+        </Row>
       )}
-      <Icon name="chevron-right" size={14} color={colors.saddle} />
+      <Icon name="chevron-right" size={16} color={colors.saddle} />
     </Pressable>
   );
 }

@@ -41,7 +41,7 @@ function linkedVisits(d: DB, id: string) {
  * horses; horse owners (and the yard owner, for their own horses) then add the horses that need seeing.
  */
 function YardVisitScreen() {
-  const { id, edit } = useLocalSearchParams<{ id?: string; edit?: string }>();
+  const { id, edit, date } = useLocalSearchParams<{ id?: string; edit?: string; date?: string }>();
   const { db } = useStore();
   const yv = id ? (db.yardVisits ?? []).find((x) => x.id === id) : undefined;
   if (id && !yv)
@@ -51,18 +51,18 @@ function YardVisitScreen() {
         <Empty icon="calendar" text="This visit isn't in the diary any more." />
       </Screen>
     );
-  if (!yv || edit) return <VisitForm existing={yv} />;
+  if (!yv || edit) return <VisitForm existing={yv} day={date} />;
   return <VisitDetails yv={yv} />;
 }
 
 /* ---------- Adding or changing a visit (yard owner) ---------- */
 
-function VisitForm({ existing }: { existing?: YardVisit }) {
+function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
   const { mutate } = useStore();
   const me = useMe();
   const [kind, setKind] = useState<VisitKind>(existing?.kind ?? 'Farrier');
   const [practitioner, setPractitioner] = useState(existing?.practitioner === existing?.kind ? '' : (existing?.practitioner ?? ''));
-  const [date, setDate] = useState(existing?.date ?? addDays(today(), 1));
+  const [date, setDate] = useState(existing?.date ?? day ?? addDays(today(), 1));
   const [time, setTime] = useState(existing?.time ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
 

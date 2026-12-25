@@ -5,13 +5,18 @@ import { Stack } from 'expo-router';
 
 import { AppHeader } from '@/components/AppHeader';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Image, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomBar } from '@/components/BottomBar';
 import { CookieBanner } from '@/components/CookieBanner';
 import { NotificationHost } from '@/components/NotificationHost';
+import { SaveProblem } from '@/components/SaveProblem';
+import { SideBar } from '@/components/SideBar';
+import { ToastHost } from '@/components/Toast';
+import { TourBar } from '@/components/TourBar';
 import { ConfirmHost } from '@/components/ui';
+import { useWide } from '@/components/useWide';
 import { StoreProvider, useStore } from '@/data/store';
 import { colors, fonts } from '@/theme';
 
@@ -19,12 +24,32 @@ function Gate({ children }: { children: React.ReactNode }) {
   const { ready } = useStore();
   if (!ready) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.linen }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 22, backgroundColor: colors.linen }}>
+        <Image source={require('../../assets/mark-forest.png')} style={{ width: 64, height: 64 }} resizeMode="contain" />
         <ActivityIndicator color={colors.forest} />
       </View>
     );
   }
   return <>{children}</>;
+}
+
+/** The pages, with the menu along the bottom on a phone and down the side where there's room. */
+function Shell() {
+  const wide = useWide();
+  return (
+    <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: colors.linen }}>
+      {wide ? <SideBar /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1 }}>
+          <AppStack />
+          <ToastHost />
+        </View>
+        <SaveProblem />
+        <TourBar />
+      </View>
+      {wide ? null : <BottomBar />}
+    </View>
+  );
 }
 
 export default function RootLayout() {
@@ -42,12 +67,7 @@ export default function RootLayout() {
       <StoreProvider>
         <StatusBar style="dark" />
         <Gate>
-          <View style={{ flex: 1, backgroundColor: colors.linen }}>
-            <View style={{ flex: 1 }}>
-              <AppStack />
-            </View>
-            <BottomBar />
-          </View>
+          <Shell />
           <ConfirmHost />
           <NotificationHost />
           <CookieBanner />
@@ -112,11 +132,12 @@ function AppStack() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="signup" options={{ title: 'Create an account' }} />
-      <Stack.Screen name="login" options={{ title: 'Log in' }} />
+      {/* These draw their own headers (components/FrontDoor.tsx), as does joining a first yard. */}
+      <Stack.Screen name="signup" options={{ title: 'Create an account', headerShown: false }} />
+      <Stack.Screen name="login" options={{ title: 'Log in', headerShown: false }} />
       <Stack.Screen name="policy" options={{ title: 'Policy' }} />
       <Stack.Protected guard={!!account}>
-        <Stack.Screen name="join" options={{ title: 'Join a yard' }} />
+        <Stack.Screen name="join" options={{ title: 'Join a yard', headerShown: !!me }} />
       </Stack.Protected>
       <Stack.Protected guard={!!me}>
         {SIGNED_IN_ROUTES.map((name) => (

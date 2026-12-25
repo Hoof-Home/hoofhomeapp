@@ -4,16 +4,36 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/ui';
+import { Icon, type IconName } from '@/components/ui';
 import { upcomingVaccineReminders } from '@/data/notify';
 import { dailyRules, hasRulesDue } from '@/data/rules';
 import { useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
 import { inQuietHours } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, shadow, space } from '@/theme';
 import { on } from '@/data/features';
 
+import { type Press, eased } from './press';
+import { useWide } from './useWide';
+
 const native = Platform.OS !== 'web';
+
+/** The picture for each kind of notification, here and in the inbox. */
+export function notificationIcon(kind: AppNotification['kind']): IconName {
+  const icons: Record<AppNotification['kind'], IconName> = {
+    vaccination: 'shield',
+    payment: 'credit-card',
+    farrier: 'tool',
+    join: 'user-plus',
+    left: 'user-minus',
+    setup: 'clipboard',
+    message: 'message-circle',
+    closing: 'alert-triangle',
+    lessons: 'user-check',
+    request: 'check-square',
+  };
+  return icons[kind] ?? 'bell';
+}
 
 if (native) {
   Notifications.setNotificationHandler({
@@ -40,8 +60,11 @@ async function canNotify(): Promise<boolean> {
  * - On a phone, also schedules the coming vaccination reminders so they arrive with the app closed.
  */
 export function NotificationHost() {
-  const { ready, db, me, mutate, backend } = useStore();
+  const { ready, db, me, mutate, backend, tour } = useStore();
   const insets = useSafeAreaInsets();
+  const wide = useWide();
+  // Nothing from the sample yard should buzz someone's real phone.
+  const push = native && !tour.on;
   const [banner, setBanner] = useState<AppNotification | undefined>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dbRef = useRef(db);
@@ -70,7 +93,7 @@ export function NotificationHost() {
       // In the person's quiet hours, notifications go quietly into the inbox: no push, no banner.
       if (inQuietHours(me?.quiet)) {
         // Silenced: marked delivered below, so it doesn't pop up later either.
-      } else if (native) {
+      } else if (push) {
         if (await canNotify()) {
           for (const n of pending) {
             await Notifications.scheduleNotificationAsync({
@@ -95,7 +118,7 @@ export function NotificationHost() {
   const myHorses = me ? db.horses.filter((h) => h.ownerId === me.id) : [];
   const vaccKey = myHorses.map((h) => `${h.id}:${h.vaccinations.map((v) => v.nextDue).join('|')}`).join(',');
   useEffect(() => {
-    if (!native || !ready || !me || me.role !== 'owner') return;
+    if (!push || !ready || !me || me.role !== 'owner') return;
     (async () => {
       if (!(await canNotify())) return;
       await Notifications.cancelAllScheduledNotificationsAsync();
@@ -107,7 +130,7 @@ export function NotificationHost() {
         });
       }
     })();
-  }, [ready, me, vaccKey, db.yard.features]);
+  }, [push, ready, me, vaccKey, db.yard.features]);
 
   useEffect(() => {
     if (!native) return;
@@ -128,57 +151,61 @@ export function NotificationHost() {
     if (banner.href) router.push(banner.href as Href);
   };
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + space.sm, left: space.md, right: space.md }}>
-      <Pressable
-        onPress={open}
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: insets.top + (wide ? 20 : 6),
+        right: wide ? 24 : 10,
+        left: wide ? undefined : 10,
+        alignItems: 'center',
+      }}
+    >
+      <View
         accessibilityRole="alert"
         style={{
           flexDirection: 'row',
-          gap: space.md,
           alignItems: 'center',
-          padding: space.md,
-          borderRadius: radius.md,
-          backgroundColor: colors.forest,
-          shadowColor: '#000',
-          shadowOpacity: 0.18,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
-          maxWidth: 520,
-          alignSelf: 'center',
           width: '100%',
+          maxWidth: 440,
+          borderRadius: 18,
+          backgroundColor: colors.forest,
+          boxShadow: shadow.float,
+          overflow: 'hidden',
         }}
       >
-        <Icon
-          name={
-            banner.kind === 'vaccination'
-              ? 'shield'
-              : banner.kind === 'payment'
-                ? 'credit-card'
-                : banner.kind === 'farrier'
-                  ? 'tool'
-                  : banner.kind === 'join'
-                    ? 'user-plus'
-                    : banner.kind === 'left'
-                      ? 'user-minus'
-                      : banner.kind === 'setup'
-                        ? 'clipboard'
-                        : banner.kind === 'message'
-                          ? 'message-circle'
-                          : banner.kind === 'closing'
-                            ? 'alert-triangle'
-                            : 'user-check'
-          }
-          color={colors.cream}
-          size={20}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.cream }}>{banner.title}</Text>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.cream, opacity: 0.85 }}>{banner.body}</Text>
-        </View>
-        <Pressable onPress={() => setBanner(undefined)} hitSlop={10} accessibilityLabel="Dismiss">
-          <Icon name="x" color={colors.cream} size={16} />
+        <Pressable
+          onPress={open}
+          accessibilityRole="button"
+          accessibilityLabel={`${banner.title}. ${banner.body}`}
+          style={({ pressed, hovered }: Press) => [
+            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingLeft: 14 },
+            eased,
+            (pressed || hovered) && { opacity: 0.8 },
+          ]}
+        >
+          <Icon name={notificationIcon(banner.kind)} color={colors.cream} size={19} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.sansBold, fontSize: 13.5, lineHeight: 19, color: colors.cream }}>
+              {banner.title}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 17, color: colors.cream, opacity: 0.88 }}
+            >
+              {banner.body}
+            </Text>
+          </View>
         </Pressable>
-      </Pressable>
+        <Pressable
+          onPress={() => setBanner(undefined)}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs }}
+        >
+          <Icon name="x" color={colors.cream} size={17} />
+        </Pressable>
+      </View>
     </View>
   );
 }

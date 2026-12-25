@@ -134,7 +134,11 @@ export function ClosingBanner() {
       {me.role === 'yard' && (
         <Row style={{ flexWrap: 'wrap' }}>
           <DownloadYardData small />
-          <Button small label="Keep or manage" onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Your data' } })} />
+          <Button
+            small
+            label="Keep or manage"
+            onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Your data' } })}
+          />
         </Row>
       )}
     </Card>

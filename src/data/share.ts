@@ -1,11 +1,21 @@
 import { Platform, Share } from 'react-native';
 
+import { toast } from '@/components/Toast';
+
+let sampleYard = false;
+
+/** While someone looks round the sample yard there's nothing real to share: its codes don't let anyone in. */
+export function setSampleYard(on: boolean) {
+  sampleYard = on;
+}
+
 /**
  * Shares a message (an invite, a yard code). On a phone this opens the share sheet. In a web browser it uses the
  * browser's share menu where there is one (phones, Safari); otherwise, as on most computers, it copies the message
  * and says so, since a share button that does nothing looks broken.
  */
 export async function shareText(message: string, title?: string): Promise<void> {
+  if (sampleYard) return toast('Your own yard gets a code to share here', { icon: 'info' });
   if (Platform.OS !== 'web') {
     await Share.share({ message, title }).catch(() => undefined);
     return;
@@ -22,7 +32,7 @@ export async function shareText(message: string, title?: string): Promise<void> 
   }
   try {
     await nav.clipboard.writeText(message);
-    globalThis.alert?.('Copied. Paste it into a text, WhatsApp or email to send it.');
+    toast('Copied. Paste it into a text, WhatsApp or email', { icon: 'copy' });
   } catch {
     // No clipboard (e.g. an old browser): show it to copy by hand.
     globalThis.prompt?.('Copy this and send it:', message);

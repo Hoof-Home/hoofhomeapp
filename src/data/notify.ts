@@ -1,5 +1,5 @@
 import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, YardVisit } from './types';
-import { addDays, careLabel, formatDate, parseDate, today, uid, withQty } from './util';
+import { addDays, careLabel, formatDate, money, parseDate, today, uid, withQty } from './util';
 
 /**
  * Notification rules. Each one writes into db.notifications for the person it is for; the
@@ -199,8 +199,8 @@ export function notifyPayment(d: DB, inv: Invoice, how: 'card' | 'claim', amount
       title: how === 'card' ? `${owner} paid ${inv.number}` : `${owner} says they've paid ${inv.number}`,
       body:
         how === 'card'
-          ? `£${amount.toFixed(2)} by card. It's been recorded against their account.`
-          : `£${amount.toFixed(2)} by ${method.toLowerCase()}. Check it's arrived, then record the payment.`,
+          ? `${money(amount)} by card. It's been recorded against their account.`
+          : `${money(amount)} by ${method.toLowerCase()}. Check it's arrived, then record the payment.`,
       href: `/invoice/${inv.id}`,
     });
   }

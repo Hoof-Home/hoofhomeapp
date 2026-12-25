@@ -1,17 +1,20 @@
 import { Feather } from '@expo/vector-icons';
-import { router, usePathname, useSegments } from 'expo-router';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type Href, router, usePathname, useSegments } from 'expo-router';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { on } from '@/data/features';
 import { useStore } from '@/data/store';
 import { allGroupsUnread } from '@/data/groups';
+import { sectionOf } from '@/data/nav';
 import { unreadCount } from '@/data/util';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, shadow } from '@/theme';
 
+import { CountBadge } from './AppHeader';
+import { type Press, eased } from './press';
 import type { TabDef } from './RoleTabs';
 
-/** The tabs for the signed-in person's role, shared by the tab layouts and the bar on every other page. */
+/** The tabs for the signed-in person's role: along the bottom on a phone, down the side on a wide screen. */
 export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | null {
   const { db, me } = useStore();
   if (!me) return null;
@@ -57,70 +60,88 @@ export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | nu
   };
 }
 
-// Which tab a page belongs under, so the bar shows where you are.
-const SECTION: Record<string, string> = {
-  horse: 'horses',
-  client: 'horses',
-  thread: 'messages',
-  group: 'messages',
-  broadcast: 'messages',
-  event: 'diary',
-  lessons: 'diary',
-  booking: 'diary',
-  invoice: 'billing',
-  'yard-settings': 'yard',
-  noticeboard: 'index',
-  notice: 'index',
-  attention: 'index',
-  requests: 'index',
-  request: 'index',
-  notifications: 'index',
-  reports: 'index',
-  visit: 'index',
-  'care-request': 'index',
-  'service-request': 'index',
-};
-
-// Pages before signing in, and the tab pages themselves (which have their own bar).
-const NO_BAR = new Set(['', 'index', 'signup', 'join', 'owner', 'yard', '+not-found']);
-
-/** The bottom bar on pages outside the tabs, matching the tab bar, so it shows on every page. */
-export function BottomBar() {
+/** The menu's items, which one you're on, and how to go to each. Nothing for anyone who isn't signed in to a yard. */
+export function useMenu() {
   const segments = useSegments() as string[];
   const pathname = usePathname();
+  const { me } = useStore();
   const roleTabs = useRoleTabs();
-  const insets = useSafeAreaInsets();
   const first = segments[0] ?? '';
-  if (!roleTabs || NO_BAR.has(first) || pathname === '/') return null;
+  if (!me || !roleTabs || pathname === '/') return null;
 
+  const inTabs = first === 'yard' || first === 'owner';
   const visible = roleTabs.tabs.filter((t) => !t.hidden);
-  let current = SECTION[first];
-  if (current === 'billing' && roleTabs.base === '/owner') current = 'account';
-  if (!visible.some((t) => t.name === current)) current = '';
+  const section = inTabs ? (segments[1] ?? 'index') : sectionOf(first, me.role);
+  const current = visible.some((t) => t.name === section) ? section : undefined;
+  return {
+    here: first,
+    items: visible.map((t) => ({
+      ...t,
+      active: t.name === current,
+      go: () => {
+        const to = (t.name === 'index' ? roleTabs.base : `${roleTabs.base}/${t.name}`) as Href;
+        // From a page further in, close it (and any others) rather than piling the tab on top.
+        if (inTabs) router.navigate(to);
+        else router.dismissTo(to);
+      },
+    })),
+  };
+}
 
+/** The bottom bar, on every page once signed in. */
+export function BottomBar() {
+  const menu = useMenu();
+  const insets = useSafeAreaInsets();
+  if (!menu) return null;
   return (
-    <View style={[styles.bar, { paddingBottom: Platform.OS === 'web' ? 6 : Math.max(insets.bottom, 6) }]}>
-      {visible.map((t) => {
-        const active = t.name === current;
-        const color = active ? colors.forest : colors.faint;
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'center',
+        backgroundColor: colors.paper,
+        borderTopWidth: 1,
+        borderTopColor: colors.oat,
+        boxShadow: shadow.bar,
+        paddingTop: 6,
+        paddingBottom: Math.max(insets.bottom, 6),
+        minHeight: Platform.OS === 'web' ? 62 : 58,
+      }}
+    >
+      {menu.items.map((t) => {
+        const color = t.active ? colors.forest : colors.muted;
         return (
           <Pressable
             key={t.name}
             accessibilityRole="tab"
-            aria-selected={active}
-            accessibilityLabel={t.title}
-            style={styles.tab}
-            onPress={() => router.navigate(t.name === 'index' ? roleTabs.base : `${roleTabs.base}/${t.name}`)}
+            aria-selected={t.active}
+            accessibilityLabel={t.badge ? `${t.title}, ${t.badge} unread` : t.title}
+            style={({ pressed }: Press) => [
+              { flex: 1, maxWidth: 140, alignItems: 'center', justifyContent: 'center', gap: 2 },
+              pressed && { opacity: 0.6 },
+            ]}
+            onPress={t.go}
           >
-            <View>
-              <Feather name={t.icon} size={21} color={color} />
-              {t.badge ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{t.badge}</Text>
-                </View>
-              ) : null}
+            <View
+              style={[
+                {
+                  width: 50,
+                  height: 28,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: t.active ? colors.moss : 'transparent',
+                },
+                eased,
+              ]}
+            >
+              <Feather name={t.icon} size={20} color={color} />
+              <CountBadge count={t.badge ?? 0} style={{ position: 'absolute', top: -3, right: 3 }} />
             </View>
-            <Text style={[styles.label, { color }]} numberOfLines={1}>
+            <Text
+              style={{ fontFamily: t.active ? fonts.sansBold : fonts.sansMedium, fontSize: 10.5, lineHeight: 14, color }}
+              numberOfLines={1}
+            >
               {t.title}
             </Text>
           </Pressable>
@@ -129,29 +150,3 @@ export function BottomBar() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    backgroundColor: colors.paper,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.stone,
-    paddingTop: 7,
-    minHeight: Platform.OS === 'web' ? 62 : 56,
-  },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontFamily: fonts.sansMedium, fontSize: 10.5, lineHeight: 14 },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -10,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    backgroundColor: colors.saddle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { color: colors.white, fontSize: 10, fontFamily: fonts.sansMedium },
-});

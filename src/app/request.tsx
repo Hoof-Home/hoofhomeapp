@@ -1,27 +1,36 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 
-import { Button, Card, Empty, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
-import { notifyRequestChanged, notifyRequestOutcome } from '@/data/notify';
-import { goBack } from '@/data/nav';
+import { RequestButtons } from '@/components/requests';
+import { toast } from '@/components/Toast';
 import {
-  acceptRequest,
-  canUndoDone,
-  cancelRequest,
-  requestStatusForOwner,
-  setRequestDone,
-  setYardNote,
-  unacceptRequest,
-} from '@/data/requests';
-import { CancelRequest } from '@/components/CancelRequest';
+  Body,
+  Button,
+  Card,
+  Empty,
+  Facts,
+  Heading,
+  HorseAvatar,
+  Icon,
+  Pill,
+  Row,
+  Screen,
+  Small,
+  Spacer,
+  Strong,
+  confirm,
+} from '@/components/ui';
+import { goBack } from '@/data/nav';
+import { notifyRequestChanged } from '@/data/notify';
+import { requestStatusForOwner, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
-import { careLabel, formatDate, horseWhere, isYardSide, relativeDay, withQty } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { careLabel, formatDate, horseWhere, isYardSide, money, relativeDay, withQty } from '@/data/util';
+import { colors, space } from '@/theme';
 
 const when = (iso?: string) => (iso ? `${formatDate(iso.slice(0, 10))}, ${new Date(iso).toTimeString().slice(0, 5)}` : undefined);
 
-/** One owner request, opened from the diary: what was asked, its status, and Done / Not done for the yard. */
+/** One owner request: what was asked, where it's got to, and what each side can do about it. */
 export default function RequestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
@@ -30,8 +39,6 @@ export default function RequestScreen() {
   const care = db.careRequests.find((r) => r.id === id);
   const service = db.serviceRequests.find((r) => r.id === id);
   const r = care ?? service;
-  const [note, setNote] = useState(r?.yardNote ?? '');
-  useEffect(() => setNote(r?.yardNote ?? ''), [r?.id, r?.yardNote]);
 
   if (!r || (!yardSide && r.ownerId !== me.id))
     return (
@@ -43,201 +50,162 @@ export default function RequestScreen() {
 
   const horse = db.horses.find((h) => h.id === r.horseId);
   const owner = db.users.find((u) => u.id === r.ownerId);
-  const first = owner?.name.split(' ')[0] ?? 'the owner';
-  const what = care
-    ? careLabel(care)
-    : withQty(db.services.find((s) => s.id === service!.serviceId)?.name ?? 'Extra service', service!.quantity);
+  const priced = db.services.find((s) => s.id === service?.serviceId);
+  const what = care ? careLabel(care) : withQty(priced?.name ?? 'Extra service', service!.quantity);
   const raw = care ? care.status : service!.status;
   const status = yardSide ? (raw === 'Sent' || raw === 'Requested' ? 'New' : raw) : requestStatusForOwner(raw);
   const pending = raw === 'Sent' || raw === 'Requested';
+  const accepted = raw === 'Accepted' || raw === 'Confirmed';
   // The owner can change or withdraw their own request until the yard has done it (or billed it).
   const mine = r.ownerId === me.id;
-  const open = pending || raw === 'Accepted' || raw === 'Confirmed';
+  const open = pending || accepted;
   const billed = !!service?.invoiced;
-  const tone = status === 'Done' ? 'moss' : status === 'Not done' || status === 'Cancelled' ? 'rose' : 'saddle';
-  const handler = care?.handledBy ? db.users.find((u) => u.id === care.handledBy)?.name : undefined;
+  const tone = status === 'Done' || (!yardSide && accepted) ? 'moss' : raw === 'Not done' || raw === 'Cancelled' ? 'rose' : 'saddle';
+  const name = (uid?: string) => db.users.find((u) => u.id === uid)?.name;
+  // The yard's buttons work from the same item as the lists do. Switched-off features have none.
+  const item = yardSide ? requestsById(db, [r.id])[0] : undefined;
 
-  const answer = (s: 'Done' | 'Not done') =>
-    mutate((d) => {
-      const x = d.careRequests.find((y) => y.id === r.id);
-      if (!x) return;
-      x.status = s;
-      x.handledBy = me.id;
-      x.handledAt = new Date().toISOString();
-      notifyRequestOutcome(d, x);
-    });
-  const setService = (s: 'Confirmed' | 'Done') =>
-    mutate((d) => {
-      const x = d.serviceRequests.find((y) => y.id === r.id);
-      if (x) x.status = s;
-    });
+  const withdraw = () =>
+    confirm(
+      'Withdraw this request? The yard will be told you no longer need it.',
+      () => {
+        mutate((d) => {
+          notifyRequestChanged(d, r, 'withdrawn');
+          d.careRequests = d.careRequests.filter((x) => x.id !== r.id);
+          d.serviceRequests = d.serviceRequests.filter((x) => x.id !== r.id);
+        });
+        goBack();
+        toast('Request withdrawn');
+      },
+      'Withdraw',
+    );
 
   return (
     <Screen>
       <Stack.Screen options={{ title: care ? 'Owner request' : 'Service request' }} />
-      <Card>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <Card style={{ marginBottom: space.md }}>
+        <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+          <HorseAvatar name={horse?.name ?? '?'} colour={horse?.colour ?? 'Bay'} photo={horse?.photo} size={52} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.ink }}>
+            <Heading>{what}</Heading>
+            <Body muted>
               {horse?.name ?? 'Horse'} · {relativeDay(r.date)}
-            </Text>
-            <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: colors.ink, marginTop: 4 }}>{what}</Text>
+            </Body>
           </View>
           <Pill tone={tone} label={status} />
         </Row>
-        <Spacer h={space.md} />
-        <KeyValue label="For" value={formatDate(r.date)} />
-        {yardSide && !!horseWhere(db, r.horseId) && <KeyValue label="Stable" value={horseWhere(db, r.horseId)} />}
-        {yardSide && <KeyValue label="From" value={owner?.name} />}
-        {care && <KeyValue label="Sent" value={when(care.at)} />}
-        {service?.notes && <KeyValue label="Notes" value={service.notes} />}
-        {r.status === 'Cancelled' && (
-          <KeyValue
-            label="Cancelled"
-            value={[r.reason, yardSide && db.users.find((u) => u.id === r.cancelledBy)?.name].filter(Boolean).join(' · ')}
-          />
-        )}
-        {care?.acceptedBy && (
-          <KeyValue label="Accepted by" value={db.users.find((u) => u.id === care.acceptedBy)?.name ?? 'The yard'} />
-        )}
-        {care && (care.status === 'Done' || care.status === 'Not done') && (
-          <KeyValue
-            label={care.status === 'Done' ? 'Done by' : 'Marked not done by'}
-            value={[handler, when(care.handledAt)].filter(Boolean).join(' · ')}
-            last
+
+        {raw === 'Cancelled' || raw === 'Not done' ? (
+          <Row style={{ marginTop: space.lg, padding: 12, borderRadius: 12, backgroundColor: colors.roseSoft, alignItems: 'flex-start' }}>
+            <Icon name="info" size={17} color={colors.rose} />
+            <View style={{ flex: 1 }}>
+              <Strong>{raw === 'Not done' ? 'This wasn’t done' : r.reason ? `“${r.reason}”` : 'Cancelled by the yard'}</Strong>
+              {!yardSide && (
+                <Small style={{ color: colors.ink }}>
+                  {service ? 'You won’t be charged. ' : ''}Message the yard if you’d like to sort something else.
+                </Small>
+              )}
+            </View>
+          </Row>
+        ) : (
+          <Steps
+            now={pending ? 0 : accepted ? 1 : 2}
+            steps={[
+              { label: 'Sent', note: care ? when(care.at)?.split(', ')[0] : undefined },
+              { label: 'Accepted', note: name(care?.acceptedBy)?.split(' ')[0] },
+              { label: 'Done', note: name(care?.handledBy)?.split(' ')[0] },
+            ]}
           />
         )}
 
-        {yardSide && pending && (
-          <Row style={{ marginTop: space.md }}>
-            <Button icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
-          </Row>
-        )}
-        {yardSide && (raw === 'Accepted' || raw === 'Confirmed') && (
-          <Row style={{ marginTop: space.md }}>
-            <Button
-              small
-              variant="ghost"
-              icon="rotate-ccw"
-              label="Undo accept"
-              onPress={() => mutate((d) => unacceptRequest(d, r.id))}
-            />
-          </Row>
-        )}
-        {yardSide && raw === 'Done' && (
-          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-            {canUndoDone(db, r.id) ? (
-              <Button
-                small
-                variant="ghost"
-                icon="rotate-ccw"
-                label="Undo done"
-                onPress={() => mutate((d) => setRequestDone(d, r.id, false, me.id))}
-              />
-            ) : (
-              <Small>This is on an invoice, so it can&apos;t be undone.</Small>
-            )}
-          </Row>
-        )}
-        {yardSide && care && care.status !== 'Cancelled' && (
-          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-            {care.status !== 'Done' && <Button small icon="check" label="Done" onPress={() => answer('Done')} />}
-            {care.status !== 'Not done' && (
-              <Button
-                small
-                variant="secondary"
-                icon="x"
-                label="Not done"
-                onPress={() => confirm(`Let ${first} know this wasn't done?`, () => answer('Not done'), 'Not done')}
-              />
-            )}
-            {care.status !== 'Done' && care.status !== 'Not done' && (
-              <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
-            )}
-          </Row>
-        )}
-        {yardSide && service && service.status !== 'Done' && service.status !== 'Cancelled' && (
-          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-            <Button small icon="check" label="Mark done" onPress={() => setService('Done')} />
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
-          </Row>
-        )}
-        {!yardSide && r.status === 'Cancelled' && (
+        {item && <RequestButtons item={item} />}
+        {!yardSide && open && (
           <Small style={{ marginTop: space.md }}>
-            {service
-              ? "The yard can't do this one, so you won't be charged. Message them to rebook."
-              : "The yard can't do this one. Message them if you need to sort something else."}
+            {pending ? 'The yard will accept it, then let you know when it’s done.' : 'The yard has this in hand and will let you know when it’s done.'}
           </Small>
         )}
-        {!yardSide && pending && (
-          <Small style={{ marginTop: space.md }}>Pending: the yard will accept it, then let you know when it&apos;s done.</Small>
-        )}
-        {!yardSide && (raw === 'Accepted' || raw === 'Confirmed') && (
-          <Small style={{ marginTop: space.md }}>The yard has accepted this and will let you know when it&apos;s done.</Small>
-        )}
         {mine && open && !billed && (
-          <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+          <Row style={{ marginTop: space.md }}>
             <Button
               small
               variant="secondary"
               icon="edit-2"
               label="Change"
               onPress={() => router.push({ pathname: care ? '/care-request' : '/service-request', params: { id: r.id } })}
+              style={{ flex: 1 }}
             />
-            <Button
-              small
-              variant="danger"
-              icon="trash-2"
-              label="Withdraw"
-              onPress={() =>
-                confirm(
-                  'Withdraw this request? The yard will be told you no longer need it.',
-                  () => {
-                    mutate((d) => {
-                      notifyRequestChanged(d, r, 'withdrawn');
-                      d.careRequests = d.careRequests.filter((x) => x.id !== r.id);
-                      d.serviceRequests = d.serviceRequests.filter((x) => x.id !== r.id);
-                    });
-                    goBack();
-                  },
-                  'Withdraw',
-                )
-              }
-            />
+            <Button small variant="danger" label="Withdraw" onPress={withdraw} style={{ flex: 1 }} />
           </Row>
         )}
       </Card>
-      {yardSide && (
-        <Card style={{ marginTop: space.md }}>
-          <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>Yard note</Text>
-          <Small>Only the yard owner and staff see this.</Small>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            onBlur={() => (r.yardNote ?? '') !== note.trim() && mutate((d) => setYardNote(d, r.id, note))}
-            placeholder="e.g. Tom doing it at 4pm"
-            placeholderTextColor={colors.faint}
-            accessibilityLabel="Yard note"
-            multiline
-            style={{
-              marginTop: space.sm,
-              minHeight: 60,
-              borderWidth: 0.5,
-              borderColor: colors.stone,
-              borderRadius: radius.md,
-              padding: 10,
-              fontFamily: fonts.sans,
-              fontSize: 14,
-              color: colors.ink,
-              backgroundColor: colors.paper,
-            }}
-          />
-        </Card>
-      )}
-      <Spacer h={space.md} />
+
+      <Card style={{ marginBottom: space.md, paddingVertical: 6 }}>
+        <Facts
+          rows={[
+            ['For', formatDate(r.date, { year: true })],
+            ['Stable', yardSide && horseWhere(db, r.horseId)],
+            ['From', yardSide && owner?.name],
+            ['Sent', when(care?.at)],
+            ['Notes', service?.notes],
+            [
+              'Price',
+              me.role !== 'staff' && !!priced && raw !== 'Cancelled' && raw !== 'Not done' && money(priced.price * (service!.quantity ?? 1)),
+            ],
+            ['Accepted by', !!care?.acceptedBy && (name(care.acceptedBy) ?? 'The yard')],
+            [raw === 'Not done' ? 'Marked by' : 'Done by', !!care?.handledBy && [name(care.handledBy), when(care.handledAt)].filter(Boolean).join(' · ')],
+            ['Cancelled by', yardSide && raw === 'Cancelled' && name(r.cancelledBy)],
+          ]}
+        />
+      </Card>
+      <Spacer h={space.xs} />
       {horse && (
         <Button variant="secondary" icon="heart" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
       )}
     </Screen>
+  );
+}
+
+/** Where something has got to: a dot for each step, filled in as it goes. */
+function Steps({ steps, now }: { steps: { label: string; note?: string }[]; now: number }) {
+  return (
+    <View
+      style={{ flexDirection: 'row', marginTop: space.lg }}
+      accessibilityRole="text"
+      accessibilityLabel={`${steps[now].label}. Step ${now + 1} of ${steps.length}`}
+    >
+      {steps.map((s, i) => {
+        const reached = i <= now;
+        return (
+          <View key={s.label} style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+              <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : reached ? colors.forest : colors.oat }} />
+              <View
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: reached ? colors.forest : colors.paper,
+                  borderWidth: 2,
+                  borderColor: reached ? colors.forest : colors.stone,
+                }}
+              >
+                {reached && <Icon name="check" size={13} color={colors.cream} />}
+              </View>
+              <View
+                style={{
+                  flex: 1,
+                  height: 2,
+                  backgroundColor: i === steps.length - 1 ? 'transparent' : i < now ? colors.forest : colors.oat,
+                }}
+              />
+            </View>
+            <Small style={{ marginTop: 5, color: reached ? colors.ink : colors.muted }}>{s.label}</Small>
+            {reached && !!s.note && <Small style={{ fontSize: 12, lineHeight: 16 }}>{s.note}</Small>}
+          </View>
+        );
+      })}
+    </View>
   );
 }

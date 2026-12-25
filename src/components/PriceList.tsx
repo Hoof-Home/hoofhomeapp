@@ -1,16 +1,29 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Field, IconButton, Row, Section, Select, Small, Toggle, confirm } from '@/components/ui';
 import { useStore } from '@/data/store';
-import type { LiveryType } from '@/data/types';
+import type { LiveryType, Service } from '@/data/types';
 import { LESSON_LENGTHS, lessonCost, priceGroups, uid } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, space, tabular } from '@/theme';
+
+import { MoreMenu } from './MoreMenu';
+import { noOutline } from './press';
+import { Sheet } from './Sheet';
+import { toast } from './Toast';
+import { Button, Card, Columns, Field, Row, Section, Select, Small, Toggle, confirm, styles } from './ui';
 
 const NEW_CATEGORY = 'New category…';
 
 /** A price you can type straight into. Saves as you type. */
-export function PriceInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+export function PriceInput({
+  value,
+  onChange,
+  label = 'Price',
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  label?: string;
+}) {
   const [text, setText] = useState(String(value));
   const [focused, setFocused] = useState(false);
   // Follow changes made elsewhere (e.g. a lesson price worked out from the 30-minute one), but not while typing.
@@ -19,12 +32,25 @@ export function PriceInput({ value, onChange }: { value: number; onChange: (n: n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, focused]);
   return (
-    <Row gap={4}>
-      <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.muted }}>£</Text>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: 98,
+        height: 44,
+        paddingHorizontal: 11,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: focused ? colors.forest : colors.stone,
+        backgroundColor: colors.white,
+      }}
+    >
+      <Text style={{ fontFamily: fonts.sansMedium, fontSize: 16, color: colors.muted }}>£</Text>
       <TextInput
         value={text}
         keyboardType="decimal-pad"
-        accessibilityLabel="Price"
+        accessibilityLabel={label}
+        selectTextOnFocus
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChangeText={(v) => {
@@ -32,21 +58,13 @@ export function PriceInput({ value, onChange }: { value: number; onChange: (n: n
           setText(clean);
           onChange(Number(clean) || 0);
         }}
-        style={{
-          width: 78,
-          paddingVertical: 8,
-          paddingHorizontal: 10,
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          borderColor: colors.stone,
-          backgroundColor: colors.white,
-          fontFamily: fonts.sansBold,
-          fontSize: 15,
-          color: colors.ink,
-          textAlign: 'right',
-        }}
+        style={[
+          { flex: 1, minWidth: 0, padding: 0, fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink, textAlign: 'right' },
+          tabular,
+          noOutline,
+        ]}
       />
-    </Row>
+    </View>
   );
 }
 
@@ -57,7 +75,6 @@ export function PriceRow({
   onPrice,
   last,
   right,
-  onSub,
 }: {
   title: string;
   sub?: string;
@@ -65,28 +82,14 @@ export function PriceRow({
   onPrice: (n: number) => void;
   last?: boolean;
   right?: React.ReactNode;
-  onSub?: () => void;
 }) {
   return (
-    <Row
-      style={{
-        paddingVertical: 12,
-        borderBottomWidth: last ? 0 : 0.5,
-        borderBottomColor: colors.stone,
-      }}
-    >
+    <Row gap={10} style={[{ paddingVertical: 10, minHeight: 64 }, !last && styles.listDivider]}>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{title}</Text>
-        {!!sub &&
-          (onSub ? (
-            <Pressable onPress={onSub} hitSlop={6}>
-              <Small style={{ color: colors.forestSoft, textDecorationLine: 'underline' }}>{sub}</Small>
-            </Pressable>
-          ) : (
-            <Small>{sub}</Small>
-          ))}
+        <Text style={styles.listTitle}>{title}</Text>
+        {!!sub && <Small>{sub}</Small>}
       </View>
-      <PriceInput value={price} onChange={onPrice} />
+      <PriceInput label={`Price of ${title}`} value={price} onChange={onPrice} />
       {right}
     </Row>
   );
@@ -95,30 +98,29 @@ export function PriceRow({
 /** Monthly price for each livery type, with how many horses are on it. Saves as you type. */
 export function LiveryPrices() {
   const { db, mutate } = useStore();
+  const kinds = Object.keys(db.yard.liveryPrices) as LiveryType[];
   return (
-    <>
-      <Section title="Livery (per month)">
-        <Card style={{ paddingVertical: 0 }}>
-          {(Object.keys(db.yard.liveryPrices) as LiveryType[]).map((k, i, all) => (
+    <Section title="Livery, per month">
+      <Card style={{ paddingVertical: 4 }}>
+        {kinds.map((k, i) => {
+          const n = db.horses.filter((h) => h.livery === k).length;
+          return (
             <PriceRow
               key={k}
-              title={`${k} Livery`}
-              sub={(() => {
-                const n = db.horses.filter((h) => h.livery === k).length;
-                return `${n} ${n === 1 ? 'horse' : 'horses'} on ${k} livery`;
-              })()}
+              title={`${k} livery`}
+              sub={n ? `${n} horse${n === 1 ? '' : 's'}` : undefined}
               price={db.yard.liveryPrices[k]}
-              onPrice={(n) =>
+              onPrice={(p) =>
                 mutate((d) => {
-                  d.yard.liveryPrices[k] = n;
+                  d.yard.liveryPrices[k] = p;
                 })
               }
-              last={i === all.length - 1}
+              last={i === kinds.length - 1}
             />
-          ))}
-        </Card>
-      </Section>
-    </>
+          );
+        })}
+      </Card>
+    </Section>
   );
 }
 
@@ -127,16 +129,12 @@ export function LessonPrice() {
   const { db, mutate } = useStore();
   return (
     <Section title="Lessons">
-      <Card style={{ paddingVertical: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         {LESSON_LENGTHS.map((m, i) => (
           <PriceRow
             key={m}
-            title={`${m}-minute lesson`}
-            sub={
-              m !== 30 && db.yard.lessonPrices?.[m] === undefined
-                ? 'Worked out from the 30-minute price until you set it'
-                : undefined
-            }
+            title={`${m} minutes`}
+            sub={m !== 30 && db.yard.lessonPrices?.[m] === undefined ? 'Worked out from the 30-minute price' : undefined}
             price={lessonCost(db.yard, m)}
             onPrice={(n) =>
               mutate((d) => {
@@ -152,113 +150,144 @@ export function LessonPrice() {
   );
 }
 
-/** Price list items by category, and a form to add more. Requestable items appear for owners to ask for. */
+/** The price list by category, with a button to add more. Owners can ask for anything that isn't marked "invoice only". */
 export function ServicePrices() {
   const { db, mutate } = useStore();
+  const [adding, setAdding] = useState<string | undefined>();
   const groups = priceGroups(db.services);
-  const categories = groups.map(([c]) => c);
-  const [item, setItem] = useState({ name: '', price: '', unit: 'each', requestable: true });
-  const [category, setCategory] = useState<string | undefined>(categories[0] ?? NEW_CATEGORY);
-  const [newCategory, setNewCategory] = useState('');
-  const chosenCategory = category === NEW_CATEGORY ? newCategory.trim() : category;
 
-  const setService = (id: string, patch: Partial<(typeof db.services)[number]>) =>
+  const setService = (id: string, patch: Partial<Service>) =>
     mutate((d) => {
       const s = d.services.find((x) => x.id === id);
       if (s) Object.assign(s, patch);
     });
+  const remove = (s: Service) => {
+    const at = db.services.findIndex((x) => x.id === s.id);
+    confirm(
+      `Remove ${s.name} from your prices?`,
+      () => {
+        mutate((d) => {
+          d.services = d.services.filter((x) => x.id !== s.id);
+        });
+        toast(`${s.name} removed`, {
+          undo: () =>
+            mutate((d) => {
+              d.services.splice(at, 0, s);
+            }),
+        });
+      },
+      'Remove',
+    );
+  };
 
   return (
     <>
       {groups.map(([cat, items]) => (
-        <Section key={cat} title={cat}>
-          <Card style={{ paddingVertical: 0 }}>
-            {items.map((s, i) => (
-              <PriceRow
-                key={s.id}
-                title={s.name}
-                sub={`${s.unit} · ${s.requestable === false ? 'invoice only' : 'owners can request'}`}
-                onSub={() => setService(s.id, { requestable: s.requestable === false })}
-                price={s.price}
-                onPrice={(n) => setService(s.id, { price: n })}
-                last={i === items.length - 1}
-                right={
-                  <IconButton
-                    name="trash-2"
-                    color={colors.faint}
-                    onPress={() =>
-                      confirm(`Remove ${s.name} from your prices?`, () =>
-                        mutate((d) => {
-                          d.services = d.services.filter((x) => x.id !== s.id);
-                        }),
-                      )
-                    }
-                  />
-                }
-              />
-            ))}
+        <Section key={cat} title={cat} action={{ label: 'Add', icon: 'plus', onPress: () => setAdding(cat) }}>
+          <Card style={{ paddingVertical: 4 }}>
+            {items.map((s, i) => {
+              const hidden = s.requestable === false;
+              return (
+                <PriceRow
+                  key={s.id}
+                  title={s.name}
+                  sub={[s.unit !== 'each' && s.unit, hidden && 'Invoice only'].filter(Boolean).join(' · ') || undefined}
+                  price={s.price}
+                  onPrice={(n) => setService(s.id, { price: n })}
+                  last={i === items.length - 1}
+                  right={
+                    <MoreMenu
+                      title={s.name}
+                      label={`More for ${s.name}`}
+                      items={[
+                        hidden
+                          ? {
+                              icon: 'eye',
+                              label: 'Let owners ask for it',
+                              hint: 'It’s invoice only at the moment',
+                              onPress: () => setService(s.id, { requestable: true }),
+                            }
+                          : {
+                              icon: 'eye-off',
+                              label: 'Make it invoice only',
+                              hint: 'Owners can ask for it at the moment',
+                              onPress: () => setService(s.id, { requestable: false }),
+                            },
+                        { icon: 'trash-2', label: 'Remove', danger: true, onPress: () => remove(s) },
+                      ]}
+                    />
+                  }
+                />
+              );
+            })}
           </Card>
         </Section>
       ))}
-
-      <Section title="Add an item">
-        <Card>
-          <Field
-            label="Item"
-            value={item.name}
-            onChangeText={(v) => setItem({ ...item, name: v })}
-            placeholder="e.g. Blanket Clip, Mane pull, Hay bale"
-          />
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Price (£)"
-                keyboardType="decimal-pad"
-                value={item.price}
-                onChangeText={(v) => setItem({ ...item, price: v.replace(/[^\d.]/g, '') })}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Per"
-                value={item.unit}
-                onChangeText={(v) => setItem({ ...item, unit: v })}
-                placeholder="each / per day"
-              />
-            </View>
-          </Row>
-          <Select label="Category" options={[...categories, NEW_CATEGORY]} value={category} onChange={setCategory} />
-          {category === NEW_CATEGORY && (
-            <Field label="New category" value={newCategory} onChangeText={setNewCategory} placeholder="e.g. Schooling" />
-          )}
-          <Toggle
-            label="Owners can request this"
-            hint="Off for things you only charge for, like bedding."
-            value={item.requestable}
-            onChange={(v) => setItem({ ...item, requestable: v })}
-          />
-          <Button
-            icon="plus"
-            label="Add to price list"
-            disabled={!item.name.trim() || !item.price || !chosenCategory}
-            onPress={() => {
-              mutate((d) => {
-                d.services.push({
-                  id: uid('sv'),
-                  name: item.name.trim(),
-                  price: Number(item.price),
-                  unit: item.unit.trim() || 'each',
-                  category: chosenCategory,
-                  requestable: item.requestable,
-                });
-              });
-              if (category === NEW_CATEGORY) setCategory(chosenCategory);
-              setItem({ name: '', price: '', unit: 'each', requestable: true });
-              setNewCategory('');
-            }}
-          />
-        </Card>
-      </Section>
+      <Button variant="secondary" icon="plus" label="Add something else" onPress={() => setAdding(NEW_CATEGORY)} />
+      {adding !== undefined && <AddItem category={adding} onClose={() => setAdding(undefined)} />}
     </>
+  );
+}
+
+function AddItem({ category: first, onClose }: { category: string; onClose: () => void }) {
+  const { db, mutate } = useStore();
+  const categories = priceGroups(db.services).map(([c]) => c);
+  const [item, setItem] = useState({ name: '', price: '', unit: '', requestable: true });
+  const [category, setCategory] = useState(first);
+  const [newCategory, setNewCategory] = useState('');
+  const chosen = category === NEW_CATEGORY ? newCategory.trim() : category;
+  const ready = !!item.name.trim() && !!Number(item.price) && !!chosen;
+  const add = () => {
+    if (!ready) return;
+    mutate((d) => {
+      d.services.push({
+        id: uid('sv'),
+        name: item.name.trim(),
+        price: Number(item.price),
+        unit: item.unit.trim() || 'each',
+        category: chosen,
+        requestable: item.requestable,
+      });
+    });
+    onClose();
+    toast(`${item.name.trim()} added to your prices`);
+  };
+  return (
+    <Sheet onClose={onClose} title="Add to your prices" footer={<Button label="Add it" onPress={add} disabled={!ready} />}>
+      <Field
+        label="What is it?"
+        value={item.name}
+        onChangeText={(v) => setItem({ ...item, name: v })}
+        placeholder="e.g. Mane pull, Bale of hay"
+        autoFocus
+      />
+      <Columns min={120}>
+        <Field
+          label="Price"
+          prefix="£"
+          keyboardType="decimal-pad"
+          value={item.price}
+          onChangeText={(v) => setItem({ ...item, price: v.replace(/[^\d.]/g, '') })}
+        />
+        <Field
+          label="Per"
+          optional
+          value={item.unit}
+          onChangeText={(v) => setItem({ ...item, unit: v })}
+          placeholder="e.g. per day"
+        />
+      </Columns>
+      <Select label="Category" options={[...categories, NEW_CATEGORY]} value={category} onChange={setCategory} />
+      {category === NEW_CATEGORY && (
+        <Field label="New category" value={newCategory} onChangeText={setNewCategory} placeholder="e.g. Schooling" />
+      )}
+      <View style={{ height: space.xs }} />
+      <Toggle
+        label="Owners can ask for this"
+        hint="Turn it off for things you only charge for."
+        value={item.requestable}
+        onChange={(v) => setItem({ ...item, requestable: v })}
+      />
+    </Sheet>
   );
 }

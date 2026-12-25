@@ -1,14 +1,21 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
+import { View } from 'react-native';
 
-import { Body, Button, Card, Field, Screen, Section, Small, Spacer } from '@/components/ui';
+import { FrontDoor } from '@/components/FrontDoor';
+import { Body, Button, Field, Notice, Screen, Section, Segmented } from '@/components/ui';
 import { useStore } from '@/data/store';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 
-/** Join a yard with its code, or set up a new one. For new accounts with no yard yet, and anyone adding another yard. */
+/**
+ * Join a yard with its code, or set up a new one. For new accounts with no yard yet, and anyone adding another yard.
+ * An invite link fills in the code: /join?code=…
+ */
 export default function Join() {
-  const { account, myYards, joinYard, createYard, signOut } = useStore();
-  const [code, setCode] = useState('');
+  const { account, me, joinYard, createYard, signOut } = useStore();
+  const invite = (useLocalSearchParams<{ code?: string }>().code ?? '').trim().toUpperCase();
+  const [way, setWay] = useState<'join' | 'run'>('join');
+  const [code, setCode] = useState(invite);
   const [yardName, setYardName] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,48 +46,88 @@ export default function Join() {
       if (!p) router.replace('/setup/yard');
     });
 
-  return (
-    <Screen>
-      <Body>
-        {myYards.length
-          ? `Hi ${account?.name.split(' ')[0] ?? ''}. Keeping a horse at another yard too? Add it with that yard's code.`
-          : `Hi ${account?.name.split(' ')[0] ?? ''}. Enter the code your yard owner gave you to see your yard.`}
-      </Body>
-      <Spacer h={space.lg} />
-      <Section title="Join with a code">
-        <Field
-          label="Yard code"
-          hint="It's not case sensitive."
-          autoCapitalize="characters"
-          autoCorrect={false}
-          value={code}
-          onChangeText={setCode}
-          placeholder="e.g. WILLOWBROOK"
-        />
-        {!!problem && (
-          <Card tone="rose" style={{ marginBottom: space.md }}>
-            <Body style={{ color: colors.rose }}>{problem}</Body>
-          </Card>
-        )}
-        <Button label={busy ? 'Joining…' : 'Join yard'} onPress={join} />
-      </Section>
-      <Section title="Run a yard?">
-        <Small style={{ marginBottom: space.md }}>
-          Set up your own yard. It gets its own code to share with your horse owners.
-        </Small>
-        <Field label="Yard name" value={yardName} onChangeText={setYardName} placeholder="e.g. Oakfield Livery" />
-        <Button variant="secondary" label="Set up my yard" onPress={setUp} />
-      </Section>
-      {!myYards.length && (
-        <Button
-          variant="ghost"
-          label="Sign out"
-          onPress={() => {
-            signOut();
-            router.replace('/');
-          }}
-        />
+  const name = account?.name.split(' ')[0] ?? '';
+  const form = (
+    <>
+      <Segmented
+        label="Join a yard or set one up"
+        options={[
+          { key: 'join', label: 'I have a code' },
+          { key: 'run', label: 'I run a yard' },
+        ]}
+        value={way}
+        onChange={(w) => {
+          setWay(w);
+          setProblem('');
+        }}
+      />
+      {way === 'join' ? (
+        <>
+          <Field
+            label="Yard code"
+            hint="Your yard gives you this. Yard staff: use the staff code from your invite."
+            autoCapitalize="characters"
+            autoCorrect={false}
+            value={code}
+            onChangeText={(v) => {
+              setCode(v);
+              setProblem('');
+            }}
+            onSubmitEditing={join}
+            placeholder="e.g. WILLOWBROOK"
+          />
+          {!!problem && <Notice icon="alert-circle" tone="rose" title={problem} />}
+          <Button busy={busy} label="Join the yard" onPress={join} />
+        </>
+      ) : (
+        <>
+          <Field
+            label="Your yard’s name"
+            hint="It gets its own code to share with your horse owners."
+            value={yardName}
+            onChangeText={(v) => {
+              setYardName(v);
+              setProblem('');
+            }}
+            onSubmitEditing={setUp}
+            placeholder="e.g. Oakfield Livery"
+          />
+          {!!problem && <Notice icon="alert-circle" tone="rose" title={problem} />}
+          <Button busy={busy} label="Set up my yard" onPress={setUp} />
+        </>
       )}
-    </Screen>
+    </>
+  );
+
+  // Already at a yard: this is adding another, so it's an ordinary page.
+  if (me)
+    return (
+      <Screen>
+        <Section title="Add another yard">
+          <Body muted style={{ marginBottom: space.lg }}>
+            Keeping a horse somewhere else too? Join with that yard’s code, then swap between your yards from Settings.
+          </Body>
+          <View style={{ maxWidth: 460 }}>{form}</View>
+        </Section>
+      </Screen>
+    );
+
+  return (
+    <FrontDoor
+      title={name ? `Hi ${name}` : 'Join a yard'}
+      note="Your account is ready. Now join your yard, or set up your own."
+      back={false}
+    >
+      {form}
+      <Button
+        variant="ghost"
+        label="Log out"
+        onPress={() => {
+          signOut();
+          router.replace('/');
+        }}
+        style={{ marginTop: space.md }}
+      />
+    </FrontDoor>
   );
 }

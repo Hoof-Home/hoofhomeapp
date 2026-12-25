@@ -1,9 +1,9 @@
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -20,8 +20,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, formatDate, MONTHS_LONG, parseDate, relativeDay, toISODate, today } from '@/data/util';
-import { coatColour, colors, fonts, radius, space } from '@/theme';
+import { coatColour, colors, fonts, lining, radius, shadow, space, tabular } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
+
+import { type Press, eased, noOutline, pressedStyle } from './press';
+import { Sheet } from './Sheet';
+import { useRoomy, useWide } from './useWide';
 
 export type IconName = React.ComponentProps<typeof Feather>['name'];
 
@@ -31,28 +35,50 @@ export function Icon({ name, size = 18, color = colors.ink }: { name: IconName; 
 
 /* ---------- Layout ---------- */
 
+/** The width pages settle at: a comfortable reading column, or roomier for pages that use more than one column. */
+export function useColumn(roomy = false): ViewStyle {
+  const wide = useWide();
+  return { width: '100%', maxWidth: wide && roomy ? 1080 : 760, alignSelf: wide ? 'flex-start' : 'center' };
+}
+
 export function Screen({
   children,
   scroll = true,
   padded = true,
   edges = [],
+  roomy,
+  footer,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
   padded?: boolean;
   edges?: ('top' | 'bottom')[];
+  /** Uses more of a wide screen, for pages laid out in columns. */
+  roomy?: boolean;
+  /** Stays in view at the bottom while the page scrolls: the Save button on a long form. */
+  footer?: React.ReactNode;
 }) {
-  const inner = padded ? styles.padded : undefined;
+  const wide = useWide();
+  const column = useColumn(roomy);
+  const side = wide ? 40 : space.lg;
+  const inner: ViewStyle | undefined = padded
+    ? { paddingHorizontal: side, paddingTop: edges.includes('top') ? (wide ? 36 : space.md) : space.sm, paddingBottom: space.lg }
+    : undefined;
   return (
     <SafeAreaView style={styles.screen} edges={edges}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView contentContainerStyle={[inner, styles.scrollEnd]} keyboardShouldPersistTaps="handled">
-            <View style={styles.maxWidth}>{children}</View>
+            <View style={column}>{children}</View>
           </ScrollView>
         ) : (
           <View style={[{ flex: 1 }, inner]}>
-            <View style={[styles.maxWidth, { flex: 1 }]}>{children}</View>
+            <View style={[column, { flex: 1 }]}>{children}</View>
+          </View>
+        )}
+        {footer && (
+          <View style={[styles.footer, { paddingHorizontal: side }]}>
+            <View style={column}>{footer}</View>
           </View>
         )}
       </KeyboardAvoidingView>
@@ -76,10 +102,25 @@ export function Spacer({ h = space.lg }: { h?: number }) {
   return <View style={{ height: h }} />;
 }
 
+/** Things that sit side by side where there's room, and one under the other on a phone. */
+export function Columns({ children, min = 300, gap = space.md }: { children: React.ReactNode; min?: number; gap?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
+      {React.Children.map(children, (c) =>
+        c ? <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: min, paddingHorizontal: gap / 2 }}>{c}</View> : null,
+      )}
+    </View>
+  );
+}
+
 /* ---------- Type ---------- */
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.title, style]}>{children}</Text>;
+  return (
+    <Text accessibilityRole="header" style={[styles.title, style]}>
+      {children}
+    </Text>
+  );
 }
 
 export function Heading({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
@@ -108,33 +149,94 @@ export function Body({
   );
 }
 
-export function Small({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.small, style]}>{children}</Text>;
+export function Small({
+  children,
+  style,
+  numberOfLines,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text numberOfLines={numberOfLines} style={[styles.small, style]}>
+      {children}
+    </Text>
+  );
+}
+
+/** The name of a thing in a card: a horse's request, an invoice, a person. */
+export function Strong({
+  children,
+  style,
+  numberOfLines,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text numberOfLines={numberOfLines} style={[styles.strong, style]}>
+      {children}
+    </Text>
+  );
+}
+
+/** An amount of money (or any figure) in the brand's headline type, with even numerals. */
+export function Figure({
+  children,
+  size = 22,
+  color = colors.forest,
+}: {
+  children: React.ReactNode;
+  size?: number;
+  color?: string;
+}) {
+  return <Text style={[{ fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.25, color }, tabular]}>{children}</Text>;
 }
 
 /* ---------- Surfaces ---------- */
+
+export type Tone = 'paper' | 'moss' | 'saddle' | 'rose' | 'forest';
 
 export function Card({
   children,
   onPress,
   style,
   tone = 'paper',
+  label,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
-  tone?: 'paper' | 'moss' | 'saddle' | 'rose' | 'forest';
+  tone?: Tone;
+  /** What a screen reader says, when the card can be tapped and its words don't say enough. */
+  label?: string;
 }) {
-  const toneStyle = {
+  const toneStyle: ViewStyle | null = {
     paper: null,
-    moss: { backgroundColor: colors.moss, borderColor: colors.moss },
-    saddle: { backgroundColor: colors.saddleSoft, borderColor: colors.saddleSoft },
-    rose: { backgroundColor: colors.roseSoft, borderColor: colors.roseSoft },
+    moss: { backgroundColor: colors.moss, borderColor: 'transparent', boxShadow: 'none' },
+    saddle: { backgroundColor: colors.saddleSoft, borderColor: 'transparent', boxShadow: 'none' },
+    rose: { backgroundColor: colors.roseSoft, borderColor: 'transparent', boxShadow: 'none' },
     forest: { backgroundColor: colors.forest, borderColor: colors.forest },
   }[tone];
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [styles.card, toneStyle, style, pressed && { opacity: 0.85 }]}>
+      <Pressable
+        onPress={onPress}
+        // A link, not a button: some cards hold buttons of their own, and a button can't sit inside another on the web.
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        style={({ pressed, hovered }: Press) => [
+          styles.card,
+          eased,
+          toneStyle,
+          hovered && tone === 'paper' && { boxShadow: shadow.hover, borderColor: colors.taupe },
+          hovered && tone !== 'paper' && { opacity: 0.93 },
+          style,
+          pressed && pressedStyle,
+        ]}
+      >
         {children}
       </Pressable>
     );
@@ -142,28 +244,67 @@ export function Card({
   return <View style={[styles.card, toneStyle, style]}>{children}</View>;
 }
 
+/** The small text link beside a section's title, or at the end of a card. */
+export function LinkText({
+  label,
+  onPress,
+  icon,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={12}
+      style={({ pressed, hovered }: Press) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28 },
+        eased,
+        (pressed || hovered) && { opacity: 0.65 },
+        style,
+      ]}
+    >
+      {icon && <Icon name={icon} size={15} color={colors.saddle} />}
+      <Text style={styles.link}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Section({
   title,
   action,
+  note,
   children,
+  style,
 }: {
   title: string;
-  action?: { label: string; onPress: () => void };
+  action?: { label: string; onPress: () => void; icon?: IconName };
+  /** A line under the title. */
+  note?: string;
   children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={{ marginBottom: space.xl }}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-        <Eyebrow>{title}</Eyebrow>
-        {action && (
-          <Pressable onPress={action.onPress} hitSlop={10}>
-            <Text style={styles.link}>{action.label}</Text>
-          </Pressable>
-        )}
+    <View style={[{ marginBottom: 28 }, style]}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: note ? 2 : 10, minHeight: 28 }} gap={space.md}>
+        <Text accessibilityRole="header" {...level(2)} style={styles.sectionTitle}>
+          {title}
+        </Text>
+        {action && <LinkText label={action.label} onPress={action.onPress} icon={action.icon} />}
       </Row>
+      {!!note && <Small style={{ marginBottom: 10 }}>{note}</Small>}
       {children}
     </View>
   );
+}
+
+/** Which heading level a title is, for screen readers on the web. */
+export function level(n: 1 | 2 | 3): object {
+  return Platform.OS === 'web' ? { 'aria-level': n } : {};
 }
 
 export function ListItem({
@@ -173,27 +314,102 @@ export function ListItem({
   right,
   onPress,
   last,
+  note,
+  numberOfLines,
+  side,
+  strong,
 }: {
   title: string;
   subtitle?: string;
+  /** Something to notice about it, on a line of its own in the accent colour. */
+  note?: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
   onPress?: () => void;
   last?: boolean;
+  /** Cuts a long second line short, e.g. the start of a message. */
+  numberOfLines?: number;
+  /** A button of its own at the end of the row. It goes beside the part that opens the row, never inside it. */
+  side?: React.ReactNode;
+  /** Stands out from the rest, e.g. a chat with something unread. */
+  strong?: boolean;
 }) {
-  return (
+  const row = (
     <Pressable
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.listItem, !last && styles.listDivider, pressed && { opacity: 0.7 }]}
+      accessibilityRole={onPress ? 'link' : undefined}
+      style={({ pressed, hovered }: Press) => [
+        styles.listItem,
+        eased,
+        !!side && { flex: 1, marginRight: 0 },
+        onPress && hovered && { backgroundColor: 'rgba(122, 74, 52, 0.05)' },
+        pressed && { backgroundColor: 'rgba(122, 74, 52, 0.09)' },
+      ]}
     >
       {left}
       <View style={{ flex: 1 }}>
-        <Text style={styles.listTitle}>{title}</Text>
-        {!!subtitle && <Text style={styles.small}>{subtitle}</Text>}
+        <Text style={[styles.listTitle, strong && { fontFamily: fonts.sansBold }]}>{title}</Text>
+        {!!subtitle && (
+          <Text
+            numberOfLines={numberOfLines}
+            style={[styles.small, { marginTop: 1 }, strong && { fontFamily: fonts.sansMedium, color: colors.ink }]}
+          >
+            {subtitle}
+          </Text>
+        )}
+        {!!note && <Text style={[styles.small, { fontFamily: fonts.sansMedium, color: colors.saddle }]}>{note}</Text>}
       </View>
-      {right ?? (onPress ? <Icon name="chevron-right" color={colors.faint} /> : null)}
+      {/* In a box of its own, so a badge sits level with the middle of the row. */}
+      {right ? <View>{right}</View> : onPress && !side ? <Icon name="chevron-right" color={colors.faint} /> : null}
     </Pressable>
+  );
+  return (
+    <>
+      {side ? (
+        <Row gap={6}>
+          {row}
+          {side}
+        </Row>
+      ) : (
+        row
+      )}
+      {!last && <View style={styles.hairline} />}
+    </>
+  );
+}
+
+/** A card of rows that starts short, with a link to see the rest, so years of invoices don't fill the page. */
+export function LongList<T>({
+  items,
+  row,
+  first = 8,
+  noun = '',
+}: {
+  items: readonly T[];
+  row: (item: T, last: boolean) => React.ReactNode;
+  /** How many to show to begin with. */
+  first?: number;
+  /** What they are, for the link: "Show all 34 invoices". */
+  noun?: string;
+}) {
+  const [all, setAll] = React.useState(false);
+  // Not worth a link for one or two more.
+  const cut = !all && items.length > first + 2;
+  const shown = cut ? items.slice(0, first) : items;
+  return (
+    <Card style={{ paddingVertical: 4 }}>
+      {shown.map((item, i) => (
+        <React.Fragment key={i}>{row(item, i === shown.length - 1 && !cut)}</React.Fragment>
+      ))}
+      {cut && (
+        <LinkText
+          label={`Show all ${items.length}${noun ? ` ${noun}` : ''}`}
+          onPress={() => setAll(true)}
+          style={{ alignSelf: 'center', minHeight: 48 }}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -201,23 +417,257 @@ export function KeyValue({ label, value, last }: { label: string; value?: string
   return (
     <View style={[styles.kv, !last && styles.listDivider]}>
       <Text style={styles.kvLabel}>{label}</Text>
-      <Text style={[styles.kvValue, !value && { color: colors.faint }]}>{value || '—'}</Text>
+      <Text style={[styles.kvValue, !value && { color: colors.hint, fontFamily: fonts.sans }]}>{value || 'Not added'}</Text>
     </View>
   );
 }
 
-export function Empty({ icon = 'feather', text }: { icon?: IconName; text: string }) {
+/**
+ * Label and value rows that only show what's been filled in. Anything still blank is gathered into one line at the end,
+ * with a link to add it for anyone who can, rather than a page of dashes.
+ */
+export function Facts({
+  rows,
+  onAdd,
+}: {
+  rows: readonly (readonly [label: string, value: string | undefined | null | false])[];
+  onAdd?: () => void;
+}) {
+  const filled = rows.filter(([, v]) => !!v && !!v.trim());
+  const blank = rows.filter(([, v]) => !v || !v.trim()).map(([l]) => l.toLowerCase());
+  const more = blank.length > 0 && (!!onAdd || !filled.length);
+  return (
+    <>
+      {filled.map(([l, v], i) => (
+        <KeyValue key={l} label={l} value={v as string} last={i === filled.length - 1 && !more} />
+      ))}
+      {more && (
+        <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }} gap={space.md}>
+          <Small style={{ flex: 1 }}>Not added yet: {blank.join(', ')}</Small>
+          {onAdd && <LinkText label="Add" onPress={onAdd} />}
+        </Row>
+      )}
+    </>
+  );
+}
+
+export function Empty({
+  icon = 'feather',
+  text,
+  title,
+  action,
+}: {
+  icon?: IconName;
+  text: string;
+  title?: string;
+  /** What to do about it. */
+  action?: { label: string; onPress: () => void; icon?: IconName };
+}) {
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={22} color={colors.faint} />
-      <Body muted style={{ textAlign: 'center' }}>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.moss }]}>
+        <Icon name={icon} size={20} color={colors.forest} />
+      </View>
+      {!!title && <Strong style={{ textAlign: 'center' }}>{title}</Strong>}
+      <Body muted style={{ textAlign: 'center', maxWidth: 380 }}>
         {text}
       </Body>
+      {action && (
+        <Button small icon={action.icon} label={action.label} onPress={action.onPress} style={{ marginTop: space.sm }} />
+      )}
+    </View>
+  );
+}
+
+/** A message across the page that wants doing something about: what's up, a line more, and a tap to sort it. */
+export function Notice({
+  icon,
+  title,
+  text,
+  tone = 'saddle',
+  onPress,
+  action,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  text?: string;
+  tone?: 'moss' | 'saddle' | 'rose' | 'forest';
+  onPress?: () => void;
+  /** Words on the button. Without them the whole notice is the button. */
+  action?: string;
+  children?: React.ReactNode;
+}) {
+  const fg = { moss: colors.forest, saddle: colors.saddle, rose: colors.rose, forest: colors.cream }[tone];
+  return (
+    <Card tone={tone} onPress={onPress} style={{ marginBottom: space.lg, paddingVertical: 14 }}>
+      <Row gap={space.md} style={{ alignItems: 'center' }}>
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: tone === 'forest' ? 'rgba(245, 231, 214, 0.14)' : 'rgba(255, 255, 255, 0.6)',
+          }}
+        >
+          <Icon name={icon} size={18} color={fg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Strong style={{ color: tone === 'forest' ? colors.cream : colors.ink }}>{title}</Strong>
+          {!!text && <Small style={tone === 'forest' ? { color: colors.cream, opacity: 0.85 } : undefined}>{text}</Small>}
+        </View>
+        {onPress && !action && <Icon name="chevron-right" color={fg} />}
+      </Row>
+      {action && onPress && (
+        <Button
+          small
+          variant={tone === 'forest' ? 'cream' : 'primary'}
+          label={action}
+          onPress={onPress}
+          style={{ marginTop: space.md, alignSelf: 'flex-start' }}
+        />
+      )}
+      {children}
+    </Card>
+  );
+}
+
+/* ---------- Quick actions ---------- */
+
+export type Tile = { icon: IconName; label: string; onPress: () => void; badge?: number; tone?: 'moss' | 'saddle' };
+
+/** Quick actions as an even grid of big, easy targets. Leave out the ones that don't apply. */
+export function Tiles({ items }: { items: (Tile | false | null | undefined | '')[] }) {
+  const wide = useRoomy();
+  const list = items.filter(Boolean) as Tile[];
+  const n = list.length;
+  if (!n) return null;
+  // Two or four go two across with the words beside the icon; more go three (or four) across with the words below.
+  const beside = n <= 4 && n !== 3;
+  const across = beside
+    ? wide
+      ? n
+      : Math.min(n, 2)
+    : wide && n > 4
+      ? n % 4 === 0 || n % 3
+        ? 4
+        : 3
+      : n === 7 || n === 8
+        ? 4
+        : 3;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>
+      {list.map((t) => (
+        <View key={t.label} style={{ width: `${100 / across}%`, padding: 4 }}>
+          <Pressable
+            onPress={t.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : t.label}
+            style={({ pressed, hovered }: Press) => [
+              styles.tile,
+              beside
+                ? { flexDirection: 'row', justifyContent: 'flex-start', gap: 10, minHeight: 62, paddingHorizontal: 12 }
+                : { flexGrow: 1, minHeight: 96 },
+              eased,
+              hovered && { boxShadow: shadow.hover, borderColor: colors.taupe },
+              pressed && pressedStyle,
+            ]}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: t.tone === 'saddle' ? colors.saddleSoft : colors.moss,
+              }}
+            >
+              <Icon name={t.icon} size={18} color={t.tone === 'saddle' ? colors.saddle : colors.forest} />
+              {!!t.badge && (
+                <View style={styles.tileBadge}>
+                  <Text style={styles.tileBadgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
+                </View>
+              )}
+            </View>
+            <Text numberOfLines={2} style={[styles.tileText, beside ? { flex: 1, textAlign: 'left' } : { textAlign: 'center' }]}>
+              {t.label}
+            </Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Things to pick from as big tiles that light up: for choosing several at once with a thumb. */
+export function ChoiceTiles<T extends string>({
+  items,
+  value,
+  onToggle,
+  label,
+  single,
+}: {
+  items: readonly { key: T; icon: IconName; label: string; hint?: string }[];
+  value: readonly T[];
+  onToggle: (key: T) => void;
+  label: string;
+  /** Only one can be chosen. */
+  single?: boolean;
+}) {
+  const wide = useRoomy();
+  return (
+    <View
+      style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -5 }}
+      accessibilityRole={single ? 'radiogroup' : undefined}
+      accessibilityLabel={label}
+    >
+      {items.map((t) => {
+        const on = value.includes(t.key);
+        return (
+          <View key={t.key} style={{ width: wide ? `${100 / 3}%` : '50%', padding: 5 }}>
+            <Pressable
+              onPress={() => onToggle(t.key)}
+              accessibilityRole={single ? 'radio' : 'checkbox'}
+              aria-checked={on}
+              accessibilityLabel={t.hint ? `${t.label}. ${t.hint}` : t.label}
+              style={({ pressed, hovered }: Press) => [
+                {
+                  flexGrow: 1,
+                  minHeight: 96,
+                  padding: 14,
+                  gap: 8,
+                  borderRadius: radius.md,
+                  borderWidth: 1.5,
+                  borderColor: on ? colors.forest : '#EADFCF',
+                  backgroundColor: on ? colors.moss : colors.paper,
+                },
+                eased,
+                hovered && !on && { borderColor: colors.taupe },
+                pressed && pressedStyle,
+              ]}
+            >
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Icon name={t.icon} size={21} color={on ? colors.forest : colors.saddle} />
+                {single ? on && <Icon name="check" size={18} color={colors.forest} /> : <Tick on={on} size={20} />}
+              </Row>
+              <View>
+                <Text style={[styles.listTitle, { fontFamily: on ? fonts.sansBold : fonts.sansMedium }]}>{t.label}</Text>
+                {!!t.hint && <Small style={{ fontSize: 12, lineHeight: 16, marginTop: 1 }}>{t.hint}</Small>}
+              </View>
+            </Pressable>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 /* ---------- Controls ---------- */
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'cream' | 'glass';
 
 export function Button({
   label,
@@ -226,36 +676,55 @@ export function Button({
   icon,
   small,
   disabled,
+  busy,
   style,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: ButtonVariant;
   icon?: IconName;
   small?: boolean;
   disabled?: boolean;
+  /** Working on it: shows a spinner and can't be pressed twice. */
+  busy?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const v = {
-    primary: { bg: colors.forest, fg: colors.cream, border: colors.forest },
-    secondary: { bg: 'transparent', fg: colors.forest, border: colors.stone },
-    ghost: { bg: 'transparent', fg: colors.saddle, border: 'transparent' },
-    danger: { bg: 'transparent', fg: colors.rose, border: colors.roseSoft },
+    primary: { bg: colors.forest, fg: colors.cream, border: colors.forest, hover: colors.forestSoft },
+    secondary: { bg: colors.paper, fg: colors.forest, border: colors.stone, hover: colors.white },
+    ghost: { bg: 'transparent', fg: colors.saddle, border: 'transparent', hover: 'rgba(122, 74, 52, 0.07)' },
+    danger: { bg: colors.paper, fg: colors.rose, border: '#E6C6BE', hover: colors.roseSoft },
+    dangerSolid: { bg: colors.rose, fg: colors.white, border: colors.rose, hover: '#8A3F35' },
+    // These two are for on top of the dark green.
+    cream: { bg: colors.cream, fg: colors.forest, border: colors.cream, hover: colors.white },
+    glass: {
+      bg: 'rgba(245, 231, 214, 0.08)',
+      fg: colors.cream,
+      border: 'rgba(245, 231, 214, 0.38)',
+      hover: 'rgba(245, 231, 214, 0.16)',
+    },
   }[variant];
+  const off = disabled || busy;
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
+      disabled={off}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      hitSlop={small ? 4 : undefined}
+      style={({ pressed, hovered }: Press) => [
         styles.button,
         small && styles.buttonSmall,
+        eased,
         { backgroundColor: v.bg, borderColor: v.border },
-        (pressed || disabled) && { opacity: disabled ? 0.4 : 0.8 },
+        hovered && !off && { backgroundColor: v.hover },
+        pressed && pressedStyle,
+        disabled && { opacity: 0.42 },
         style,
       ]}
     >
-      {icon && <Icon name={icon} size={small ? 14 : 16} color={v.fg} />}
-      <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: v.fg }]}>{label}</Text>
+      {busy ? <ActivityIndicator size="small" color={v.fg} /> : icon && <Icon name={icon} size={small ? 15 : 17} color={v.fg} />}
+      <Text style={[styles.buttonText, small && { fontSize: 13.5 }, { color: v.fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -265,37 +734,320 @@ export function IconButton({
   onPress,
   color = colors.forest,
   label,
+  disabled,
+  size = 20,
 }: {
   name: IconName;
   onPress: () => void;
   color?: string;
   label?: string;
+  disabled?: boolean;
+  size?: number;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={10}
+      disabled={disabled}
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}
+      style={({ pressed, hovered }: Press) => [
+        styles.iconButton,
+        eased,
+        hovered && { backgroundColor: 'rgba(122, 74, 52, 0.08)' },
+        pressed && { opacity: 0.55 },
+        disabled && { opacity: 0.3 },
+      ]}
     >
-      <Icon name={name} size={20} color={color} />
+      <Icon name={name} size={size} color={color} />
     </Pressable>
   );
 }
 
-export function Field({ label, hint, multiline, style, ...props }: TextInputProps & { label: string; hint?: string }) {
+export function FieldLabel({ children, optional }: { children: string; optional?: boolean }) {
   return (
-    <View style={{ marginBottom: space.md }}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+    <Text style={styles.fieldLabel}>
+      {children}
+      {optional && <Text style={{ fontFamily: fonts.sans, color: colors.hint }}> (optional)</Text>}
+    </Text>
+  );
+}
+
+/** The ring round a box being typed in. */
+function ring(colour: string): ViewStyle {
+  return { borderColor: colour, boxShadow: `0 0 0 3px ${colour}22` };
+}
+
+export function Field({
+  label,
+  hint,
+  problem,
+  optional,
+  prefix,
+  multiline,
+  style,
+  secureTextEntry,
+  onFocus,
+  onBlur,
+  ...props
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  /** What's wrong with what's been typed. Shows in place of the hint. */
+  problem?: string;
+  optional?: boolean;
+  /** Sits inside the box before the text, e.g. £. */
+  prefix?: string;
+}) {
+  const [focused, setFocused] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      {!!label && <FieldLabel optional={optional}>{label}</FieldLabel>}
+      <View
+        style={[
+          styles.input,
+          eased,
+          { flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center' },
+          focused && ring(colors.forest),
+          !!problem && ring(colors.rose),
+        ]}
+      >
+        {!!prefix && (
+          <Text style={[styles.inputText, { color: colors.muted, paddingVertical: 0, marginRight: 4 }]}>{prefix}</Text>
+        )}
+        <TextInput
+          placeholderTextColor={colors.hint}
+          multiline={multiline}
+          secureTextEntry={secureTextEntry && !shown}
+          accessibilityLabel={label}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.inputText, noOutline, multiline && { minHeight: 92, textAlignVertical: 'top' }, style]}
+          {...props}
+        />
+        {secureTextEntry && (
+          <Pressable
+            onPress={() => setShown((s) => !s)}
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+            hitSlop={10}
+            style={{ paddingLeft: space.sm }}
+          >
+            <Icon name={shown ? 'eye-off' : 'eye'} size={18} color={colors.muted} />
+          </Pressable>
+        )}
+      </View>
+      {problem ? (
+        <Small style={{ marginTop: 5, color: colors.rose }}>{problem}</Small>
+      ) : (
+        !!hint && <Small style={{ marginTop: 5 }}>{hint}</Small>
+      )}
+    </View>
+  );
+}
+
+/** A whole number with − and + either side. The number can be typed too, for anyone going from 10 to 60. */
+export function Stepper({
+  value,
+  onChange,
+  label,
+  min = 0,
+  max = 999,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  /** What's being counted, for screen readers. */
+  label: string;
+  min?: number;
+  max?: number;
+}) {
+  const [text, setText] = React.useState<string | undefined>(); // only while it's being typed in
+  const fit = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
+  const done = () => {
+    if (text !== undefined && text !== '' && fit(Number(text)) !== value) onChange(fit(Number(text)));
+    setText(undefined);
+  };
+  const step = (by: number, icon: IconName, name: string) => (
+    <Pressable
+      onPress={() => {
+        setText(undefined);
+        onChange(fit(value + by));
+      }}
+      disabled={fit(value + by) === value}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={`${name} ${label}`}
+      style={({ pressed, hovered }: Press) => [
+        { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
+        eased,
+        hovered && { backgroundColor: colors.linen },
+        pressed && { backgroundColor: colors.oat },
+        fit(value + by) === value && { opacity: 0.3 },
+      ]}
+    >
+      <Icon name={icon} size={17} color={colors.forest} />
+    </Pressable>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: colors.stone,
+        backgroundColor: colors.white,
+        overflow: 'hidden',
+      }}
+    >
+      {step(-1, 'minus', 'One less:')}
       <TextInput
-        placeholderTextColor={colors.faint}
-        multiline={multiline}
-        style={[styles.input, multiline && { minHeight: 88, textAlignVertical: 'top' }, style]}
+        value={text ?? String(value)}
+        keyboardType="number-pad"
         accessibilityLabel={label}
-        {...props}
+        selectTextOnFocus
+        onChangeText={(v) => setText(v.replace(/\D/g, ''))}
+        onBlur={done}
+        onSubmitEditing={done}
+        style={[
+          { width: 40, height: 42, padding: 0, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
+          tabular,
+          noOutline,
+        ]}
       />
-      {!!hint && <Small style={{ marginTop: 4 }}>{hint}</Small>}
+      {step(1, 'plus', 'One more:')}
+    </View>
+  );
+}
+
+/** A short list of names that can be added to, renamed and taken from, e.g. the yard's arenas. */
+export function NameList({
+  label,
+  hint,
+  items,
+  onChange,
+  onRename,
+  placeholder,
+}: {
+  label: string;
+  hint?: string;
+  items: readonly string[];
+  onChange: (items: string[]) => void;
+  /** Lets a name be tapped to change it, where what's behind it has to change too. */
+  onRename?: (from: string, to: string) => void;
+  placeholder?: string;
+}) {
+  const [text, setText] = React.useState('');
+  const [editing, setEditing] = React.useState<{ from: string; to: string } | undefined>();
+  const has = (name: string) => items.some((i) => i.toLowerCase() === name.trim().toLowerCase());
+  const there = !!text.trim() && has(text);
+  const add = () => {
+    if (!text.trim() || there) return;
+    onChange([...items, text.trim()]);
+    setText('');
+  };
+  const clash = !!editing && editing.to.trim().toLowerCase() !== editing.from.toLowerCase() && has(editing.to);
+  const rename = () => {
+    if (!editing || !editing.to.trim() || clash) return;
+    if (editing.to.trim() !== editing.from) onRename?.(editing.from, editing.to.trim());
+    setEditing(undefined);
+  };
+  return (
+    <View style={{ marginBottom: space.sm }}>
+      {!!label && <FieldLabel>{label}</FieldLabel>}
+      {items.length > 0 && (
+        <View style={[styles.card, { paddingVertical: 2, paddingRight: 6, marginBottom: 10 }]}>
+          {items.map((i, n) => (
+            <Row key={i} style={[{ minHeight: 48 }, n < items.length - 1 && styles.listDivider]} gap={0}>
+              <Text style={[styles.listTitle, { flex: 1 }]}>{i}</Text>
+              {onRename && (
+                <IconButton
+                  name="edit-2"
+                  size={16}
+                  color={colors.muted}
+                  label={`Rename ${i}`}
+                  onPress={() => setEditing({ from: i, to: i })}
+                />
+              )}
+              <IconButton
+                name="x"
+                size={18}
+                color={colors.muted}
+                label={`Remove ${i}`}
+                onPress={() => onChange(items.filter((x) => x !== i))}
+              />
+            </Row>
+          ))}
+        </View>
+      )}
+      <Row gap={10} style={{ alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <Field
+            label=""
+            accessibilityLabel={`Add to ${label.toLowerCase() || 'the list'}`}
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={add}
+            placeholder={placeholder}
+            hint={hint}
+            problem={there ? 'That’s already on the list.' : undefined}
+          />
+        </View>
+        <Button
+          variant="secondary"
+          label="Add"
+          onPress={add}
+          disabled={!text.trim() || there}
+          style={{ paddingHorizontal: 20 }}
+        />
+      </Row>
+      {editing && (
+        <Sheet
+          onClose={() => setEditing(undefined)}
+          title={`Rename ${editing.from}`}
+          footer={<Button label="Save" onPress={rename} disabled={!editing.to.trim() || clash} />}
+        >
+          <Field
+            label="Name"
+            value={editing.to}
+            onChangeText={(to) => setEditing({ ...editing, to })}
+            onSubmitEditing={rename}
+            autoFocus
+            selectTextOnFocus
+            problem={clash ? 'That’s already on the list.' : undefined}
+          />
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+/** The square with a tick in it. */
+export function Tick({ on, size = 24 }: { on: boolean; size?: number }) {
+  return (
+    <View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: 7,
+          borderWidth: 1.5,
+          borderColor: on ? colors.forest : colors.taupe,
+          backgroundColor: on ? colors.forest : colors.white,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        eased,
+      ]}
+    >
+      {on && <Feather name="check" size={size * 0.68} color={colors.cream} />}
     </View>
   );
 }
@@ -307,27 +1059,15 @@ export function Checkbox({ label, value, onChange }: { label: string; value: boo
       onPress={() => onChange(!value)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       accessibilityLabel={label}
       style={({ pressed }) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+        { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, minHeight: 44 },
         pressed && { opacity: 0.7 },
       ]}
     >
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          borderWidth: 1.5,
-          borderColor: value ? colors.forest : colors.taupe,
-          backgroundColor: value ? colors.forest : colors.paper,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {value && <Feather name="check" size={15} color={colors.cream} />}
-      </View>
-      <Text style={styles.listTitle}>{label}</Text>
+      <Tick on={value} />
+      <Text style={[styles.listTitle, { flexShrink: 1 }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -347,7 +1087,7 @@ export function Checkboxes<T extends string>({
   const ticked = value ?? [];
   return (
     <View style={{ marginBottom: space.md }}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <FieldLabel>{label}</FieldLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg }}>
         {options.map((o) => (
           <Checkbox
@@ -374,23 +1114,25 @@ export function Toggle({
   hint?: string;
 }) {
   return (
-    <Row style={{ justifyContent: 'space-between', marginBottom: space.md }}>
+    <Row style={{ justifyContent: 'space-between', marginBottom: space.md, minHeight: 40 }} gap={space.md}>
       <Pressable
         style={{ flex: 1 }}
         onPress={() => onChange(!value)}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: value }}
+        // The switch itself is what screen readers use; this just makes the words a bigger target.
+        aria-hidden
+        tabIndex={-1}
       >
         <Text style={styles.listTitle}>{label}</Text>
-        {!!hint && <Small>{hint}</Small>}
+        {!!hint && <Small style={{ marginTop: 1 }}>{hint}</Small>}
       </Pressable>
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.forest, false: colors.stone }}
-        thumbColor={colors.paper}
+        accessibilityLabel={label}
+        trackColor={{ true: colors.forest, false: colors.taupe }}
+        thumbColor={colors.white}
         // On the web the "on" knob has its own colour (teal by default).
-        {...(Platform.OS === 'web' ? ({ activeThumbColor: colors.paper } as object) : null)}
+        {...(Platform.OS === 'web' ? ({ activeThumbColor: colors.white } as object) : null)}
       />
     </Row>
   );
@@ -408,22 +1150,167 @@ export function Chips<T extends string>({
   label?: string;
 }) {
   return (
-    <View style={{ marginBottom: space.md }}>
-      {label && <Text style={styles.fieldLabel}>{label}</Text>}
+    <View style={{ marginBottom: space.lg }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {label && <FieldLabel>{label}</FieldLabel>}
       <View style={styles.chipWrap}>
         {options.map((o) => (
-          <Chip key={o} label={o} active={o === value} onPress={() => onChange(o)} />
+          <Chip key={o} label={o} active={o === value} onPress={() => onChange(o)} role="radio" />
         ))}
       </View>
     </View>
   );
 }
 
-export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
+export function Chip({
+  label,
+  active,
+  onPress,
+  count,
+  icon,
+  role = 'button',
+}: {
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+  /** How many are behind it, e.g. unpaid invoices. */
+  count?: number;
+  icon?: IconName;
+  role?: 'button' | 'radio';
+}) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, active && { backgroundColor: colors.forest, borderColor: colors.forest }]}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      accessibilityRole={role}
+      {...(role === 'radio' ? { 'aria-checked': !!active } : { accessibilityState: { selected: !!active } })}
+      style={({ pressed, hovered }: Press) => [
+        styles.chip,
+        eased,
+        hovered && !active && { borderColor: colors.taupe, backgroundColor: colors.white },
+        active && { backgroundColor: colors.forest, borderColor: colors.forest },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {icon && <Icon name={icon} size={14} color={active ? colors.cream : colors.forest} />}
       <Text style={[styles.chipText, active && { color: colors.linen }]}>{label}</Text>
+      {count !== undefined && (
+        <Text style={[styles.chipText, tabular, { color: active ? colors.cream : colors.muted, opacity: active ? 0.8 : 1 }]}>
+          {count}
+        </Text>
+      )}
     </Pressable>
+  );
+}
+
+/** Filters above a list, in one line that slides sideways when there are more than fit. */
+export function FilterChips<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: readonly { key: T; label: string; count?: number; icon?: IconName }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  const wide = useWide();
+  const chips = options.map((o) => (
+    <Chip
+      key={o.key}
+      label={o.label}
+      count={o.count}
+      icon={o.icon}
+      active={o.key === value}
+      onPress={() => onChange(o.key)}
+      role="radio"
+    />
+  ));
+  // With a mouse there's no sliding, so they wrap instead.
+  if (wide)
+    return (
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.chipWrap, { marginBottom: space.lg }]}>
+        {chips}
+      </View>
+    );
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      // Runs to the edges of the page, so it's plain there's more to the side.
+      style={{ marginHorizontal: -space.lg, marginBottom: space.md, flexGrow: 0 }}
+      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 2 }}
+    >
+      {chips}
+    </ScrollView>
+  );
+}
+
+/** Two or three views of the same page, side by side: one is always chosen. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  style,
+}: {
+  options: readonly { key: T; label: string; count?: number }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
+      style={[{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: colors.oat, marginBottom: space.lg }, style]}
+    >
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => onChange(o.key)}
+            accessibilityRole="tab"
+            aria-selected={on}
+            style={({ pressed }: Press) => [
+              {
+                flex: 1,
+                minHeight: 38,
+                borderRadius: 10,
+                paddingHorizontal: space.sm,
+                flexDirection: 'row',
+                gap: 6,
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+              eased,
+              on && { backgroundColor: colors.paper, boxShadow: shadow.card },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: on ? fonts.sansBold : fonts.sansMedium,
+                fontSize: 13.5,
+                color: on ? colors.forest : colors.muted,
+              }}
+            >
+              {o.label}
+            </Text>
+            {!!o.count && (
+              <Text style={[{ fontFamily: fonts.sansBold, fontSize: 12, color: on ? colors.saddle : colors.muted }, tabular]}>
+                {o.count}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -445,73 +1332,91 @@ export function Pill({
   }[tone];
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
-      {icon && <Icon name={icon} size={11} color={t.fg} />}
+      {icon && <Icon name={icon} size={12} color={t.fg} />}
       <Text style={[styles.pillText, { color: t.fg }]}>{label}</Text>
     </View>
   );
 }
 
-/** Steps a date a day (or week) at a time; tap the date itself to pick from a month. */
+/* ---------- Dates ---------- */
+
+/** A date in words, saying today or tomorrow when it is: "Tomorrow · Sat 26 Dec", "Fri 8 Jan 2027". */
+export function dateInWords(iso: string): string {
+  const near = relativeDay(iso);
+  return near === formatDate(iso) ? formatDate(iso, { year: true }) : `${near} · ${formatDate(iso)}`;
+}
+
+/** A date: the arrows step a day at a time; tapping the date opens a month to pick from, with jumps of a week or more. */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = React.useState(false);
+  const jump = (text: string, to: string) => <Chip key={text} label={text} active={to === value} onPress={() => onChange(to)} />;
   return (
-    <View style={{ marginBottom: space.md }}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Row style={styles.dateField} gap={0}>
-        <IconButton name="chevrons-left" onPress={() => onChange(addDays(value, -7))} />
-        <IconButton name="chevron-left" onPress={() => onChange(addDays(value, -1))} />
+    <View style={{ marginBottom: space.lg }}>
+      <FieldLabel>{label}</FieldLabel>
+      <Row style={[styles.input, { paddingHorizontal: 4 }]} gap={0}>
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${formatDate(value, { year: true })}. Choose from a month`}
-          style={{ flex: 1, alignItems: 'center' }}
+          style={({ pressed }) => [
+            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingLeft: 10 },
+            pressed && { opacity: 0.6 },
+          ]}
         >
-          <Row gap={6}>
-            <Icon name="calendar" size={13} color={colors.saddle} />
-            <Text style={styles.listTitle}>{formatDate(value, { year: true })}</Text>
-          </Row>
-          <Small>{relativeDay(value)}</Small>
+          <Icon name="calendar" size={17} color={colors.saddle} />
+          <Text style={[styles.inputText, { paddingVertical: 0 }]}>{dateInWords(value)}</Text>
         </Pressable>
-        <IconButton name="chevron-right" onPress={() => onChange(addDays(value, 1))} />
-        <IconButton name="chevrons-right" onPress={() => onChange(addDays(value, 7))} />
+        <IconButton name="chevron-left" label="Day before" onPress={() => onChange(addDays(value, -1))} />
+        <IconButton name="chevron-right" label="Day after" onPress={() => onChange(addDays(value, 1))} />
       </Row>
-      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable
-          onPress={() => setOpen(false)}
-          style={{ flex: 1, backgroundColor: 'rgba(27,53,38,0.45)', justifyContent: 'center', padding: space.lg }}
-        >
-          <Pressable style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-            <MonthCalendar
-              selected={value}
-              onSelect={(d) => {
-                onChange(d);
-                setOpen(false);
-              }}
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <Sheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label}
+        note={dateInWords(value)}
+        footer={<Button label="Done" onPress={() => setOpen(false)} />}
+      >
+        <MonthCalendar
+          plain
+          selected={value}
+          onSelect={(d) => {
+            onChange(d);
+            setOpen(false);
+          }}
+        />
+        <View style={[styles.chipWrap, { marginTop: space.md }]}>
+          {jump('Today', today())}
+          {jump('− 1 week', addDays(value, -7))}
+          {jump('+ 1 week', addDays(value, 7))}
+          {jump('+ 6 weeks', addDays(value, 42))}
+        </View>
+      </Sheet>
     </View>
   );
 }
 
-/* ---------- Month calendar ---------- */
-
 /** A month to pick a day from; `marked` puts small coloured dots under days. */
-
 export function MonthCalendar({
   selected,
   onSelect,
   marked = {},
+  plain,
 }: {
   selected: string;
   onSelect: (d: string) => void;
   marked?: Record<string, string[]>; // date -> dot colours
+  /** Without the card round it, for a pop-up that's already one. */
+  plain?: boolean;
 }) {
   const [cursor, setCursor] = React.useState(() => {
     const d = parseDate(selected);
     return { y: d.getFullYear(), m: d.getMonth() };
   });
+  // Follow the chosen day when it's changed some other way (the week jumps, say).
+  React.useEffect(() => {
+    const d = parseDate(selected);
+    setCursor({ y: d.getFullYear(), m: d.getMonth() });
+  }, [selected]);
   const cells = React.useMemo(() => {
     const first = new Date(cursor.y, cursor.m, 1);
     const offset = (first.getDay() + 6) % 7; // Monday first
@@ -528,73 +1433,107 @@ export function MonthCalendar({
   };
   const t = today();
 
-  return (
-    <Card style={{ padding: space.md }}>
+  const body = (
+    <>
       <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-        <Pressable onPress={() => move(-1)} hitSlop={10} style={{ padding: 6 }}>
-          <Icon name="chevron-left" color={colors.forest} />
-        </Pressable>
+        <IconButton name="chevron-left" label="Previous month" onPress={() => move(-1)} />
         <Heading>
           {MONTHS_LONG[cursor.m]} {cursor.y}
         </Heading>
-        <Pressable onPress={() => move(1)} hitSlop={10} style={{ padding: 6 }}>
-          <Icon name="chevron-right" color={colors.forest} />
-        </Pressable>
+        <IconButton name="chevron-right" label="Next month" onPress={() => move(1)} />
       </Row>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row' }} aria-hidden>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.sansMedium, fontSize: 11, color: colors.faint }}>
+          <Text key={i} style={styles.weekday}>
             {d}
           </Text>
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
-        {cells.map((c, i) => {
-          const isSel = c === selected;
-          const isToday = c === t;
-          return (
-            <Pressable
-              key={i}
-              disabled={!c}
-              onPress={() => c && onSelect(c)}
-              style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4 }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isSel ? colors.forest : 'transparent',
-                  borderWidth: isToday && !isSel ? 1 : 0,
-                  borderColor: colors.forest,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: fonts.sansMedium,
-                    fontSize: 14,
-                    color: isSel ? colors.cream : c ? colors.ink : 'transparent',
-                  }}
-                >
-                  {c ? parseDate(c).getDate() : ''}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 2, height: 6, marginTop: 2 }}>
-                {(c ? (marked[c] ?? []) : []).slice(0, 3).map((col, j) => (
-                  <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
+        {cells.map((c, i) => (
+          <DayCell
+            key={i}
+            date={c}
+            selected={c === selected}
+            today={c === t}
+            dots={c ? marked[c] : undefined}
+            onPress={onSelect}
+            width={`${100 / 7}%`}
+          />
+        ))}
       </View>
-    </Card>
+    </>
+  );
+  return plain ? <View>{body}</View> : <Card style={{ padding: space.md }}>{body}</Card>;
+}
+
+/** One day on a calendar: its number in a circle, with up to three dots for what's on. */
+export function DayCell({
+  date,
+  selected,
+  today: isToday,
+  dots = [],
+  onPress,
+  width,
+}: {
+  date: string | null;
+  selected: boolean;
+  today: boolean;
+  dots?: string[];
+  onPress: (d: string) => void;
+  width: `${number}%`;
+}) {
+  if (!date) return <View style={{ width, height: 52 }} />;
+  return (
+    <Pressable
+      onPress={() => onPress(date)}
+      accessibilityRole="button"
+      accessibilityLabel={`${formatDate(date, { year: true })}${isToday ? ', today' : ''}${dots.length ? ', something on' : ''}`}
+      accessibilityState={{ selected }}
+      style={{ width, height: 52, alignItems: 'center', paddingTop: 3 }}
+    >
+      {({ pressed, hovered }: Press) => (
+        <>
+          <View
+            style={[
+              {
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selected ? colors.forest : hovered || pressed ? colors.oat : 'transparent',
+                borderWidth: isToday && !selected ? 1.5 : 0,
+                borderColor: colors.forest,
+              },
+              eased,
+            ]}
+          >
+            <Text
+              style={[
+                {
+                  fontFamily: selected || isToday ? fonts.sansBold : fonts.sansMedium,
+                  fontSize: 14.5,
+                  color: selected ? colors.cream : colors.ink,
+                },
+                tabular,
+              ]}
+            >
+              {parseDate(date).getDate()}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 3, height: 6, marginTop: 3 }}>
+            {dots.slice(0, 3).map((col, j) => (
+              <View key={j} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: col }} />
+            ))}
+          </View>
+        </>
+      )}
+    </Pressable>
   );
 }
 
-/* ---------- Horse avatar ---------- */
+/* ---------- Horses and people ---------- */
 
 export function HorseAvatar({ name, colour, photo, size = 48 }: { name: string; colour: string; photo?: string; size?: number }) {
   const bg = coatColour(colour);
@@ -624,79 +1563,161 @@ export function PersonAvatar({ name, size = 40 }: { name: string; size?: number 
   );
 }
 
+/** An icon in a soft circle, for the start of a row. */
+export function IconBadge({
+  name,
+  tone = 'moss',
+  size = 40,
+}: {
+  name: IconName;
+  tone?: 'moss' | 'saddle' | 'rose' | 'oat' | 'forest';
+  size?: number;
+}) {
+  const t = {
+    moss: { bg: colors.moss, fg: colors.forest },
+    saddle: { bg: colors.saddleSoft, fg: colors.saddle },
+    rose: { bg: colors.roseSoft, fg: colors.rose },
+    oat: { bg: colors.oat, fg: colors.muted },
+    forest: { bg: colors.forest, fg: colors.cream },
+  }[tone];
+  return (
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg }]}>
+      <Icon name={name} size={size * 0.44} color={t.fg} />
+    </View>
+  );
+}
+
+// The yard's own colour is swapped in while the app draws (theme.ts), so colors.forest, forestSoft and moss are read in
+// the components above, never here.
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.linen },
-  padded: { padding: space.lg },
   scrollEnd: { paddingBottom: space.xxl * 2 },
-  maxWidth: { width: '100%', maxWidth: 760, alignSelf: 'center' },
-  title: { fontFamily: fonts.serif, fontSize: 30, color: colors.ink, lineHeight: 38 },
-  heading: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink, lineHeight: 27 },
+  footer: {
+    paddingTop: space.md,
+    paddingBottom: space.md,
+    backgroundColor: colors.linen,
+    borderTopWidth: 1,
+    borderTopColor: colors.oat,
+    boxShadow: shadow.bar,
+  },
+  title: { fontFamily: fonts.serif, fontSize: 29, color: colors.ink, lineHeight: 37, ...lining },
+  heading: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink, lineHeight: 27, ...lining },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.ink, lineHeight: 26, flexShrink: 1, ...lining },
   eyebrow: {
     fontFamily: fonts.sansBold,
     fontSize: 11,
-    letterSpacing: 2.2,
+    lineHeight: 15,
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
     color: colors.saddle,
   },
-  body: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.ink },
-  small: { fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, color: colors.muted },
-  link: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.saddle },
+  body: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: colors.ink },
+  small: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.muted },
+  strong: { fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 21, color: colors.ink },
+  link: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.saddle },
   card: {
     backgroundColor: colors.paper,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.stone,
+    borderWidth: 1,
+    borderColor: '#EADFCF',
     padding: space.lg,
+    boxShadow: shadow.card,
   },
-  listItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
-  listDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.stone },
-  listTitle: { fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink },
+  listItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: 11,
+    minHeight: 58,
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+  },
+  hairline: { height: 1, backgroundColor: colors.oat },
+  listDivider: { borderBottomWidth: 1, borderBottomColor: colors.oat },
+  listTitle: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
   kv: { flexDirection: 'row', paddingVertical: 10, gap: space.md },
-  kvLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted, width: 120 },
-  kvValue: { fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink, flex: 1 },
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
+  kvLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, width: 118 },
+  kvValue: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: colors.ink, flex: 1 },
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: 28, paddingHorizontal: space.lg },
+  emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  tile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#EADFCF',
+    backgroundColor: colors.paper,
+    boxShadow: shadow.card,
+  },
+  tileText: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 16, color: colors.ink },
+  tileBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: colors.paper,
+    backgroundColor: colors.saddle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileBadgeText: { fontFamily: fonts.sansBold, fontSize: 10.5, lineHeight: 13, color: colors.white },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
-    paddingVertical: 13,
+    minHeight: 50,
+    paddingVertical: 10,
     paddingHorizontal: space.xl,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  buttonSmall: { paddingVertical: 7, paddingHorizontal: space.md },
-  buttonText: { fontFamily: fonts.sansBold, fontSize: 14, letterSpacing: 0.3 },
-  iconButton: { padding: 8 },
-  fieldLabel: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.muted, marginBottom: 6 },
+  buttonSmall: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 15, gap: 7 },
+  buttonText: { fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 20, textAlign: 'center', flexShrink: 1 },
+  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  fieldLabel: { fontFamily: fonts.sansBold, fontSize: 13.5, lineHeight: 19, color: colors.ink, marginBottom: 6 },
+  // The box round anything typed or chosen. The words are 16 so an iPhone doesn't zoom the page in when it's tapped.
   input: {
+    minHeight: 50,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.stone,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+  },
+  inputText: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: fonts.sans,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.ink,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.stone,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: 11,
+    paddingVertical: 13,
+    paddingHorizontal: 0,
   },
-  dateField: {
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.stone,
-    borderRadius: radius.sm,
-    paddingVertical: 2,
-  },
+  weekday: { flex: 1, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 11, lineHeight: 16, color: colors.muted },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingVertical: 6,
+    paddingHorizontal: 15,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.stone,
     backgroundColor: colors.paper,
   },
-  chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
+  chipText: { fontFamily: fonts.sansMedium, fontSize: 13.5, lineHeight: 19, color: colors.ink },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -705,13 +1726,19 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
+    flexShrink: 0,
   },
-  pillText: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 0.3 },
+  pillText: { fontFamily: fonts.sansBold, fontSize: 11.5, lineHeight: 16 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });
 
+/* ---------- Are you sure? ---------- */
+
 type ConfirmRequest = { message: string; onYes: () => void; yesLabel: string };
 let showConfirm: ((r: ConfirmRequest) => void) | undefined;
+
+/** Whether what's about to happen takes something away (the button goes red). */
+const takesAway = (label: string) => /\b(delete|remove|leave|cancel|take|clear|reset|unlink|close)\b/i.test(label);
 
 /** Ask before doing something that can't be undone. Native alert in the apps, an in-app dialog on the web. */
 export function confirm(message: string, onYes: () => void, yesLabel = 'Delete') {
@@ -722,7 +1749,7 @@ export function confirm(message: string, onYes: () => void, yesLabel = 'Delete')
   }
   Alert.alert(message, undefined, [
     { text: 'Cancel', style: 'cancel' },
-    { text: yesLabel, style: 'destructive', onPress: onYes },
+    { text: yesLabel, style: takesAway(yesLabel) ? 'destructive' : 'default', onPress: onYes },
   ]);
 }
 
@@ -737,106 +1764,130 @@ export function ConfirmHost() {
   }, []);
   if (!req) return null;
   const close = () => setReq(undefined);
+  // The question is the title; anything after it explains.
+  const [, question, more] = req.message.match(/^([^?]*\?)\s+(.+)$/s) ?? [null, req.message, ''];
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={close}>
-      <Pressable
-        onPress={close}
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(27,53,38,0.45)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: space.xl,
-        }}
-      >
-        <Pressable style={[styles.card, { width: '100%', maxWidth: 380, padding: space.xl }]}>
-          <Heading>{req.message}</Heading>
-          <Row style={{ marginTop: space.xl, justifyContent: 'flex-end' }}>
-            <Button small variant="secondary" label="Cancel" onPress={close} />
-            <Button
-              small
-              label={req.yesLabel}
-              onPress={() => {
-                close();
-                req.onYes();
-              }}
-            />
-          </Row>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <Sheet
+      onClose={close}
+      title={question ?? undefined}
+      maxWidth={400}
+      footer={
+        <Row gap={10}>
+          <Button variant="secondary" label="Cancel" onPress={close} style={{ flex: 1, paddingHorizontal: space.md }} />
+          <Button
+            variant={takesAway(req.yesLabel) ? 'dangerSolid' : 'primary'}
+            label={req.yesLabel}
+            onPress={() => {
+              close();
+              req.onYes();
+            }}
+            style={{ flex: 1, paddingHorizontal: space.md }}
+          />
+        </Row>
+      }
+    >
+      {!!more && <Body muted>{more}</Body>}
+    </Sheet>
   );
 }
 
-/** A drop-down: shows the chosen option, and opens a list to pick from. */
+/* ---------- Choosing and finding ---------- */
+
+/** A drop-down: shows the chosen option, and opens a list to pick from. Long lists get a search box. */
 export function Select({
   label,
   value,
   options,
   onChange,
   placeholder = 'Choose…',
+  hint,
 }: {
   label: string;
   value: string | undefined;
   options: string[];
   onChange: (v: string) => void;
   placeholder?: string;
+  hint?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState('');
+  const long = options.length > 10;
+  const shown = long ? options.filter((o) => matches(q, o)) : options;
+  const close = () => {
+    setOpen(false);
+    setQ('');
+  };
   return (
-    <View style={{ marginBottom: space.md }}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={{ marginBottom: space.lg }}>
+      <FieldLabel>{label}</FieldLabel>
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ?? placeholder}`}
-        style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        style={({ pressed, hovered }: Press) => [
+          styles.input,
+          eased,
+          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+          hovered && { borderColor: colors.taupe },
+          pressed && { opacity: 0.7 },
+        ]}
       >
-        <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: value ? colors.ink : colors.faint }}>
+        <Text numberOfLines={1} style={[styles.inputText, { color: value ? colors.ink : colors.hint }]}>
           {value ?? placeholder}
         </Text>
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
-      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable
-          onPress={() => setOpen(false)}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(27,53,38,0.45)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: space.xl,
-          }}
-        >
-          <Pressable style={[styles.card, { width: '100%', maxWidth: 380, paddingVertical: space.sm }]}>
-            <Text style={[styles.fieldLabel, { marginHorizontal: space.lg, marginTop: space.sm }]}>{label}</Text>
-            <ScrollView style={{ maxHeight: 360 }}>
-              {options.map((o) => (
-                <Pressable
-                  key={o}
-                  onPress={() => {
-                    setOpen(false);
-                    onChange(o);
-                  }}
-                  style={({ pressed }) => ({
+      {!!hint && <Small style={{ marginTop: 5 }}>{hint}</Small>}
+      <Sheet visible={open} onClose={close} title={label}>
+        {long && <SearchBox value={q} onChange={setQ} placeholder="Search" />}
+        <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+          {shown.map((o) => {
+            const on = o === value;
+            return (
+              <Pressable
+                key={o}
+                onPress={() => {
+                  close();
+                  onChange(o);
+                }}
+                accessibilityRole="radio"
+                aria-checked={on}
+                style={({ pressed, hovered }: Press) => [
+                  {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    paddingVertical: 14,
-                    paddingHorizontal: space.lg,
-                    backgroundColor: pressed ? colors.oat : 'transparent',
-                  })}
+                    gap: space.md,
+                    minHeight: 48,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    marginHorizontal: -12,
+                    borderRadius: 12,
+                  },
+                  eased,
+                  on && { backgroundColor: colors.moss },
+                  hovered && !on && { backgroundColor: colors.linen },
+                  pressed && { backgroundColor: colors.oat },
+                ]}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    fontFamily: on ? fonts.sansBold : fonts.sans,
+                    fontSize: 15.5,
+                    lineHeight: 21,
+                    color: colors.ink,
+                  }}
                 >
-                  <Text style={{ fontFamily: o === value ? fonts.sansBold : fonts.sans, fontSize: 15, color: colors.ink }}>
-                    {o}
-                  </Text>
-                  {o === value && <Icon name="check" size={16} color={colors.forest} />}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+                  {o}
+                </Text>
+                {on && <Icon name="check" size={18} color={colors.forest} />}
+              </Pressable>
+            );
+          })}
+          {!shown.length && <Empty icon="search" text="Nothing matches that." />}
+        </View>
+      </Sheet>
     </View>
   );
 }
@@ -851,31 +1902,33 @@ export function SearchBox({
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
+  const [focused, setFocused] = React.useState(false);
   return (
-    <View style={{ marginBottom: space.md, justifyContent: 'center' }}>
+    <View
+      style={[
+        styles.input,
+        eased,
+        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.md },
+        focused && ring(colors.forest),
+      ]}
+    >
+      <Icon name="search" size={18} color={colors.muted} />
       <TextInput
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={colors.hint}
         accessibilityLabel={placeholder}
         autoCorrect={false}
-        style={{
-          paddingVertical: 12,
-          paddingLeft: 40,
-          paddingRight: 14,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors.stone,
-          backgroundColor: colors.white,
-          fontFamily: fonts.sans,
-          fontSize: 15,
-          color: colors.ink,
-        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.inputText, noOutline]}
       />
-      <View style={{ position: 'absolute', left: 14 }} pointerEvents="none">
-        <Feather name="search" size={17} color={colors.faint} />
-      </View>
+      {!!value && (
+        <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10}>
+          <Icon name="x-circle" size={18} color={colors.muted} />
+        </Pressable>
+      )}
     </View>
   );
 }

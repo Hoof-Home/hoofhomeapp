@@ -52,6 +52,19 @@ export function yardFeeWith(promo?: string): number {
   return Math.max(0, Math.round((YARD_FEE - off) * 100) / 100);
 }
 
+/** What it costs, in a few words, for the welcome page. Follows the numbers above. */
+export function priceWords(): { title: string; text: string } {
+  const fee = liveryFeeAfterDiscount();
+  const pounds = (n: number) => (Number.isInteger(n) ? `£${n}` : `£${n.toFixed(2)}`);
+  const livery = fee > 0 ? ` Each new horse owner is ${pounds(fee)} to set up, once, on their first invoice.` : '';
+  return YARD_FEE > 0
+    ? {
+        title: `${pounds(YARD_FEE)}, once`,
+        text: `One payment for your yard and no monthly charge.${livery} Staff are always free.`,
+      }
+    : { title: 'Free for now', text: `No set-up fee for your yard and no monthly charge.${livery} Staff are always free.` };
+}
+
 /** A date some whole months later (YYYY-MM-DD). */
 export function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split('-').map(Number);

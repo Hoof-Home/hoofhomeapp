@@ -76,6 +76,33 @@ export function setStableCount(d: DB, barn: string, count: number): string[] {
   return [];
 }
 
+/** Renames a barn everywhere it's mentioned: its numbered stables ("Main 3" becomes "Top 3"), its horses and its chat. */
+export function renameBarn(d: DB, from: string, to: string): void {
+  const name = to.trim();
+  if (!name || name === from || barnsOf(d).includes(name)) return;
+  const was = stablePrefix(d, from);
+  d.yard.barns = barnsOf(d).map((b) => (b === from ? name : b));
+  const inBarn = d.stables.filter((s) => s.block === from);
+  for (const s of inBarn) s.block = name;
+  for (const h of d.horses) if (h.barn === from) h.barn = name;
+  const now = stablePrefix(d, name);
+  for (const s of inBarn) if (s.name === `${was} ${stableNumber(s.name)}`) s.name = `${now} ${stableNumber(s.name)}`;
+  const chat = d.barnGroups?.find((g) => g.barn === from);
+  const old = d.barnGroups?.find((g) => g.barn === name); // left behind by a barn that once had this name
+  if (chat && old) {
+    chat.messages = [...old.messages, ...chat.messages].sort((a, b) => a.at.localeCompare(b.at));
+    d.barnGroups = d.barnGroups!.filter((g) => g !== old);
+  }
+  if (chat) chat.barn = name;
+}
+
+/** Renames an arena, along with the bookings in it. */
+export function renameArena(d: DB, from: string, to: string): void {
+  d.yard.arenas = d.yard.arenas.map((a) => (a === from ? to : a));
+  if (d.yard.lessonArena === from) d.yard.lessonArena = to;
+  for (const b of d.bookings) if (b.arena === from) b.arena = to;
+}
+
 /** An emergency contact in a line: "Tom Bennett (Husband) · 07700 900202". */
 export function emergencyLabel(e?: { name: string; phone: string; relation?: string }, legacy?: string): string {
   if (!e?.name && !e?.phone) return legacy ?? '';
@@ -149,6 +176,15 @@ export function formatTime(isoTs: string): string {
   const date = toISODate(d);
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return date === today() ? time : `${formatDate(date, { weekday: false })}, ${time}`;
+}
+
+/** When a message came, kept short for a list of chats: "07:30", "Yesterday", "Tue", "12 Dec". */
+export function shortWhen(isoTs: string): string {
+  const date = toISODate(new Date(isoTs));
+  const t = today();
+  if (date >= t) return formatTime(isoTs);
+  if (date === addDays(t, -1)) return 'Yesterday';
+  return date > addDays(t, -7) ? formatDate(date).split(' ')[0] : formatDate(date, { weekday: false });
 }
 
 /** "Keep in · Morning haynet · Evening haynet · Fly mask off" */
@@ -244,9 +280,11 @@ export function halfHours(fromHour: number, toHour: number): string[] {
   return out;
 }
 
+/** "£1,192.00". */
 export function money(n: number): string {
-  const sign = n < 0 ? '−' : '';
-  return `${sign}£${Math.abs(n).toFixed(2)}`;
+  const [pounds, pence] = Math.abs(n).toFixed(2).split('.');
+  const sign = n <= -0.005 ? '−' : '';
+  return `${sign}£${pounds.replace(/\B(?=(\d{3})+$)/g, ',')}.${pence}`;
 }
 
 export function ageFrom(yearOfBirth: number): number {

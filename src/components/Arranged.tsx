@@ -1,12 +1,21 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { Button, Card, Icon, Row, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import type { LayoutScreen } from '@/data/types';
-import { colors, fonts, space } from '@/theme';
+import { colors, space } from '@/theme';
 
-export type ArrangedSection = { key: string; title: string; node: React.ReactNode };
+import { Sheet } from './Sheet';
+import { Button, IconButton, LinkText, Row, styles } from './ui';
+import { Narrow, useWide } from './useWide';
+
+export type ArrangedSection = {
+  key: string;
+  title: string;
+  node: React.ReactNode;
+  /** Where it goes on a wide screen: across the top, or in the narrower column on the right. */
+  place?: 'top' | 'side';
+};
 
 /** Puts sections in the person's saved order. Keys they haven't placed yet keep their usual spot at the end. */
 export function inOrder<T extends { key: string }>(items: T[], saved?: string[]): T[] {
@@ -33,6 +42,7 @@ export function Arranged({
 }) {
   const { mutate } = useStore();
   const me = useMe();
+  const wide = useWide();
   const [arranging, setArranging] = useState(false);
   const all = inOrder(sections, me.layout?.[screen]);
   const shown = all.filter((s) => s.node !== null && s.node !== false && s.node !== undefined);
@@ -52,72 +62,68 @@ export function Arranged({
     // Keep sections hidden right now (e.g. no documents yet) after the ones on show.
     save([...keys, ...all.map((s) => s.key).filter((k) => !keys.includes(k))]);
   };
+  const draw = (list: ArrangedSection[]) => list.map((s) => <React.Fragment key={s.key}>{s.node}</React.Fragment>);
+  const side = shown.filter((s) => s.place === 'side');
 
   return (
     <>
-      {canArrange && arranging && (
-        <Card style={{ marginBottom: space.xl, paddingVertical: space.sm }}>
-          <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>Arrange sections</Text>
-            <Small>Only changes your view</Small>
+      {wide && side.length > 0 ? (
+        <>
+          {draw(shown.filter((s) => s.place === 'top'))}
+          <Row gap={36} style={{ alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>{draw(shown.filter((s) => !s.place))}</View>
+            <View style={{ width: 360 }}>
+              <Narrow.Provider value>{draw(side)}</Narrow.Provider>
+            </View>
           </Row>
-          {shown.map((s, i) => (
-            <Row
-              key={s.key}
-              style={{
-                paddingVertical: 8,
-                borderTopWidth: i ? 0.5 : 0,
-                borderTopColor: colors.stone,
-                justifyContent: 'space-between',
-              }}
-            >
-              <Text style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>{s.title}</Text>
-              <Arrow icon="arrow-up" label={`Move ${s.title} up`} disabled={i === 0} onPress={() => move(s.key, -1)} />
-              <Arrow
-                icon="arrow-down"
-                label={`Move ${s.title} down`}
-                disabled={i === shown.length - 1}
-                onPress={() => move(s.key, 1)}
-              />
-            </Row>
-          ))}
-          <Row style={{ marginTop: space.sm }}>
-            <Button small icon="check" label="Done" onPress={() => setArranging(false)} />
-            <Button small variant="ghost" label="Reset order" onPress={() => save(undefined)} />
-          </Row>
-        </Card>
+        </>
+      ) : (
+        draw(shown)
       )}
-      {shown.map((s) => (
-        <React.Fragment key={s.key}>{s.node}</React.Fragment>
-      ))}
-      {canArrange && !arranging && (
-        <Button small variant="ghost" icon="list" label="Arrange sections" onPress={() => setArranging(true)} />
+      {canArrange && (
+        <>
+          <LinkText
+            icon="list"
+            label="Arrange sections"
+            onPress={() => setArranging(true)}
+            style={{ alignSelf: 'center', minHeight: 44 }}
+          />
+          <Sheet
+            visible={arranging}
+            onClose={() => setArranging(false)}
+            title="Arrange sections"
+            note="Put what you use most at the top. It only changes your view."
+            footer={
+              <Row gap={10}>
+                <Button
+                  variant="secondary"
+                  label="Usual order"
+                  onPress={() => save(undefined)}
+                  style={{ flex: 1, paddingHorizontal: 12 }}
+                />
+                <Button label="Done" onPress={() => setArranging(false)} style={{ flex: 1, paddingHorizontal: 12 }} />
+              </Row>
+            }
+          >
+            {shown.map((s, i) => (
+              <Row
+                key={s.key}
+                gap={2}
+                style={{ minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.oat, justifyContent: 'space-between' }}
+              >
+                <Text style={[styles.listTitle, { flex: 1, paddingRight: space.sm }]}>{s.title}</Text>
+                <IconButton name="arrow-up" label={`Move ${s.title} up`} disabled={i === 0} onPress={() => move(s.key, -1)} />
+                <IconButton
+                  name="arrow-down"
+                  label={`Move ${s.title} down`}
+                  disabled={i === shown.length - 1}
+                  onPress={() => move(s.key, 1)}
+                />
+              </Row>
+            ))}
+          </Sheet>
+        </>
       )}
     </>
-  );
-}
-
-function Arrow({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: 'arrow-up' | 'arrow-down';
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={disabled ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      hitSlop={6}
-      style={{ padding: 8, opacity: disabled ? 0.25 : 1 }}
-    >
-      <Icon name={icon} size={18} color={colors.forest} />
-    </Pressable>
   );
 }

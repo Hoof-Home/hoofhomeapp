@@ -1,11 +1,13 @@
 import { type Href, Redirect, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
+import { View } from 'react-native';
 
-import { Body, Button, Card, Field, Screen, Section, Small, Spacer } from '@/components/ui';
+import { FrontDoor } from '@/components/FrontDoor';
+import { Button, Field, LinkText, Notice, Small } from '@/components/ui';
 import { DEMO_PASSWORD } from '@/data/auth';
 import { useStore } from '@/data/store';
 import { homeFor } from '@/data/util';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 
 /** Log in with email and password, or set a new password if it's forgotten. */
 export default function LogIn() {
@@ -41,6 +43,12 @@ export default function LogIn() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Typing again clears what was wrong.
+  const typing = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setProblem('');
   };
 
   const submit = () =>
@@ -86,90 +94,95 @@ export default function LogIn() {
   const askingForCode = server && !sent;
 
   return (
-    <Screen>
-      <Section title={forgot ? 'Reset your password' : 'Welcome back'}>
+    <FrontDoor
+      title={forgot ? 'Reset your password' : 'Welcome back'}
+      note={
+        forgot
+          ? askingForCode
+            ? 'Type in your email and we’ll send you a code to set a new one.'
+            : 'Choose a new password.'
+          : undefined
+      }
+    >
+      {!!note && <Notice icon="check-circle" tone="moss" title={note} />}
+      <Field
+        label="Email"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        value={email}
+        onChangeText={typing(setEmail)}
+        onSubmitEditing={forgot && askingForCode ? sendCode : undefined}
+      />
+      {forgot && sent && (
         <Field
-          label="Email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          value={email}
-          onChangeText={setEmail}
+          label="Code from the email"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          value={code}
+          onChangeText={typing(setCode)}
         />
-        {forgot && sent && (
+      )}
+      {forgot ? (
+        askingForCode ? null : (
           <Field
-            label="Code from the email"
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            value={code}
-            onChangeText={setCode}
+            label="New password"
+            hint="At least 8 characters."
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            value={next}
+            onChangeText={typing(setNext)}
+            onSubmitEditing={reset}
           />
-        )}
-        {forgot ? (
-          askingForCode ? null : (
-            <Field
-              label="New password"
-              hint="At least 8 characters."
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              value={next}
-              onChangeText={setNext}
-            />
-          )
-        ) : (
+        )
+      ) : (
+        <View>
           <Field
             label="Password"
             secureTextEntry
             autoCapitalize="none"
             autoComplete="current-password"
             value={password}
-            onChangeText={setPassword}
+            onChangeText={typing(setPassword)}
             onSubmitEditing={submit}
           />
-        )}
-      </Section>
-      {!!problem && (
-        <Card tone="rose" style={{ marginBottom: space.md }}>
-          <Body style={{ color: colors.rose }}>{problem}</Body>
-        </Card>
+          {/* Beside the label, where it's looked for. */}
+          <View style={{ position: 'absolute', right: 0, top: -5 }}>
+            <LinkText label="Forgotten it?" onPress={() => (setForgot(true), setProblem(''), setNote(''))} />
+          </View>
+        </View>
       )}
-      {!!note && (
-        <Card tone="moss" style={{ marginBottom: space.md }}>
-          <Body>{note}</Body>
-        </Card>
-      )}
+      {!!problem && <Notice icon="alert-circle" tone="rose" title={problem} />}
       {forgot ? (
         <>
-          {askingForCode ? (
-            <Button label={busy ? 'Sending…' : 'Email me a code'} onPress={sendCode} />
-          ) : (
-            <Button label={busy ? 'Saving…' : 'Set new password'} onPress={reset} />
-          )}
-          <Spacer h={space.sm} />
+          <Button
+            busy={busy}
+            label={askingForCode ? 'Email me a code' : 'Set new password'}
+            onPress={askingForCode ? sendCode : reset}
+          />
+          <View style={{ height: space.sm }} />
           {server && sent && <Button variant="ghost" label="Send the code again" onPress={sendCode} />}
           <Button variant="ghost" label="Back to log in" onPress={back} />
-          {!server && (
-            <>
-              <Spacer h={space.md} />
-              <Small style={{ textAlign: 'center' }}>Demo: the new password is set straight away.</Small>
-            </>
-          )}
+          {!server && <Small style={{ textAlign: 'center' }}>This is the demo: the new password is set straight away.</Small>}
         </>
       ) : (
         <>
-          <Button icon="log-in" label={busy ? 'Logging in…' : 'Log in'} onPress={submit} />
-          <Spacer h={space.sm} />
-          <Button variant="ghost" label="Forgot password?" onPress={() => (setForgot(true), setProblem(''), setNote(''))} />
-          <Button variant="ghost" label="New here? Create an account" onPress={() => router.replace('/signup')} />
+          <Button busy={busy} label="Log in" onPress={submit} />
+          <Button
+            variant="ghost"
+            label="New here? Create an account"
+            onPress={() => router.replace('/signup')}
+            style={{ marginTop: space.sm }}
+          />
           {!server && (
-            <>
-              <Spacer h={space.md} />
-              <Small style={{ textAlign: 'center' }}>Sample accounts use the password {DEMO_PASSWORD}.</Small>
-            </>
+            <Small style={{ textAlign: 'center', marginTop: space.sm }}>
+              This is the demo: sample accounts use the password {DEMO_PASSWORD}.
+            </Small>
           )}
         </>
       )}
-    </Screen>
+    </FrontDoor>
   );
 }

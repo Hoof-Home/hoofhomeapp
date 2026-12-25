@@ -15,7 +15,7 @@ import { hashPassword, passwordMatches, passwordProblem } from './auth';
 import { signUpProblem } from './storeTypes';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, addMonths } from './plan';
 import type { Account, DB, User } from './types';
-import type { NewPerson, Result, Store, YardChoice } from './storeTypes';
+import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { dueForDeletion } from './closing';
 import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
@@ -168,13 +168,16 @@ function readSession(raw: string | null, world: World): Session | undefined {
 const emailTaken = (world: World, email: string) =>
   [...world.accounts, ...accountsFrom(world.yards)].some((a) => a.email.trim().toLowerCase() === email.trim().toLowerCase());
 
-export function useLocalStore(): Store {
+/** `keep`: saves everything on the device. Without it the sample yard is only ever in memory (looking round the live app). */
+export function useLocalStore(keep = true): BaseStore {
   const [world, setWorld] = useState<World>(() => seedWorld());
   const [session, setSession] = useState<Session | undefined>();
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
+    // Nothing is read from the device, and `loaded` stays false so nothing is saved to it either.
+    if (!keep) return setReady(true);
     (async () => {
       let w: World | undefined;
       try {
@@ -215,7 +218,7 @@ export function useLocalStore(): Store {
       loaded.current = true;
       setReady(true);
     })();
-  }, []);
+  }, [keep]);
 
   // Save each yard on its own, so a change in one doesn't rewrite them all.
   const savedYards = useRef(new Map<string, DB>());
@@ -511,6 +514,8 @@ export function useLocalStore(): Store {
     [world, yardId, mutate],
   );
 
+  const clearSyncProblem = useCallback(() => {}, []);
+
   const db = current ?? world.yards[0];
   const me = current?.users.find((u) => u.id === session?.userId);
   const myYards = useMemo(() => (account ? yardsOf(world, account.id) : []), [world, account]);
@@ -541,6 +546,7 @@ export function useLocalStore(): Store {
       deleteAccount,
       mutate,
       resetDemo,
+      clearSyncProblem,
     }),
     [
       ready,
@@ -565,6 +571,7 @@ export function useLocalStore(): Store {
       deleteAccount,
       mutate,
       resetDemo,
+      clearSyncProblem,
     ],
   );
 }

@@ -33,7 +33,7 @@ const DOC_KINDS = [
 
 /** One form for the records kept against a horse. */
 function AddRecord() {
-  const params = useLocalSearchParams<{ id?: string; type: RecordType; visit?: string }>();
+  const params = useLocalSearchParams<{ id?: string; type: RecordType; visit?: string; date?: string }>();
   const type = (params.type ?? 'visit') as RecordType;
   const { db, mutate } = useStore();
   const me = useMe();
@@ -42,7 +42,7 @@ function AddRecord() {
   const editing = type === 'visit' && params.visit ? db.visits.find((v) => v.id === params.visit) : undefined;
   const [horseId, setHorseId] = useState<string | undefined>(editing?.horseId ?? params.id ?? myHorses[0]?.id);
 
-  const [date, setDate] = useState(editing?.date ?? (type === 'visit' ? addDays(today(), 1) : today()));
+  const [date, setDate] = useState(editing?.date ?? params.date ?? (type === 'visit' ? addDays(today(), 1) : today()));
   const [text1, setText1] = useState(editing && editing.practitioner !== editing.kind ? editing.practitioner : ''); // practitioner / vet / title
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [time, setTime] = useState(editing?.time ?? '');

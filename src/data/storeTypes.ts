@@ -61,7 +61,27 @@ export type Store = {
   applyCode: (code: string) => Promise<{ problem?: string; done?: string }>;
   /** Set when changes couldn't be saved to the server (no signal, say). Cleared once they are. */
   syncProblem?: string;
+  /** The person has read the message that a change couldn't be saved. */
+  clearSyncProblem: () => void;
+  /** Looking round the sample yard before signing up (store.tsx puts this in; the two stores leave it out). */
+  tour: Tour;
 };
+
+/**
+ * The sample yard, for anyone who wants to see the app before making an account: every screen, full of made-up horses,
+ * as the yard owner, staff or a horse owner. It never leaves the device.
+ */
+export type Tour = {
+  /** Looking round it now. */
+  on: boolean;
+  /** Go in as someone at the sample yard, or carry on as someone else there. */
+  start: (as: Role) => void;
+  /** Back to the welcome page. */
+  end: () => void;
+};
+
+/** What each store makes for itself. */
+export type BaseStore = Omit<Store, 'tour'>;
 
 /** Checks a sign-up form before anything is made. Returns a problem, if any. */
 export function signUpProblem(p: NewPerson, choice: YardChoice): string | undefined {

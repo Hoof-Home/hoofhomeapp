@@ -1,207 +1,174 @@
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
 
+import { Barns } from '@/components/Barns';
+import { JoiningCode, StaffInvite } from '@/components/codes';
 import { only } from '@/components/guards';
-import { StaffInvite } from '@/components/people';
+import { type PayDetails, PaymentFields, payDetails, tidyPay } from '@/components/PaymentFields';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
-import { Body, Button, Card, Field, Row, Screen, Small, Spacer } from '@/components/ui';
+import { Steps } from '@/components/Steps';
+import { toast } from '@/components/Toast';
+import { Body, Button, Field, NameList, Notice, Screen, Section, Small } from '@/components/ui';
+import { on } from '@/data/features';
+import { goBack } from '@/data/nav';
 import { useStore } from '@/data/store';
-import { barnsOf } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { space } from '@/theme';
 
-import { Barns, JoiningCode } from '../yard-settings';
+/** The checklist on Today (components/GettingStarted.tsx) opens these by number. */
+const STEPS = [
+  'Your yard',
+  'Barns and stables',
+  'Getting paid',
+  'Lessons and extras',
+  'Your staff',
+  'Your horse owners',
+] as const;
 
-const STEPS = ['Your yard', 'Barns & stables', 'Staff', 'Billing', 'Services', 'Horse owners'] as const;
+const INTRO: Record<number, string> = {
+  0: 'A few short steps to get ready for your liveries. You can change any of it later in Settings.',
+  2: 'Your bank details go on every invoice, so owners know where to pay.',
+  3: 'What you charge on top of livery. We’ve started you off with some usual ones, so change or remove what you like.',
+  4: 'Skip this if it’s just you. You can invite staff whenever you like from Settings.',
+  5: 'When someone joins, they’re taken through adding their horse, and you’re told.',
+};
 
 /**
- * Setting up a new yard, a step at a time: the yard itself, its barns and stables, inviting staff, how
- * owners pay, the price list, and the code to share with horse owners. Everything saves as you go, and all
- * of it can be changed later in Settings.
+ * Setting up a new yard, a step at a time. Everything saves as you go, and all of it can be changed later in Settings.
+ * With ?one=1 it's just the one step, opened from the checklist on Today, and goes back there when it's saved.
  */
 function YardSetup() {
   const { db, mutate } = useStore();
-  const [step, setStep] = useState(0);
-  const [yard, setYard] = useState({
-    name: db.yard.name,
-    address: db.yard.address,
-    arenas: db.yard.arenas.join(', '),
-  });
-  const [pay, setPay] = useState({ accountName: '', sortCode: '', accountNumber: '', cardLink: '', ...db.yard.payment });
+  const params = useLocalSearchParams<{ step?: string; one?: string }>();
+  const [step, setStep] = useState(() => Math.min(STEPS.length - 1, Math.max(0, Number(params.step) || 0)));
+  const [yard, setYard] = useState({ name: db.yard.name, address: db.yard.address, arenas: db.yard.arenas });
+  const [pay, setPay] = useState<PayDetails>(() => payDetails(db.yard));
 
-  const saveStep = () =>
+  const save = () =>
     mutate((d) => {
       if (step === 0) {
-        const arenas = yard.arenas
-          .split(',')
-          .map((a) => a.trim())
-          .filter(Boolean);
         d.yard.name = yard.name.trim() || d.yard.name;
         d.yard.address = yard.address.trim();
-        d.yard.arenas = arenas;
-        if (!arenas.includes(d.yard.lessonArena)) d.yard.lessonArena = arenas[0] ?? '';
+        d.yard.arenas = yard.arenas;
+        if (!yard.arenas.includes(d.yard.lessonArena)) d.yard.lessonArena = yard.arenas[0] ?? '';
       }
-      if (step === 3)
-        d.yard.payment = {
-          accountName: pay.accountName.trim() || undefined,
-          sortCode: pay.sortCode.trim() || undefined,
-          accountNumber: pay.accountNumber.trim() || undefined,
-          cardLink: pay.cardLink.trim() || undefined,
-        };
+      if (step === 2) d.yard.payment = tidyPay(pay);
     });
 
-  const finish = () => {
-    mutate((d) => {
-      d.yard.setupDone = true;
-    });
-    router.replace('/yard');
-  };
-  const next = () => {
-    saveStep();
-    if (step < STEPS.length - 1) setStep(step + 1);
-    else finish();
-  };
-  const stables = db.stables.length;
-
-  return (
+  const body = (
     <>
-      <Stack.Screen options={{ title: 'Set up your yard' }} />
-      <Screen>
-        <Row gap={4} style={{ marginBottom: space.sm }}>
-          {STEPS.map((s, i) => (
-            <View
-              key={s}
-              style={{ flex: 1, height: 4, borderRadius: radius.sm, backgroundColor: i <= step ? colors.forest : colors.stone }}
-            />
-          ))}
-        </Row>
-        <Small style={{ marginBottom: space.xs }}>
-          Step {step + 1} of {STEPS.length}
-        </Small>
-        <Text style={{ fontFamily: fonts.serif, fontSize: 26, color: colors.ink, marginBottom: space.md }}>{STEPS[step]}</Text>
-
-        {step === 0 && (
-          <>
-            <Body muted style={{ marginBottom: space.md }}>
-              A few steps to get {db.yard.name} ready for your liveries. You can change anything later in Settings.
-            </Body>
-            <Field label="Yard name" value={yard.name} onChangeText={(v) => setYard({ ...yard, name: v })} />
-            <Field label="Address" value={yard.address} onChangeText={(v) => setYard({ ...yard, address: v })} />
-            <Field
-              label="Arenas (comma separated)"
-              value={yard.arenas}
-              onChangeText={(v) => setYard({ ...yard, arenas: v })}
-              placeholder="e.g. Indoor arena, Outdoor arena"
-            />
-          </>
-        )}
-
-        {step === 1 && (
-          <>
-            <Small style={{ marginBottom: space.md }}>
-              Add each barn and how many stables it has. You have {barnsOf(db).length} barn
-              {barnsOf(db).length === 1 ? '' : 's'} and {stables} stable{stables === 1 ? '' : 's'} so far.
-            </Small>
-            <Barns />
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <StaffInvite db={db} />
-            <Small>Staff can also be added later from Settings → Users. You can skip this step if it's just you.</Small>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink, marginBottom: space.sm }}>
-              How owners pay you
-            </Text>
-            <Small style={{ marginBottom: space.md }}>Your bank details show on every invoice.</Small>
-            <Field label="Account name" value={pay.accountName} onChangeText={(v) => setPay({ ...pay, accountName: v })} />
-            <Row>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="Sort code"
-                  keyboardType="number-pad"
-                  placeholder="00-00-00"
-                  value={pay.sortCode}
-                  onChangeText={(v) => setPay({ ...pay, sortCode: v })}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="Account number"
-                  keyboardType="number-pad"
-                  value={pay.accountNumber}
-                  onChangeText={(v) => setPay({ ...pay, accountNumber: v })}
-                />
-              </View>
-            </Row>
-            <Field
-              label="Stripe payment link (optional)"
-              autoCapitalize="none"
-              keyboardType="url"
-              placeholder="https://buy.stripe.com/…"
-              value={pay.cardLink}
-              onChangeText={(v) => setPay({ ...pay, cardLink: v })}
-            />
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink, marginVertical: space.sm }}>
-              Monthly livery prices
-            </Text>
-            <LiveryPrices />
-            <Small style={{ marginTop: space.sm }}>
-              In Billing, “Invoice everyone” makes each month's invoices in one go, and can run by itself on a day you choose.
-            </Small>
-          </>
-        )}
-
-        {step === 4 && (
-          <>
-            <Small style={{ marginBottom: space.md }}>
-              Extras you charge for, like clipping or turnout. Ones marked “owners can request” show up for owners to ask for.
-            </Small>
-            <LessonPrice />
-            <Spacer h={space.md} />
-            <ServicePrices />
-          </>
-        )}
-
-        {step === 5 && (
-          <>
-            <JoiningCode />
-            <Card tone="moss">
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.forest }}>That's it</Text>
-              <Small style={{ marginTop: 4 }}>
-                Share your yard code with your liveries. When they join, they're taken through adding their horse, and you get a
-                notification.
-              </Small>
-            </Card>
-          </>
-        )}
-
-        <Spacer h={space.lg} />
-        <Button
-          label={step === STEPS.length - 1 ? 'Finish set-up' : 'Next'}
-          icon={step === STEPS.length - 1 ? 'check' : 'arrow-right'}
-          onPress={next}
-        />
-        <Spacer h={space.sm} />
-        <Row style={{ justifyContent: 'space-between' }}>
-          {step > 0 ? <Button small variant="ghost" label="Back" onPress={() => setStep(step - 1)} /> : <View />}
-          <Button
-            small
-            variant="ghost"
-            label="Finish later"
-            onPress={() => {
-              saveStep();
-              router.replace('/yard');
-            }}
+      {step === 0 && (
+        <>
+          <Field label="Yard name" value={yard.name} onChangeText={(v) => setYard({ ...yard, name: v })} />
+          <Field
+            label="Address"
+            value={yard.address}
+            onChangeText={(v) => setYard({ ...yard, address: v })}
+            autoComplete="street-address"
+            placeholder="e.g. Oakfield Lane, Ashford"
           />
-        </Row>
-      </Screen>
+          {on(db, 'arenas') && (
+            <NameList
+              label="Arenas"
+              hint="For lessons, and for booking time in. Leave it empty if you don’t have any."
+              items={yard.arenas}
+              onChange={(arenas) => setYard({ ...yard, arenas })}
+              placeholder="e.g. Indoor arena"
+            />
+          )}
+        </>
+      )}
+
+      {step === 1 && <Barns />}
+
+      {step === 2 && (
+        <>
+          <Section title="How owners pay you">
+            <PaymentFields value={pay} onChange={setPay} />
+          </Section>
+          <LiveryPrices />
+          <Small>In Billing, “Invoice everyone” makes the month’s invoices in one go, or by itself on a day you choose.</Small>
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          {on(db, 'lessons') && <LessonPrice />}
+          <ServicePrices />
+        </>
+      )}
+
+      {step === 4 && <StaffInvite />}
+
+      {step === 5 && <JoiningCode />}
     </>
+  );
+
+  if (params.one)
+    return (
+      <>
+        <Stack.Screen options={{ title: STEPS[step] }} />
+        <Screen
+          footer={
+            <Button
+              label="Done"
+              onPress={() => {
+                save();
+                goBack();
+                toast('Saved');
+              }}
+            />
+          }
+        >
+          {!!INTRO[step] && step !== 0 && (
+            <Body muted style={{ marginBottom: 22 }}>
+              {INTRO[step]}
+            </Body>
+          )}
+          {body}
+        </Screen>
+      </>
+    );
+
+  const last = step === STEPS.length - 1;
+  return (
+    <Steps
+      title="Set up your yard"
+      steps={STEPS}
+      step={step}
+      intro={INTRO[step]}
+      onBack={
+        step > 0
+          ? () => {
+              save();
+              setStep(step - 1);
+            }
+          : undefined
+      }
+      nextLabel={last ? 'Finish' : 'Next'}
+      onNext={() => {
+        save();
+        if (!last) return setStep(step + 1);
+        mutate((d) => {
+          d.yard.setupDone = true;
+        });
+        router.replace('/yard');
+        toast(`${db.yard.name} is ready`);
+      }}
+      onLater={() => {
+        save();
+        router.replace('/yard');
+      }}
+    >
+      {body}
+      {last && (
+        <Notice
+          icon="check-circle"
+          tone="moss"
+          title="That’s everything"
+          text="Send the code to your liveries and watch the horses arrive."
+        />
+      )}
+    </Steps>
   );
 }
 

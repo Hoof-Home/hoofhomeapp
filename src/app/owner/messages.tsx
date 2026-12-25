@@ -1,21 +1,19 @@
-import { router } from 'expo-router';
+import React from 'react';
 
-import { GroupList, UnreadBadge } from '@/components/GroupList';
+import { ChatList, groupChats, yardChat } from '@/components/ChatList';
+import { only } from '@/components/guards';
 import { Tip } from '@/components/help';
 import { ThreadView } from '@/components/ThreadView';
-import { Icon, ListItem, Screen, Small } from '@/components/ui';
-import { groupsFor } from '@/data/groups';
+import { Screen, Small } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
-import { formatTime, unreadCount } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
-import { only } from '@/components/guards';
-import { Text, View } from 'react-native';
+import { space } from '@/theme';
 
 // Horse owners have their private conversation with the yard team, and a group chat for each barn their horses are in.
 function OwnerMessages() {
   const { db } = useStore();
   const me = useMe();
-  if (!groupsFor(db, me).length) {
+  const groups = groupChats(db, me);
+  if (!groups.length) {
     return (
       <>
         <Tip screen="messages" />
@@ -23,44 +21,12 @@ function OwnerMessages() {
       </>
     );
   }
-  const t = db.threads.find((x) => x.ownerId === me.id);
-  const last = t?.messages[t.messages.length - 1];
   return (
     <Screen>
       <Tip screen="messages" />
-      <GroupList
-        extra={
-          <ListItem
-            title="Yard team"
-            subtitle={
-              last ? `${last.fromId === me.id ? 'You: ' : ''}${last.body}`.slice(0, 80) : 'Just you and the yard: private'
-            }
-            left={
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: radius.pill,
-                  backgroundColor: colors.forest,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="message-circle" size={18} color={colors.cream} />
-              </View>
-            }
-            onPress={() => router.push(`/thread/${me.id}`)}
-            right={
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                {last && <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.faint }}>{formatTime(last.at)}</Text>}
-                <UnreadBadge n={unreadCount(db, me.id, 'owner', me.id)} />
-              </View>
-            }
-          />
-        }
-      />
-      <Small style={{ marginTop: space.xs }}>
-        Your barn group is everyone with a horse in that barn, and the yard team. Your chat with the yard team is private.
+      <ChatList chats={[yardChat(db, me), ...groups]} />
+      <Small style={{ marginTop: space.md }}>
+        Your chat with the yard team is private. A barn group is everyone with a horse in that barn, and the yard team.
       </Small>
     </Screen>
   );

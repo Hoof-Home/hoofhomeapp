@@ -1,10 +1,10 @@
-import { Tip } from '@/components/help';
 import { router } from 'expo-router';
 
+import { Tip } from '@/components/help';
 import { Diary, agendaFor } from '@/components/shared';
-import { Button, Screen } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
+import { Screen } from '@/components/ui';
 import { on } from '@/data/features';
+import { useMe, useStore } from '@/data/store';
 
 export default function OwnerDiary() {
   const { db } = useStore();
@@ -13,25 +13,25 @@ export default function OwnerDiary() {
   // Owners see yard events, their own horses' visits and lessons, and times an arena is unavailable.
   const items = agendaFor(db, { horseIds, ownerId: me.id });
   return (
-    <Screen>
+    <Screen roomy>
       <Tip screen="diary" />
       <Diary
         items={items}
         upcoming
-        actions={
-          <>
-            {on(db, 'lessons') && (
-              <Button small icon="user-check" label="Book a lesson" onPress={() => router.push('/lessons')} />
-            )}
-            <Button
-              small
-              variant="secondary"
-              icon="plus"
-              label="Add a visit"
-              onPress={() => router.push('/horse/record?type=visit')}
-            />
-          </>
-        }
+        add={(date) => [
+          on(db, 'lessons') && {
+            icon: 'user-check',
+            label: 'Book a lesson',
+            hint: 'Pick from the times the yard has free',
+            onPress: () => router.push({ pathname: '/lessons', params: { date } }),
+          },
+          horseIds.length > 0 && {
+            icon: 'tool',
+            label: 'Farrier, vet or other visit',
+            hint: 'The yard sees it too',
+            onPress: () => router.push({ pathname: '/horse/record', params: { type: 'visit', date } }),
+          },
+        ]}
       />
     </Screen>
   );

@@ -1,838 +1,592 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Feather } from '@expo/vector-icons';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
+import { Barns } from '@/components/Barns';
+import { Branding } from '@/components/Branding';
+import { JoiningCode, StaffInvite } from '@/components/codes';
 import { only } from '@/components/guards';
+import { Support } from '@/components/help';
+import { MenuList, type MenuItem, MoreMenu } from '@/components/MoreMenu';
+import { type PayDetails, PaymentFields, payDetails, tidyPay } from '@/components/PaymentFields';
+import { checklistSummary, confirmRemove } from '@/components/people';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
+import { type Press, eased } from '@/components/press';
+import { QuietHours } from '@/components/QuietHours';
+import { SavingField } from '@/components/SavingField';
+import { Sheet } from '@/components/Sheet';
+import { Subscription } from '@/components/Subscription';
+import { toast } from '@/components/Toast';
 import {
   Button,
   Card,
-  Chips,
+  Columns,
   Field,
-  IconButton,
+  Icon,
+  type IconName,
   ListItem,
+  NameList,
   PersonAvatar,
-  Pill,
   Row,
   Screen,
   Section,
+  Segmented,
+  Select,
   Small,
-  Spacer,
+  Strong,
   Toggle,
   confirm,
 } from '@/components/ui';
-import { on } from '@/data/features';
-import { useMe, useStore } from '@/data/store';
-import { makeCode } from '@/data/yards';
-import { StaffInvite, checklistSummary, confirmRemove } from '@/components/people';
-import { Support } from '@/components/help';
-import { QuietHours } from '@/components/QuietHours';
-import { Subscription } from '@/components/Subscription';
-import { Branding } from '@/components/Branding';
+import { useWide } from '@/components/useWide';
 import { RemoveYard } from '@/components/YardData';
 import { newSetupFee } from '@/data/billing';
-import { barnsOf, horseBarn, setStableCount, uid } from '@/data/util';
+import { on } from '@/data/features';
+import { useMe, useStore } from '@/data/store';
+import type { User } from '@/data/types';
+import { hourLabel, renameArena, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
-import { shareText } from '@/data/share';
 
-export const SETTINGS_TABS = [
-  'About',
-  'Users',
-  'Livery Types',
-  'Barns',
-  'Turnout',
-  'Lessons',
-  'Services',
-  'Notifications',
-  'Subscription',
-  'Support',
-  'Your data',
-] as const;
-type Tab = (typeof SETTINGS_TABS)[number];
+/** Every section, in the order of the menu. Links open one with /yard-settings?tab=… */
+const TABS: { key: string; icon: IconName; about: string }[] = [
+  { key: 'About', icon: 'home', about: 'Name, address, arenas and hours' },
+  { key: 'Branding', icon: 'droplet', about: 'Your logo and colour' },
+  { key: 'Users', icon: 'users', about: 'Horse owners, staff and invites' },
+  { key: 'Barns', icon: 'grid', about: 'Barns and stables' },
+  { key: 'Turnout', icon: 'sun', about: 'Fields' },
+  { key: 'Payments', icon: 'credit-card', about: 'How owners pay you' },
+  { key: 'Livery Types', icon: 'tag', about: 'Monthly livery prices' },
+  { key: 'Services', icon: 'shopping-bag', about: 'Extras you charge for' },
+  { key: 'Lessons', icon: 'award', about: 'Instructor, arena and prices' },
+  { key: 'Notifications', icon: 'bell', about: 'Quiet hours' },
+  { key: 'Subscription', icon: 'star', about: 'Your Hoof & Home plan' },
+  { key: 'Support', icon: 'help-circle', about: 'Get in touch with us' },
+  { key: 'Your data', icon: 'download', about: 'Download it, or remove the yard' },
+];
 
-const TAB_ICONS: Record<Tab, React.ComponentProps<typeof Feather>['name']> = {
-  About: 'home',
-  Users: 'users',
-  'Livery Types': 'tag',
-  Barns: 'grid',
-  Turnout: 'sun',
-  Lessons: 'award',
-  Services: 'scissors',
-  Notifications: 'bell',
-  Subscription: 'credit-card',
-  Support: 'help-circle',
-  'Your data': 'download',
-};
-
-/**
- * The settings sections, in a drop-down behind a hamburger button: it shows the section you're on, and opens to a
- * list of all of them, so nothing needs scrolling sideways.
- */
-function SettingsMenu({ tab, onTab, tabs }: { tab: Tab; onTab: (t: Tab) => void; tabs: readonly Tab[] }) {
+/** The yard owner's settings. The sections are in a menu: behind a button on a phone, always open where there's room. */
+function YardSettings() {
+  const { db } = useStore();
+  const wide = useWide();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tabs = TABS.filter((t) => t.key !== 'Lessons' || on(db, 'lessons'));
+  const [tab, setTab] = useState(() => tabs.find((t) => t.key === params.tab)?.key ?? 'About');
   const [open, setOpen] = useState(false);
+  const now = tabs.find((t) => t.key === tab)!;
+
+  const page = (
+    <>
+      {tab === 'About' && <About />}
+      {tab === 'Branding' && <Branding />}
+      {tab === 'Users' && <Users />}
+      {tab === 'Barns' && <Barns />}
+      {tab === 'Turnout' && <Turnout />}
+      {tab === 'Payments' && <Payments />}
+      {tab === 'Livery Types' && <LiveryPrices />}
+      {tab === 'Services' && <ServicePrices />}
+      {tab === 'Lessons' && <Lessons />}
+      {tab === 'Notifications' && <QuietHours />}
+      {tab === 'Subscription' && <Subscription />}
+      {tab === 'Support' && (
+        <>
+          <Support />
+          <Button variant="secondary" icon="help-circle" label="How to use & FAQs" onPress={() => router.push('/help')} />
+        </>
+      )}
+      {tab === 'Your data' && <RemoveYard />}
+    </>
+  );
+
   return (
-    <View style={{ marginBottom: space.lg, zIndex: 10 }}>
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityLabel="Settings menu"
-        accessibilityState={{ expanded: open }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          paddingVertical: 12,
-          paddingHorizontal: 14,
-          borderRadius: radius.md,
-          backgroundColor: colors.paper,
-          borderWidth: 0.5,
-          borderColor: colors.stone,
-        }}
-      >
-        <Feather name={open ? 'x' : 'menu'} size={20} color={colors.forest} />
-        <Feather name={TAB_ICONS[tab]} size={16} color={colors.saddle} />
-        <Text style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink }}>{tab}</Text>
-        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
-      </Pressable>
-      {open && (
-        <View
-          accessibilityRole="tablist"
-          style={{
-            marginTop: 6,
-            borderRadius: radius.md,
-            backgroundColor: colors.paper,
-            borderWidth: 0.5,
-            borderColor: colors.stone,
-            overflow: 'hidden',
-          }}
-        >
-          {tabs.map((t, i) => {
-            const active = t === tab;
-            return (
-              <Pressable
-                key={t}
-                onPress={() => {
-                  onTab(t);
-                  setOpen(false);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={{
+    <>
+      <Stack.Screen options={{ title: 'Yard settings' }} />
+      <Screen roomy>
+        {wide ? (
+          <View style={{ flexDirection: 'row', gap: 40, alignItems: 'flex-start' }}>
+            <View style={{ width: 220, gap: 2 }} accessibilityRole="tablist" accessibilityLabel="Settings">
+              {tabs.map((t) => {
+                const active = t.key === tab;
+                return (
+                  <Pressable
+                    key={t.key}
+                    onPress={() => setTab(t.key)}
+                    accessibilityRole="tab"
+                    aria-selected={active}
+                    style={({ pressed, hovered }: Press) => [
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        minHeight: 42,
+                        paddingHorizontal: 12,
+                        borderRadius: 10,
+                      },
+                      eased,
+                      hovered && { backgroundColor: colors.paper },
+                      active && { backgroundColor: colors.moss },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Icon name={t.icon} size={17} color={active ? colors.forest : colors.muted} />
+                    <Text
+                      style={{
+                        fontFamily: active ? fonts.sansBold : fonts.sansMedium,
+                        fontSize: 14.5,
+                        color: active ? colors.forest : colors.ink,
+                      }}
+                    >
+                      {t.key}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ flex: 1, maxWidth: 640 }}>{page}</View>
+          </View>
+        ) : (
+          <>
+            <Pressable
+              onPress={() => setOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Settings menu. You’re on ${tab}`}
+              style={({ pressed }: Press) => [
+                {
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 12,
-                  paddingHorizontal: 16,
-                  backgroundColor: active ? colors.forest : 'transparent',
-                  borderTopWidth: i ? 0.5 : 0,
-                  borderTopColor: colors.stone,
+                  gap: 14,
+                  minHeight: 58,
+                  paddingHorizontal: space.lg,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.forest,
+                  marginBottom: 22,
+                },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Icon name="menu" size={20} color={colors.cream} />
+              <View style={{ flex: 1 }}>
+                <Strong style={{ color: colors.cream }}>{now.key}</Strong>
+                <Small style={{ color: colors.cream, opacity: 0.8 }}>{now.about}</Small>
+              </View>
+              <Icon name="chevron-down" size={18} color={colors.cream} />
+            </Pressable>
+            <Sheet visible={open} onClose={() => setOpen(false)} title="Yard settings">
+              <MenuList
+                items={tabs.map((t): MenuItem => ({ icon: t.icon, label: t.key, hint: t.about, onPress: () => setTab(t.key) }))}
+                onChoose={(m) => {
+                  setOpen(false);
+                  m.onPress();
                 }}
-              >
-                <Feather name={TAB_ICONS[t]} size={16} color={active ? colors.cream : colors.saddle} />
-                <Text style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 14, color: active ? colors.cream : colors.ink }}>
-                  {t}
-                </Text>
-                {active && <Feather name="check" size={16} color={colors.cream} />}
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </View>
+              />
+            </Sheet>
+            {page}
+          </>
+        )}
+      </Screen>
+    </>
   );
 }
 
 /** Name, address, description, arenas and opening hours. */
 function About() {
   const { db, mutate } = useStore();
-  const [yard, setYard] = useState({ ...db.yard, arenasText: db.yard.arenas.join(', ') });
-  const [payment, setPayment] = useState({ accountName: '', sortCode: '', accountNumber: '', cardLink: '', ...db.yard.payment });
-  const [saved, setSaved] = useState(false);
-  const edit = (patch: Partial<typeof yard>) => {
-    setYard({ ...yard, ...patch });
-    setSaved(false);
-  };
-  const save = () => {
-    const arenas = yard.arenasText
-      .split(',')
-      .map((a) => a.trim())
-      .filter(Boolean);
-    mutate((d) => {
-      d.yard = {
-        ...d.yard, // keeps barns, features, prices and lesson settings
-        name: yard.name,
-        address: yard.address,
-        about: yard.about,
-        arenas,
-        arenaOpenHour: Math.min(23, Number(yard.arenaOpenHour) || 7),
-        arenaCloseHour: Math.min(24, Number(yard.arenaCloseHour) || 20),
-        lessonArena: arenas.includes(d.yard.lessonArena) ? d.yard.lessonArena : (arenas[0] ?? ''),
-        payment: {
-          accountName: payment.accountName.trim() || undefined,
-          sortCode: payment.sortCode.trim() || undefined,
-          accountNumber: payment.accountNumber.trim() || undefined,
-          cardLink: payment.cardLink.trim() || undefined,
-        },
-      };
-    });
-    setSaved(true);
-  };
+  const { yard } = db;
+  const hours = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => hourLabel(from + i));
+  const hour = (label: string) => Number(label.slice(0, 2));
   return (
     <>
-      <Field label="Yard name" value={yard.name} onChangeText={(v) => edit({ name: v })} />
-      <Field label="Address" value={yard.address} onChangeText={(v) => edit({ address: v })} />
-      <Field label="About" multiline value={yard.about} onChangeText={(v) => edit({ about: v })} />
-      <Field label="Arenas (comma separated)" value={yard.arenasText} onChangeText={(v) => edit({ arenasText: v })} />
-      <Row>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Arena opens (hour)"
-            keyboardType="number-pad"
-            value={String(yard.arenaOpenHour)}
-            onChangeText={(v) => edit({ arenaOpenHour: Number(v.replace(/\D/g, '')) })}
+      <SavingField
+        label="Yard name"
+        value={yard.name}
+        required
+        onSave={(v) =>
+          mutate((d) => {
+            d.yard.name = v;
+          })
+        }
+      />
+      <SavingField
+        label="Address"
+        value={yard.address}
+        onSave={(v) =>
+          mutate((d) => {
+            d.yard.address = v;
+          })
+        }
+      />
+      <SavingField
+        label="About the yard"
+        hint="Horse owners see this."
+        multiline
+        value={yard.about}
+        onSave={(v) =>
+          mutate((d) => {
+            d.yard.about = v;
+          })
+        }
+      />
+      {on(db, 'arenas') && (
+        <>
+          <NameList
+            label="Arenas"
+            items={yard.arenas}
+            placeholder="e.g. Indoor arena"
+            onChange={(arenas) =>
+              mutate((d) => {
+                d.yard.arenas = arenas;
+                if (!arenas.includes(d.yard.lessonArena)) d.yard.lessonArena = arenas[0] ?? '';
+              })
+            }
+            onRename={(from, to) => mutate((d) => renameArena(d, from, to))}
           />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Arena closes (hour)"
-            keyboardType="number-pad"
-            value={String(yard.arenaCloseHour)}
-            onChangeText={(v) => edit({ arenaCloseHour: Number(v.replace(/\D/g, '')) })}
-          />
-        </View>
-      </Row>
-      <Section title="Payment details on invoices">
-        <Small style={{ marginBottom: space.md }}>
-          Your bank details show on every invoice. To take card payments, create a Payment Link in your Stripe account and paste
-          it below; owners then get a Pay by card button. Leave it empty to keep card payments as a demo.
-        </Small>
-        <Field
-          label="Account name"
-          value={payment.accountName}
-          onChangeText={(v) => {
-            setPayment({ ...payment, accountName: v });
-            setSaved(false);
-          }}
-        />
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Sort code"
-              keyboardType="number-pad"
-              value={payment.sortCode}
-              placeholder="00-00-00"
-              onChangeText={(v) => {
-                setPayment({ ...payment, sortCode: v });
-                setSaved(false);
-              }}
+          <Columns min={140}>
+            <Select
+              label="Arenas open"
+              value={hourLabel(yard.arenaOpenHour)}
+              options={hours(0, yard.arenaCloseHour - 1)}
+              onChange={(v) =>
+                mutate((d) => {
+                  d.yard.arenaOpenHour = hour(v);
+                })
+              }
             />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Account number"
-              keyboardType="number-pad"
-              value={payment.accountNumber}
-              onChangeText={(v) => {
-                setPayment({ ...payment, accountNumber: v });
-                setSaved(false);
-              }}
+            <Select
+              label="Arenas close"
+              value={hourLabel(yard.arenaCloseHour)}
+              options={hours(yard.arenaOpenHour + 1, 24)}
+              onChange={(v) =>
+                mutate((d) => {
+                  d.yard.arenaCloseHour = hour(v);
+                })
+              }
             />
-          </View>
-        </Row>
-        <Field
-          label="Stripe payment link (optional)"
-          autoCapitalize="none"
-          keyboardType="url"
-          value={payment.cardLink}
-          placeholder="https://buy.stripe.com/…"
-          onChangeText={(v) => {
-            setPayment({ ...payment, cardLink: v });
-            setSaved(false);
-          }}
-        />
-      </Section>
-      <Button label={saved ? 'Saved' : 'Save yard details'} icon={saved ? 'check' : undefined} onPress={save} />
+          </Columns>
+        </>
+      )}
     </>
   );
 }
 
-/** One barn: its stable count, which you can type to add or remove numbered stables, and a remove button. */
-function BarnRow({ barn: b, last }: { barn: string; last: boolean }) {
+/** The bank details and card link that go on every invoice. */
+function Payments() {
   const { db, mutate } = useStore();
-  const stables = db.stables.filter((s) => s.block === b);
-  const horses = db.horses.filter((h) => horseBarn(db, h) === b);
-  const [count, setCount] = useState(String(stables.length));
-  const [problem, setProblem] = useState('');
-  const wanted = Math.min(200, Number(count) || 0);
-  const apply = () => {
-    let blocked: string[] = [];
-    mutate((d) => {
-      blocked = setStableCount(d, b, wanted);
-    });
-    setProblem(
-      blocked.length
-        ? `${blocked.join(', ')} ${blocked.length === 1 ? 'has a horse' : 'have horses'} in. Move them before lowering the number.`
-        : '',
-    );
-    if (blocked.length) setCount(String(stables.length));
-  };
+  const [pay, setPay] = useState<PayDetails>(() => payDetails(db.yard));
+  const changed = JSON.stringify(tidyPay(pay)) !== JSON.stringify(tidyPay(payDetails(db.yard)));
   return (
-    <View style={{ paddingVertical: 12, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: colors.stone }}>
-      <Row>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{b}</Text>
-          <Small>
-            {stables.length} stable{stables.length === 1 ? '' : 's'} · {horses.length} horse{horses.length === 1 ? '' : 's'}
-            {stables.length
-              ? ` · ${stables.length - stables.filter((s) => db.horses.some((h) => h.stableId === s.id)).length} empty`
-              : ''}
-          </Small>
-        </View>
-        <IconButton
-          name="trash-2"
-          color={colors.faint}
-          onPress={() =>
-            confirm(
-              stables.length || horses.length
-                ? `Remove ${b}? Its ${stables.length} stables go too, and its horses will need a new barn.`
-                : `Remove ${b}?`,
-              () =>
-                mutate((d) => {
-                  const ids = d.stables.filter((s) => s.block === b).map((s) => s.id);
-                  d.stables = d.stables.filter((s) => s.block !== b);
-                  for (const h of d.horses) {
-                    if (h.barn === b || (h.stableId && ids.includes(h.stableId))) {
-                      h.barn = undefined;
-                      h.stableId = undefined;
-                    }
-                  }
-                  d.yard.barns = barnsOf(d).filter((x) => x !== b);
-                }),
-              'Remove barn',
-            )
-          }
-        />
-      </Row>
-      <Row style={{ marginTop: space.sm, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Number of stables"
-            keyboardType="number-pad"
-            value={count}
-            onChangeText={(v) => {
-              setCount(v.replace(/\D/g, ''));
-              setProblem('');
-            }}
-            accessibilityLabel={`Number of stables in ${b}`}
-          />
-        </View>
-        <View style={{ marginBottom: space.md }}>
-          <Button small label="Set" disabled={wanted === stables.length} onPress={apply} />
-        </View>
-      </Row>
-      {!!problem && <Small style={{ color: colors.rose }}>{problem}</Small>}
-    </View>
+    <Section title="How owners pay you" note="These go on every invoice.">
+      <PaymentFields value={pay} onChange={setPay} />
+      {/* Bank details are worth a second look, so these wait for a button. */}
+      <Button
+        label={changed ? 'Save payment details' : 'Saved'}
+        icon={changed ? undefined : 'check'}
+        disabled={!changed}
+        onPress={() => {
+          mutate((d) => {
+            d.yard.payment = tidyPay(pay);
+          });
+          toast('Payment details saved');
+        }}
+      />
+    </Section>
   );
 }
 
-const LEVELS = { owner: 'Horse owner', staff: 'Staff' } as const;
 const ACCESS = {
   owner: 'Sees and edits only their own horses, their bills and messages.',
-  staff: "Sees every horse's care, needs attention and owner requests. No passports, vaccinations or billing.",
+  staff: 'Sees every horse’s care, needs attention and owner requests. No passports, vaccinations or billing.',
 } as const;
 
-/** Everyone at the yard: change a person's access level, add people and remove them. */
-/** The code horse owners type in to join this yard: shown big, shareable, and changeable by the yard owner. */
-export function JoiningCode() {
-  const { db, yards, accounts, setYardCode } = useStore();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(db.yard.code);
-  const [problem, setProblem] = useState('');
-  const [saved, setSaved] = useState(false);
-  const message = `Join ${db.yard.name} on Hoof & Home: download the app, create an account and enter the yard code ${db.yard.code}`;
-
-  const save = async (code: string) => {
-    const p = await setYardCode(code);
-    setProblem(p ?? '');
-    if (!p) {
-      setEditing(false);
-      setSaved(true);
-    }
-  };
-
-  return (
-    <Card style={{ marginBottom: space.lg }}>
-      <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>Yard code</Text>
-      <Small style={{ marginTop: 4 }}>
-        Share this with horse owners. They enter it when they sign up to join {db.yard.name}, and only ever see this yard and
-        their own horses.
-      </Small>
-      <Spacer h={space.md} />
-      {editing ? (
-        <>
-          <Field
-            label="New yard code"
-            hint="4 to 16 letters, numbers or hyphens. Not case sensitive."
-            autoCapitalize="characters"
-            autoCorrect={false}
-            value={draft}
-            onChangeText={(v) => {
-              setDraft(v);
-              setProblem('');
-            }}
-          />
-          {!!problem && <Small style={{ color: colors.rose, marginBottom: space.md }}>{problem}</Small>}
-          <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
-            <Button small label="Save code" onPress={() => save(draft)} />
-            <Button
-              small
-              variant="secondary"
-              label="Make one up"
-              onPress={() => setDraft(makeCode({ yards, accounts }, db.yard.name, db.yard.id))}
-            />
-            <Button
-              small
-              variant="ghost"
-              label="Cancel"
-              onPress={() => {
-                setEditing(false);
-                setDraft(db.yard.code);
-                setProblem('');
-              }}
-            />
-          </Row>
-          <Spacer h={space.sm} />
-          <Small>People already in the yard stay in it. The old code just stops working for new sign-ups.</Small>
-        </>
-      ) : (
-        <>
-          <Text
-            selectable
-            accessibilityLabel={`Yard code ${db.yard.code}`}
-            style={{ fontFamily: fonts.sansBold, fontSize: 26, letterSpacing: 3, color: colors.forest, textAlign: 'center' }}
-          >
-            {db.yard.code}
-          </Text>
-          {saved && <Small style={{ textAlign: 'center', marginTop: 4 }}>Code changed. Share the new one with new owners.</Small>}
-          <Spacer h={space.md} />
-          <Row style={{ gap: space.sm, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Button small icon="share" label="Share code" onPress={() => shareText(message)} />
-            <Button
-              small
-              variant="secondary"
-              icon="edit-2"
-              label="Change code"
-              onPress={() => {
-                setDraft(db.yard.code);
-                setSaved(false);
-                setEditing(true);
-              }}
-            />
-          </Row>
-        </>
-      )}
-    </Card>
-  );
-}
-
-/** The yard's checklist for new horse owners: add, rename and remove items. Ticked on each owner's page. */
-function ChecklistSettings() {
-  const { db, mutate } = useStore();
-  const [label, setLabel] = useState('');
-  const items = db.yard.checklist ?? [];
-  const setItems = (fn: (list: NonNullable<typeof db.yard.checklist>) => typeof items) =>
-    mutate((d) => {
-      d.yard.checklist = fn(d.yard.checklist ?? []);
-    });
-  const add = () => {
-    if (!label.trim()) return;
-    setItems((l) => [...l, { id: uid('ck'), label: label.trim() }]);
-    setLabel('');
-  };
-  return (
-    <Card style={{ marginBottom: space.lg }}>
-      <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>New owner checklist</Text>
-      <Small style={{ marginTop: 4, marginBottom: space.md }}>
-        Things you tick off for each horse owner, like their induction and contract. Tick them on the owner's page (tap their name
-        in the Yard tab). Owners don't see this.
-      </Small>
-      {items.map((i) => (
-        <Row key={i.id} style={{ alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Checklist item"
-              accessibilityLabel={`Checklist item ${i.label}`}
-              value={i.label}
-              onChangeText={(v) => setItems((l) => l.map((x) => (x.id === i.id ? { ...x, label: v } : x)))}
-            />
-          </View>
-          <View style={{ paddingTop: 26 }}>
-            <IconButton
-              name="trash-2"
-              color={colors.faint}
-              label={`Remove ${i.label}`}
-              onPress={() => setItems((l) => l.filter((x) => x.id !== i.id))}
-            />
-          </View>
-        </Row>
-      ))}
-      <Row style={{ alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Add an item"
-            value={label}
-            onChangeText={setLabel}
-            placeholder="e.g. Gate code given"
-            onSubmitEditing={add}
-          />
-        </View>
-        <View style={{ paddingBottom: space.md }}>
-          <Button small label="Add" onPress={add} />
-        </View>
-      </Row>
-    </Card>
-  );
-}
-
+/** Everyone at the yard: invite them, change what they can see, and remove them. */
 function Users() {
   const { db, mutate } = useStore();
   const me = useMe();
-  const [person, setPerson] = useState({ name: '', email: '', phone: '', role: 'owner' as 'owner' | 'staff' });
-  const [problem, setProblem] = useState('');
-  const people = db.users.filter((u) => u.role !== 'yard');
-  const horsesOf = (id: string) => db.horses.filter((h) => h.ownerId === id);
+  const [adding, setAdding] = useState(false);
+  const staff = db.users.filter((u) => u.role === 'staff');
+  const owners = db.users.filter((u) => u.role === 'owner');
+  const horsesOf = (id: string) => db.horses.filter((h) => h.ownerId === id).map((h) => h.name);
 
-  const setRole = (id: string, role: 'owner' | 'staff') => {
-    const u = db.users.find((x) => x.id === id);
-    if (!u || u.role === role) return;
-    const horses = horsesOf(id).map((h) => h.name);
-    const message =
-      role === 'staff'
-        ? `Give ${u.name} staff access? ${ACCESS.staff}` +
-          (horses.length ? ` As staff they can see ${horses.join(' & ')} but no longer edit them or see their own bills.` : '')
-        : `Change ${u.name} to a horse owner? They lose staff access and see only their own horses.`;
+  const setRole = (u: User, role: 'owner' | 'staff') => {
+    const horses = horsesOf(u.id);
     confirm(
-      message,
+      role === 'staff'
+        ? `Make ${u.name} staff? ${ACCESS.staff}` +
+            (horses.length ? ` They’ll still see ${horses.join(' & ')} but no longer edit them or see their own bills.` : '')
+        : `Make ${u.name} a horse owner? They lose staff access and see only their own horses.`,
       () =>
         mutate((d) => {
-          const x = d.users.find((y) => y.id === id);
+          const x = d.users.find((y) => y.id === u.id);
           if (x) x.role = role;
         }),
       role === 'staff' ? 'Make staff' : 'Make horse owner',
     );
   };
 
+  const row = (u: User, last: boolean) => (
+    <ListItem
+      key={u.id}
+      title={u.name}
+      subtitle={
+        [horsesOf(u.id).join(' & ') || (u.role === 'owner' ? 'No horses yet' : u.email || 'Yard staff'), checklistSummary(db, u)]
+          .filter(Boolean)
+          .join(' · ') || undefined
+      }
+      left={<PersonAvatar name={u.name} />}
+      last={last}
+      onPress={u.role === 'owner' ? () => router.push(`/client/${u.id}`) : undefined}
+      side={
+        <MoreMenu
+          title={u.name}
+          label={`More for ${u.name}`}
+          items={[
+            !!u.phone && { icon: 'phone', label: 'Call', hint: u.phone, onPress: () => Linking.openURL(`tel:${u.phone}`) },
+            !!u.email && { icon: 'mail', label: 'Email', hint: u.email, onPress: () => Linking.openURL(`mailto:${u.email}`) },
+            u.role === 'owner'
+              ? { icon: 'user-check', label: 'Make them staff', hint: ACCESS.staff, onPress: () => setRole(u, 'staff') }
+              : { icon: 'heart', label: 'Make them a horse owner', hint: ACCESS.owner, onPress: () => setRole(u, 'owner') },
+            {
+              icon: 'user-x',
+              label: 'Remove from the yard',
+              danger: true,
+              onPress: () => confirmRemove(db, u, mutate),
+            },
+          ]}
+        />
+      }
+    />
+  );
+
   return (
     <>
       <JoiningCode />
-      <StaffInvite db={db} />
-      <ChecklistSettings />
-      <Small style={{ marginBottom: space.md }}>
-        Choose each person's access level. Only you, the yard owner, can change these.
-      </Small>
-      <Card style={{ paddingVertical: 0, marginBottom: space.lg }}>
-        <ListItem
-          title={me.name}
-          subtitle="Yard owner · everything, including settings, billing and users"
-          left={<PersonAvatar name={me.name} />}
-          last={!people.length}
-        />
-        {people.map((u, i) => {
-          const horses = horsesOf(u.id);
-          return (
-            <View
-              key={u.id}
-              style={{
-                paddingVertical: 12,
-                borderBottomWidth: i === people.length - 1 ? 0 : 0.5,
-                borderBottomColor: colors.stone,
-              }}
-            >
-              <Row>
-                <PersonAvatar name={u.name} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{u.name}</Text>
-                  <Small>
-                    {[u.email, horses.length ? horses.map((h) => h.name).join(' & ') : '', checklistSummary(db, u)]
-                      .filter(Boolean)
-                      .join(' · ') || 'No details'}
-                  </Small>
-                </View>
-                <IconButton
-                  name="user-x"
-                  color={colors.faint}
-                  label={`Remove ${u.name}`}
-                  onPress={() => confirmRemove(db, u, mutate)}
-                />
-              </Row>
-              <View style={{ marginTop: space.sm }}>
-                <Chips
-                  label="Access level"
-                  options={['Horse owner', 'Staff'] as const}
-                  value={LEVELS[u.role as 'owner' | 'staff']}
-                  onChange={(v) => setRole(u.id, v === 'Staff' ? 'staff' : 'owner')}
-                />
-                <Small style={{ marginTop: -6 }}>{ACCESS[u.role as 'owner' | 'staff']}</Small>
-              </View>
-            </View>
-          );
-        })}
-      </Card>
-
-      <Section title="Add a person">
-        <Field
-          label="Name"
-          value={person.name}
-          onChangeText={(v) => setPerson({ ...person, name: v })}
-          placeholder="e.g. Amy Green"
-        />
-        <Field
-          label="Email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={person.email}
-          onChangeText={(v) => setPerson({ ...person, email: v })}
-        />
-        <Field
-          label="Phone"
-          keyboardType="phone-pad"
-          value={person.phone}
-          onChangeText={(v) => setPerson({ ...person, phone: v })}
-        />
-        <Chips
-          label="Access level"
-          options={['Horse owner', 'Staff'] as const}
-          value={LEVELS[person.role]}
-          onChange={(v) => setPerson({ ...person, role: v === 'Staff' ? 'staff' : 'owner' })}
-        />
-        <Button
-          icon="user-plus"
-          label="Add person"
-          disabled={!person.name.trim()}
-          onPress={() => {
-            const name = person.name.trim();
-            if (db.users.some((u) => u.name.toLowerCase() === name.toLowerCase())) {
-              setProblem(`${name} is already on the list.`);
-              return;
-            }
-            mutate((d) => {
-              d.users.push({
-                id: uid('u'),
-                name,
-                email: person.email.trim(),
-                phone: person.phone.trim(),
-                role: person.role,
-                setupFee: person.role === 'owner' ? newSetupFee(d) : undefined,
-              });
-            });
-            setPerson({ name: '', email: '', phone: '', role: 'owner' });
-            setProblem('');
-          }}
-        />
-        {!!problem && <Small style={{ color: colors.rose, marginTop: 6 }}>{problem}</Small>}
-        <Small style={{ marginTop: space.sm }}>
-          In this demo, new people appear on the sign-in screen. Real invitations by email arrive with the server.
-        </Small>
-      </Section>
-    </>
-  );
-}
-
-/** Add and remove barns. */
-export function Barns() {
-  const { db, mutate } = useStore();
-  const [barnName, setBarnName] = useState('');
-  const barns = barnsOf(db);
-  return (
-    <>
-      <Section title="Barns">
-        <Card style={{ paddingVertical: 0 }}>
-          {barns.map((b, i) => (
-            <BarnRow key={b} barn={b} last={i === barns.length - 1} />
-          ))}
+      <StaffInvite />
+      <Section title="Horse owners" action={{ label: 'Add by hand', icon: 'user-plus', onPress: () => setAdding(true) }}>
+        <Card style={{ paddingVertical: 4 }}>
+          {owners.map((u, i) => row(u, i === owners.length - 1))}
+          {!owners.length && <Small style={{ paddingVertical: space.lg, textAlign: 'center' }}>Nobody has joined yet.</Small>}
         </Card>
-        <Spacer h={space.sm} />
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Field label="New barn" value={barnName} onChangeText={setBarnName} placeholder="e.g. Top Barn, Mews Stables" />
-          </View>
-          <Button
-            small
-            icon="plus"
-            label="Add"
-            disabled={!barnName.trim() || barns.includes(barnName.trim())}
-            onPress={() => {
-              mutate((d) => {
-                d.yard.barns = [...barnsOf(d), barnName.trim()];
-              });
-              setBarnName('');
-            }}
-          />
-        </Row>
-        <Small>
-          Type how many stables each barn has and tap Set: they're numbered for you (Top 1, Top 2…). Then choose each horse's barn
-          and stable from the drop-downs on its edit screen, or with the move button on the Yard tab.
-        </Small>
       </Section>
+      <Section title="Yard team">
+        <Card style={{ paddingVertical: 4 }}>
+          <ListItem
+            title={me.name}
+            subtitle="You · yard owner"
+            left={<PersonAvatar name={me.name} />}
+            last={!staff.length}
+            onPress={() => router.push('/profile')}
+          />
+          {staff.map((u, i) => row(u, i === staff.length - 1))}
+        </Card>
+      </Section>
+      <Checklist />
+      {adding && <AddPerson onClose={() => setAdding(false)} />}
     </>
   );
 }
 
-/** Turnout fields: add, describe, rest and remove them. Each horse's winter and summer routine is on its own page. */
+/** Things to tick off for each new horse owner. They're ticked on the owner's page, and owners don't see them. */
+function Checklist() {
+  const { db, mutate } = useStore();
+  const items = db.yard.checklist ?? [];
+  return (
+    <Section
+      title="New owner checklist"
+      note="For things like their induction and contract. Tick them off on each owner’s page. Owners don’t see it."
+    >
+      <NameList
+        label=""
+        items={items.map((i) => i.label)}
+        placeholder="e.g. Gate code given"
+        onChange={(labels) =>
+          mutate((d) => {
+            const was = d.yard.checklist ?? [];
+            d.yard.checklist = labels.map((label) => was.find((i) => i.label === label) ?? { id: uid('ck'), label });
+          })
+        }
+        onRename={(from, to) =>
+          mutate((d) => {
+            const i = d.yard.checklist?.find((x) => x.label === from);
+            if (i) i.label = to;
+          })
+        }
+      />
+    </Section>
+  );
+}
+
+/** For someone who won't be joining by themselves yet. If they join later with the same email, it's all waiting for them. */
+function AddPerson({ onClose }: { onClose: () => void }) {
+  const { db, mutate } = useStore();
+  const [person, setPerson] = useState({ name: '', email: '', phone: '', role: 'owner' as 'owner' | 'staff' });
+  const name = person.name.trim();
+  const taken = db.users.some((u) => u.name.toLowerCase() === name.toLowerCase());
+  const add = () => {
+    if (!name || taken) return;
+    mutate((d) => {
+      d.users.push({
+        id: uid('u'),
+        name,
+        email: person.email.trim(),
+        phone: person.phone.trim(),
+        role: person.role,
+        setupFee: person.role === 'owner' ? newSetupFee(d) : undefined,
+      });
+    });
+    onClose();
+    toast(`${name} added`);
+  };
+  return (
+    <Sheet
+      onClose={onClose}
+      title="Add someone by hand"
+      note="Most people are quicker to invite with your code. This is for anyone you’d rather set up yourself."
+      footer={<Button label="Add them" onPress={add} disabled={!name || taken} />}
+    >
+      <Segmented
+        label="What they are"
+        options={[
+          { key: 'owner', label: 'Horse owner' },
+          { key: 'staff', label: 'Yard staff' },
+        ]}
+        value={person.role}
+        onChange={(role) => setPerson({ ...person, role })}
+      />
+      <Field
+        label="Name"
+        value={person.name}
+        onChangeText={(v) => setPerson({ ...person, name: v })}
+        placeholder="e.g. Amy Green"
+        autoCapitalize="words"
+        problem={name && taken ? `${name} is already on the list.` : undefined}
+      />
+      <Field
+        label="Email"
+        optional
+        hint="If they join later with this email, their horses and bills are waiting for them."
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={person.email}
+        onChangeText={(v) => setPerson({ ...person, email: v })}
+      />
+      <Field
+        label="Phone"
+        optional
+        keyboardType="phone-pad"
+        value={person.phone}
+        onChangeText={(v) => setPerson({ ...person, phone: v })}
+      />
+    </Sheet>
+  );
+}
+
+/** Turnout fields: add, describe, rest and remove them. Which horses are in each is on the Yard tab. */
 function Turnout() {
   const { db, mutate } = useStore();
-  const [name, setName] = useState('');
   const setField = (id: string, patch: Partial<(typeof db.paddocks)[number]>) =>
     mutate((d) => {
       const x = d.paddocks.find((y) => y.id === id);
       if (x) Object.assign(x, patch);
     });
+  const [name, setName] = useState('');
+  const add = () => {
+    if (!name.trim()) return;
+    mutate((d) => {
+      d.paddocks.push({ id: uid('p'), name: name.trim(), notes: '', resting: false });
+    });
+    toast(`${name.trim()} added`);
+    setName('');
+  };
   return (
-    <>
-      <Small style={{ marginBottom: space.md }}>
-        Your turnout fields. Put a horse in a field from its page; owners and you both set its winter and summer turnout.
-      </Small>
+    <Section title="Fields" note="Move horses between fields on the Yard tab.">
       {db.paddocks.map((p) => {
-        const horses = db.horses.filter((h) => h.paddockId === p.id);
+        const horses = db.horses.filter((h) => h.paddockId === p.id).map((h) => h.name);
         return (
           <Card key={p.id} style={{ marginBottom: space.md }}>
-            <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: colors.ink, flex: 1 }}>{p.name}</Text>
-              <Pill
-                tone={p.resting ? 'saddle' : 'moss'}
-                label={p.resting ? 'Resting' : `${horses.length} ${horses.length === 1 ? 'horse' : 'horses'}`}
-              />
-              <IconButton
-                name="trash-2"
-                color={colors.faint}
-                onPress={() =>
-                  confirm(
-                    horses.length
-                      ? `Remove ${p.name}? ${horses.map((h) => h.name).join(', ')} will need a new field.`
-                      : `Remove ${p.name}?`,
-                    () =>
-                      mutate((d) => {
-                        d.paddocks = d.paddocks.filter((x) => x.id !== p.id);
-                        for (const h of d.horses) if (h.paddockId === p.id) h.paddockId = undefined;
-                      }),
-                    'Remove field',
-                  )
-                }
+            <Row style={{ alignItems: 'flex-start', marginBottom: space.md }}>
+              <View style={{ flex: 1 }}>
+                <Strong style={{ fontSize: 16 }}>{p.name}</Strong>
+                <Small>{horses.length ? horses.join(', ') : p.resting ? 'Resting' : 'Empty'}</Small>
+              </View>
+              <MoreMenu
+                title={p.name}
+                label={`More for ${p.name}`}
+                items={[
+                  {
+                    icon: 'trash-2',
+                    label: 'Remove field',
+                    danger: true,
+                    onPress: () =>
+                      confirm(
+                        horses.length ? `Remove ${p.name}? ${horses.join(', ')} will need a new field.` : `Remove ${p.name}?`,
+                        () =>
+                          mutate((d) => {
+                            d.paddocks = d.paddocks.filter((x) => x.id !== p.id);
+                            for (const h of d.horses) if (h.paddockId === p.id) h.paddockId = undefined;
+                          }),
+                        'Remove field',
+                      ),
+                  },
+                ]}
               />
             </Row>
-            <Field
+            <SavingField
               label="Notes"
+              optional
               value={p.notes}
-              onChangeText={(v) => setField(p.id, { notes: v })}
+              onSave={(v) => setField(p.id, { notes: v })}
               placeholder="e.g. Geldings, electric fence"
             />
-            <Toggle label="Resting" value={p.resting} onChange={(v) => setField(p.id, { resting: v })} />
+            <View style={{ marginBottom: -space.md }}>
+              <Toggle label="Resting" value={p.resting} onChange={(v) => setField(p.id, { resting: v })} />
+            </View>
           </Card>
         );
       })}
-      <Row>
+      <Row gap={10} style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
-          <Field label="New field" value={name} onChangeText={setName} placeholder="e.g. Bottom paddock" />
+          <Field
+            label=""
+            accessibilityLabel="New field"
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={add}
+            placeholder="e.g. Bottom paddock"
+          />
         </View>
-        <Button
-          small
-          label="Add"
-          icon="plus"
-          disabled={!name.trim()}
-          onPress={() => {
-            mutate((d) => {
-              d.paddocks.push({ id: uid('p'), name: name.trim(), notes: '', resting: false });
-            });
-            setName('');
-          }}
-        />
+        <Button variant="secondary" label="Add field" onPress={add} disabled={!name.trim()} style={{ paddingHorizontal: 20 }} />
       </Row>
-    </>
+    </Section>
   );
 }
 
 /** Who teaches, where, and the price. */
 function Lessons() {
   const { db, mutate } = useStore();
-  const [instructor, setInstructor] = useState(db.yard.instructor);
   return (
     <>
-      <Field
+      <SavingField
         label="Instructor"
-        value={instructor}
-        onChangeText={setInstructor}
-        onBlur={() =>
+        value={db.yard.instructor}
+        required
+        onSave={(v) =>
           mutate((d) => {
-            d.yard.instructor = instructor.trim() || d.yard.instructor;
+            d.yard.instructor = v;
           })
         }
       />
-      <Chips
-        label="Lessons are held in"
-        options={db.yard.arenas}
-        value={db.yard.lessonArena}
-        onChange={(a) =>
-          mutate((d) => {
-            d.yard.lessonArena = a;
-          })
-        }
-      />
+      {db.yard.arenas.length > 0 && (
+        <Select
+          label="Lessons are held in"
+          options={db.yard.arenas}
+          value={db.yard.lessonArena || undefined}
+          onChange={(a) =>
+            mutate((d) => {
+              d.yard.lessonArena = a;
+            })
+          }
+        />
+      )}
       <LessonPrice />
       <Button variant="secondary" icon="calendar" label="Offer lesson times" onPress={() => router.push('/lessons')} />
-    </>
-  );
-}
-
-/** The yard owner's settings, in tabs. */
-function YardSettings() {
-  const { db } = useStore();
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const tabs = SETTINGS_TABS.filter((t) => (t === 'Lessons' ? on(db, 'lessons') : true));
-  const [tab, setTab] = useState<Tab>(tabs.find((t) => t === params.tab) ?? 'About');
-  return (
-    <>
-      <Stack.Screen options={{ title: 'Yard settings' }} />
-      <Screen>
-        <SettingsMenu tab={tab} onTab={setTab} tabs={tabs} />
-        {tab === 'About' && (
-          <>
-            <About />
-            <Branding />
-          </>
-        )}
-        {tab === 'Livery Types' && (
-          <>
-            <Small style={{ marginBottom: space.md }}>
-              Monthly price for each livery type. The yard owner sets each horse's livery on its page. Changes save as you type.
-            </Small>
-            <LiveryPrices />
-          </>
-        )}
-        {tab === 'Users' && <Users />}
-        {tab === 'Barns' && <Barns />}
-        {tab === 'Turnout' && <Turnout />}
-        {tab === 'Lessons' && <Lessons />}
-        {tab === 'Services' && (
-          <>
-            <Small style={{ marginBottom: space.md }}>
-              Extras you charge for. They fill in invoices with one tap; ones marked “owners can request” appear for owners.
-            </Small>
-            <ServicePrices />
-          </>
-        )}
-        {tab === 'Notifications' && <QuietHours />}
-        {tab === 'Subscription' && <Subscription />}
-        {tab === 'Support' && (
-          <>
-            <Support />
-            <Spacer h={space.md} />
-            <Button variant="secondary" icon="help-circle" label="How to use & FAQs" onPress={() => router.push('/help')} />
-          </>
-        )}
-        {tab === 'Your data' && <RemoveYard />}
-        <Spacer h={space.xl} />
-      </Screen>
     </>
   );
 }

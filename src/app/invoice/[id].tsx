@@ -247,7 +247,7 @@ function InvoiceDetail() {
             </View>
           )}
           {isYard && !hasBank && !pay.cardLink && (
-            <Pressable onPress={() => router.push('/yard-settings')} style={{ marginTop: space.md }} accessibilityRole="button">
+            <Pressable onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Payments' } })} style={{ marginTop: space.md }} accessibilityRole="button">
               <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>
                 Add your bank details in Settings to show them on every invoice
               </Small>

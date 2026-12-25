@@ -25,6 +25,16 @@ export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
   if (service) service.status = done ? 'Done' : 'Confirmed';
 }
 
+/** The yard couldn't do an owner request (care or extra service): the owner is told, and a service is never billed. */
+export function setRequestNotDone(d: DB, id: string, by: string) {
+  const care = d.careRequests.find((r) => r.id === id);
+  if (!care) return answerService(d, id, false);
+  care.status = 'Not done';
+  care.handledBy = by;
+  care.handledAt = new Date().toISOString();
+  notifyRequestOutcome(d, care);
+}
+
 /** Owner requests stay pending until the yard owner or staff accept them. Pending, in the owner's words. */
 export function requestStatusForOwner(status: string): string {
   return status === 'Sent' || status === 'Requested' ? 'Pending' : status === 'Confirmed' ? 'Accepted' : status;
@@ -84,9 +94,12 @@ export type RequestItem = {
   where?: string;
   id: string;
   date: string;
+  horseId: string;
   horse: string;
   owner: string;
   what: string;
+  /** What an extra service costs. */
+  price?: number;
   done: boolean;
   notDone: boolean;
   /** Not yet accepted by the yard owner or staff. */
@@ -110,6 +123,11 @@ export function requestsOn(db: DB, date: string): RequestItem[] {
   return requestItems(db, (r) => r.date === date).sort((a, b) => (a.horse < b.horse ? -1 : 1));
 }
 
+/** Every request still waiting on the yard, whenever it's for. */
+export function openRequests(db: DB): RequestItem[] {
+  return requestItems(db, (r) => !['Done', 'Not done', 'Cancelled'].includes(r.status));
+}
+
 /** Every request marked done, newest day first: the yard's list of what's been done. */
 export function doneRequests(db: DB): RequestItem[] {
   return requestItems(db, (r) => r.status === 'Done').sort((a, b) =>
@@ -117,12 +135,19 @@ export function doneRequests(db: DB): RequestItem[] {
   );
 }
 
-function requestItems(db: DB, keep: (r: { date: string; status: string }) => boolean): RequestItem[] {
+/** Requests on these ids, whichever kind they are, in the order asked for. */
+export function requestsById(db: DB, ids: string[]): RequestItem[] {
+  const items = requestItems(db, (r) => ids.includes(r.id));
+  return ids.flatMap((id) => items.find((i) => i.id === id) ?? []);
+}
+
+function requestItems(db: DB, keep: (r: { id: string; date: string; status: string }) => boolean): RequestItem[] {
   const horse = (id: string) => db.horses.find((h) => h.id === id)?.name ?? 'Horse';
   const owner = (id: string) => db.users.find((u) => u.id === id)?.name ?? 'Owner';
   const care: RequestItem[] = (on(db, 'requests') ? db.careRequests : []).filter(keep).map((r) => ({
     id: r.id,
     date: r.date,
+    horseId: r.horseId,
     horse: horse(r.horseId),
     where: horseWhere(db, r.horseId),
     owner: owner(r.ownerId),
@@ -140,6 +165,8 @@ function requestItems(db: DB, keep: (r: { date: string; status: string }) => boo
     id: r.id,
     date: r.date,
     invoiced: r.invoiced,
+    price: (db.services.find((s) => s.id === r.serviceId)?.price ?? 0) * (r.quantity ?? 1),
+    horseId: r.horseId,
     horse: horse(r.horseId),
     where: horseWhere(db, r.horseId),
     owner: owner(r.ownerId),

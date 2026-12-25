@@ -1,7 +1,53 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
+
+import type { Role } from './types';
+import { homeFor } from './util';
 
 /** Close the current screen; if it was opened directly (e.g. a web link), go home instead. */
 export function goBack() {
   if (router.canGoBack()) router.back();
   else router.replace('/');
+}
+
+/** Which tab each page belongs under, so the menu shows where you are and Back always has somewhere sensible to go. */
+const SECTION: Record<string, string> = {
+  horse: 'horses',
+  client: 'yard',
+  thread: 'messages',
+  group: 'messages',
+  broadcast: 'messages',
+  event: 'diary',
+  lessons: 'diary',
+  booking: 'diary',
+  'yard-visit': 'diary',
+  invoice: 'billing',
+  accounts: 'billing',
+  'yard-settings': 'yard',
+  pricing: 'yard',
+  features: 'yard',
+  noticeboard: 'index',
+  notice: 'index',
+  attention: 'index',
+  requests: 'index',
+  request: 'index',
+  notifications: 'index',
+  reports: 'index',
+  visit: 'diary',
+  'care-request': 'index',
+  'service-request': 'index',
+};
+
+/** The tab a page sits under for this person ('index' is their home tab), or undefined for pages of their own. */
+export function sectionOf(route: string, role: Role): string | undefined {
+  const s = SECTION[route.split('/')[0]];
+  // Horse owners have an account where the yard has billing, and no Yard tab.
+  if (role === 'owner') return s === 'billing' ? 'account' : s === 'yard' ? undefined : s;
+  return s;
+}
+
+/** The page above this one, for Back on a page opened straight from a link or a notification. */
+export function upFrom(route: string, role: Role): Href {
+  const section = sectionOf(route, role);
+  const home = homeFor(role);
+  return (section && section !== 'index' ? `${home}/${section}` : home) as Href;
 }

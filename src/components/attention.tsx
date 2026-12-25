@@ -1,27 +1,19 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, Card, Empty, ListItem, Pill, Row, Small, confirm } from '@/components/ui';
 import { on } from '@/data/features';
-import { notifyRequestOutcome, overdueVaccinations } from '@/data/notify';
-import { acceptRequest, answerBooster, answerPaymentClaim, answerService, cancelRequest } from '@/data/requests';
-import { CancelRequest } from '@/components/CancelRequest';
+import { overdueVaccinations } from '@/data/notify';
+import { answerBooster, answerPaymentClaim, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
-import type { CareRequest, DB, Role } from '@/data/types';
-import {
-  addDays,
-  careLabel,
-  formatDate,
-  horseWhere,
-  invoiceOutstanding,
-  money,
-  personName,
-  relativeDay,
-  today,
-  withQty,
-} from '@/data/util';
-import { colors, fonts, space } from '@/theme';
+import type { DB, Role } from '@/data/types';
+import { addDays, formatDate, invoiceOutstanding, money, personName, relativeDay, today } from '@/data/util';
+import { colors, space } from '@/theme';
+
+import { type Press, eased } from './press';
+import { HorseJobs, RequestRow } from './requests';
+import { toast } from './Toast';
+import { Button, Card, Empty, Heading, Pill, Row, Section, Small, Strong, confirm } from './ui';
 
 /** Everything waiting on the yard: owner requests, overdue vaccinations, service requests and payments to confirm. */
 export function attentionFor(db: DB, role: Role) {
@@ -42,270 +34,201 @@ export function attentionFor(db: DB, role: Role) {
   return { asks, overdue, services, payments, count: asks.length + overdue.length + services.length + payments.length };
 }
 
-/** The full needs-attention list, with Done / Not done on owner requests. */
+/** What the count is made of: "3 new requests · 2 to do · 1 booster overdue". */
+export function attentionSummary(db: DB, role: Role): string {
+  const { asks, overdue, services, payments } = attentionFor(db, role);
+  const fresh = asks.filter((r) => r.status === 'Sent').length + services.filter((r) => r.status === 'Requested').length;
+  const accepted = asks.length + services.length - fresh;
+  return [
+    fresh && `${fresh} new request${fresh === 1 ? '' : 's'}`,
+    accepted && `${accepted} to do`,
+    overdue.length && `${overdue.length} booster${overdue.length === 1 ? '' : 's'} overdue`,
+    payments.length && `${payments.length} payment${payments.length === 1 ? '' : 's'} to check`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The full needs-attention list. */
 export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
   const { db, mutate } = useStore();
   const me = useMe();
-  const staff = me.role === 'staff';
   const { asks, overdue, services, payments, count } = attentionFor(db, me.role);
 
-  const answer = (r: CareRequest, status: 'Done' | 'Not done') =>
-    mutate((d) => {
-      const x = d.careRequests.find((y) => y.id === r.id);
-      if (!x) return;
-      x.status = status;
-      x.handledBy = me.id;
-      x.handledAt = new Date().toISOString();
-      notifyRequestOutcome(d, x);
-    });
-
-  if (!count) return <Empty icon="check-circle" text="Nothing needs attention. All clear." />;
+  if (!count) return <Empty icon="check-circle" title="All clear" text="Nothing needs attention right now." />;
 
   // 'horse': horse by horse, each horse's things in date order, horses in the order of their soonest item.
   // 'day' (the To do view): day by day (overdue first, then today, tomorrow, and on), and within each day horse by horse.
-  const entries: { horseId: string; date: string; node: React.ReactNode }[] = [];
-
-  asks.forEach((r) => {
-    entries.push({
-      horseId: r.horseId,
-      date: r.date,
-      node: (() => {
-        const h = db.horses.find((x) => x.id === r.horseId);
-        const o = db.users.find((u) => u.id === r.ownerId);
-        const first = o?.name.split(' ')[0] ?? 'the owner';
-        return (
-          <Card key={r.id} style={{ marginBottom: space.sm }}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{relativeDay(r.date)}</Text>
-                <Text style={{ fontFamily: fonts.sans, fontSize: 14, color: colors.ink, marginTop: 2 }}>{careLabel(r)}</Text>
-                {!!horseWhere(db, r.horseId) && <Small>{horseWhere(db, r.horseId)}</Small>}
-                <Small>From {o?.name ?? 'owner'}</Small>
-              </View>
-              <Pill tone="saddle" label={r.status === 'Sent' ? 'New request' : 'Accepted'} />
-            </Row>
-            <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-              {r.status === 'Sent' ? (
-                <Button small icon="thumbs-up" label="Accept" onPress={() => mutate((d) => acceptRequest(d, r.id, me.id))} />
-              ) : (
-                <Button small icon="check" label="Done" onPress={() => answer(r, 'Done')} />
-              )}
-              <Button
-                small
-                variant="secondary"
-                icon="x"
-                label="Not done"
-                onPress={() => confirm(`Let ${first} know this wasn't done?`, () => answer(r, 'Not done'), 'Not done')}
-              />
-              <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
-            </Row>
-          </Card>
-        );
-      })(),
-    });
-  });
-
-  overdue.forEach(({ horse, v, days }) => {
-    entries.push({
-      horseId: horse.id,
-      date: v.nextDue ?? '',
-      node: (() => {
-        const owner = db.users.find((u) => u.id === horse.ownerId);
-        return (
-          <Item
-            key={`${horse.id}-${v.id}`}
-            title={v.type}
-            lines={[
-              `Overdue ${-days} day${days === -1 ? '' : 's'} (due ${formatDate(v.nextDue!)})`,
-              `${owner?.name.split(' ')[0] ?? 'Owner'} reminded daily`,
-            ]}
-            pill={<Pill tone="rose" label="Booster" />}
+  type Entry = { key: string; horseId: string; date: string; node: (day: boolean) => React.ReactNode };
+  const entries: Entry[] = [
+    ...requestsById(
+      db,
+      [...asks, ...services].map((r) => r.id),
+    ).map((item) => ({
+      key: item.id,
+      horseId: item.horseId,
+      date: item.date,
+      node: (day: boolean) => <RequestRow item={item} showDay={day || item.date < today()} showPrice={me.role === 'yard'} />,
+    })),
+    ...overdue.map(({ horse, v, days }) => {
+      const first = db.users.find((u) => u.id === horse.ownerId)?.name.split(' ')[0] ?? 'The owner';
+      return {
+        key: `${horse.id}-${v.id}`,
+        horseId: horse.id,
+        date: v.nextDue ?? '',
+        node: () => (
+          <Job
+            title={`${v.type} booster`}
+            text={`Was due ${formatDate(v.nextDue!)}, ${-days} day${days === -1 ? '' : 's'} ago. ${first} is reminded daily.`}
+            pill={<Pill tone="rose" label="Overdue" />}
             onOpen={() => router.push(`/horse/${horse.id}`)}
-            onDone={() =>
+            yes="Given today"
+            onYes={() =>
               confirm(
                 `Record ${horse.name}'s ${v.type.toLowerCase()} booster as given today?`,
-                () => mutate((d) => answerBooster(d, horse.id, v.id, true)),
+                () => {
+                  mutate((d) => answerBooster(d, horse.id, v.id, true));
+                  toast(`Recorded for ${horse.name}`);
+                },
                 'Given today',
               )
             }
-            onNotDone={() =>
+            no="Not yet"
+            onNo={() =>
               confirm(
-                `Not done yet? This comes off the list for a week. ${owner?.name.split(' ')[0] ?? 'The owner'} still gets daily reminders.`,
-                () => mutate((d) => answerBooster(d, horse.id, v.id, false)),
-                'Not done',
+                `Not done yet? This comes off the list for a week. ${first} still gets daily reminders.`,
+                () => {
+                  mutate((d) => answerBooster(d, horse.id, v.id, false));
+                  toast('Back on the list in a week');
+                },
+                'Not yet',
               )
             }
           />
-        );
-      })(),
-    });
-  });
-
-  services.forEach((r) => {
-    entries.push({
-      horseId: r.horseId,
-      date: r.date,
-      node: (() => {
-        const s = db.services.find((x) => x.id === r.serviceId);
-        const o = db.users.find((u) => u.id === r.ownerId);
-        return (
-          <Item
-            key={r.id}
-            onAccept={r.status === 'Requested' ? () => mutate((d) => acceptRequest(d, r.id, me.id)) : undefined}
-            title={`${withQty(s?.name ?? '', r.quantity)} · ${relativeDay(r.date)}`}
-            lines={[
-              `Requested for ${formatDate(r.date)}${r.notes ? ` — ${r.notes}` : ''}`,
-              horseWhere(db, r.horseId) ?? '',
-              o ? `From ${o.name}` : '',
-              s
-                ? `${money(s.price * (r.quantity ?? 1))}: goes on ${o?.name.split(' ')[0] ?? 'their'}’s next invoice once accepted or done`
-                : '',
-            ]}
-            pill={<Pill tone="saddle" label={r.status === 'Requested' ? 'Service' : 'Accepted'} />}
-            onOpen={() => router.push(`/request?id=${r.id}`)}
-            onDone={() => mutate((d) => answerService(d, r.id, true))}
-            onNotDone={() =>
-              confirm(
-                `Let ${o?.name.split(' ')[0] ?? 'the owner'} know this wasn't done? They won't be charged for it.`,
-                () => mutate((d) => answerService(d, r.id, false)),
-                'Not done',
-              )
-            }
-          >
-            <CancelRequest onCancel={(reason) => mutate((d) => cancelRequest(d, r.id, reason, me.id))} />
-          </Item>
-        );
-      })(),
-    });
-  });
+        ),
+      };
+    }),
+  ];
 
   const now = today();
   const dayOf = (date: string) => (date < now ? '' : date); // '' sorts first: overdue
   const days = [...new Set(entries.map((e) => dayOf(e.date)))].sort();
   const horseName = (id: string) => db.horses.find((h) => h.id === id)?.name ?? 'Horse';
-  const dayLabel = (day: string) => (day === '' ? 'Overdue' : relativeDay(day));
 
   const soonest = new Map<string, string>();
   for (const e of entries) if (!soonest.has(e.horseId) || e.date < soonest.get(e.horseId)!) soonest.set(e.horseId, e.date);
   const byHorse = [...soonest.keys()].sort(
     (a, b) => soonest.get(a)!.localeCompare(soonest.get(b)!) || horseName(a).localeCompare(horseName(b)),
   );
-  const horseBlock = (id: string, list: typeof entries) => {
-    const mine = list.filter((e) => e.horseId === id).sort((a, b) => a.date.localeCompare(b.date));
-    return (
-      <View key={id} style={{ marginBottom: space.sm }}>
-        <Row style={{ justifyContent: 'space-between', marginBottom: space.xs }}>
-          <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest }}>{horseName(id)}</Text>
-          {mine.length > 1 && <Small>{mine.length} things</Small>}
-        </Row>
-        {mine.map((e, i) => (
-          <React.Fragment key={i}>{e.node}</React.Fragment>
+  const horseBlock = (id: string, list: Entry[], showDay: boolean) => (
+    <HorseJobs key={id} db={db} horseId={id}>
+      {list
+        .filter((e) => e.horseId === id)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((e) => (
+          <React.Fragment key={e.key}>{e.node(showDay)}</React.Fragment>
         ))}
-      </View>
-    );
-  };
+    </HorseJobs>
+  );
 
   return (
     <>
-      {by === 'horse' && byHorse.map((id) => horseBlock(id, entries))}
+      {by === 'horse' && byHorse.map((id) => horseBlock(id, entries, true))}
       {by === 'day' &&
         days.map((day) => {
           const onDay = entries.filter((e) => dayOf(e.date) === day);
           const horseIds = [...new Set(onDay.map((e) => e.horseId))].sort((a, b) => horseName(a).localeCompare(horseName(b)));
           return (
             <View key={day || 'overdue'} style={{ marginBottom: space.md }}>
-              <Text
-                accessibilityRole="header"
-                style={{
-                  fontFamily: fonts.sansBold,
-                  fontSize: 11,
-                  letterSpacing: 1.4,
-                  color: day === '' ? colors.rose : colors.saddle,
-                  marginBottom: space.sm,
-                }}
-              >
-                {dayLabel(day).toUpperCase()}
-              </Text>
-              {horseIds.map((id) => horseBlock(id, onDay))}
+              <Row gap={8} style={{ marginBottom: 10, alignItems: 'baseline' }}>
+                <Heading style={{ color: day === '' ? colors.rose : colors.ink }}>
+                  {day === '' ? 'Overdue' : relativeDay(day)}
+                </Heading>
+                {day !== '' && relativeDay(day) !== formatDate(day) && <Small>{formatDate(day)}</Small>}
+              </Row>
+              {horseIds.map((id) => horseBlock(id, onDay, false))}
             </View>
           );
         })}
 
       {payments.length > 0 && (
-        <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.forest, marginBottom: space.xs }}>Payments</Text>
+        <Section title="Payments to check" note="They’ve said they’ve paid. Has it arrived?" style={{ marginTop: space.md }}>
+          {payments.map((inv) => {
+            const name = personName(db, inv.ownerId);
+            const first = name.split(' ')[0];
+            const amount = money(invoiceOutstanding(db, inv));
+            return (
+              <Card key={inv.id} style={{ marginBottom: space.md }}>
+                <Job
+                  title={`${name} · ${amount}`}
+                  text={`${inv.number} · by ${inv.paidClaim!.method.toLowerCase()} on ${formatDate(inv.paidClaim!.at)}`}
+                  onOpen={() => router.push(`/invoice/${inv.id}`)}
+                  yes="It’s arrived"
+                  onYes={() => {
+                    mutate((d) => answerPaymentClaim(d, inv.id, true));
+                    toast(`${amount} recorded for ${first}`);
+                  }}
+                  no="Not yet"
+                  onNo={() =>
+                    confirm(
+                      `Tell ${first} the payment hasn't arrived yet?`,
+                      () => {
+                        mutate((d) => answerPaymentClaim(d, inv.id, false));
+                        toast(`${first} has been told`);
+                      },
+                      'Not received',
+                    )
+                  }
+                />
+              </Card>
+            );
+          })}
+        </Section>
       )}
-      {payments.map((inv) => {
-        const o = db.users.find((u) => u.id === inv.ownerId);
-        const name = o?.name ?? personName(db, inv.ownerId);
-        return (
-          <Item
-            key={inv.id}
-            title={`${name} · ${inv.number}`}
-            lines={[
-              `Says they paid ${money(invoiceOutstanding(db, inv))} by ${inv.paidClaim!.method.toLowerCase()} on ${formatDate(inv.paidClaim!.at)}`,
-            ]}
-            pill={<Pill tone="moss" label="Payment" />}
-            onOpen={() => router.push(`/invoice/${inv.id}`)}
-            doneLabel="Received"
-            onDone={() => mutate((d) => answerPaymentClaim(d, inv.id, true))}
-            onNotDone={() =>
-              confirm(
-                `Tell ${name.split(' ')[0]} the payment hasn't arrived yet?`,
-                () => mutate((d) => answerPaymentClaim(d, inv.id, false)),
-                'Not received',
-              )
-            }
-            notDoneLabel="Not received"
-          />
-        );
-      })}
     </>
   );
 }
 
-/** One needs-attention item: what it is, a tap to open it, and Done / Not done. */
-function Item({
+/** Something else to answer: what it is (tap to open it) and two buttons. */
+function Job({
   title,
-  lines,
+  text,
   pill,
   onOpen,
-  onDone,
-  onNotDone,
-  onAccept,
-  doneLabel = 'Done',
-  notDoneLabel = 'Not done',
-  children,
+  yes,
+  onYes,
+  no,
+  onNo,
 }: {
   title: string;
-  lines: string[];
-  pill: React.ReactNode;
+  text: string;
+  pill?: React.ReactNode;
   onOpen: () => void;
-  onDone: () => void;
-  onNotDone: () => void;
-  /** Shown first, for a new request still to accept. */
-  onAccept?: () => void;
-  doneLabel?: string;
-  notDoneLabel?: string;
-  /** More buttons, after Done / Not done. */
-  children?: React.ReactNode;
+  yes: string;
+  onYes: () => void;
+  no: string;
+  onNo: () => void;
 }) {
+  const fill = { flex: 1, paddingHorizontal: space.sm };
   return (
-    <Card onPress={onOpen} style={{ marginBottom: space.sm }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{title}</Text>
-          {lines.filter(Boolean).map((l) => (
-            <Small key={l}>{l}</Small>
-          ))}
-        </View>
-        {pill}
+    <View>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="link"
+        style={({ pressed, hovered }: Press) => [eased, (pressed || hovered) && { opacity: 0.7 }]}
+      >
+        <Row style={{ alignItems: 'flex-start' }} gap={space.md}>
+          <View style={{ flex: 1 }}>
+            <Strong>{title}</Strong>
+            <Small>{text}</Small>
+          </View>
+          {pill}
+        </Row>
+      </Pressable>
+      <Row style={{ marginTop: 10 }}>
+        <Button small icon="check" label={yes} onPress={onYes} style={fill} />
+        <Button small variant="secondary" label={no} onPress={onNo} style={fill} />
       </Row>
-      <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-        {onAccept && <Button small icon="thumbs-up" label="Accept" onPress={onAccept} />}
-        <Button small variant={onAccept ? 'secondary' : 'primary'} icon="check" label={doneLabel} onPress={onDone} />
-        <Button small variant="secondary" icon="x" label={notDoneLabel} onPress={onNotDone} />
-        {children}
-      </Row>
-    </Card>
+    </View>
   );
 }
