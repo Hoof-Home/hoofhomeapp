@@ -24,6 +24,7 @@ import {
   Strong,
   level,
 } from '@/components/ui';
+import { useBarColour, usePageTitle } from '@/components/usePageTitle';
 import { useWide } from '@/components/useWide';
 import { DEMO_PASSWORD } from '@/data/auth';
 import { priceWords } from '@/data/plan';
@@ -82,6 +83,8 @@ export default function Welcome() {
   const wide = useWide();
   const { width } = useWindowDimensions();
   const look = useLookRound();
+  usePageTitle('The app for livery yards');
+  useBarColour(colors.forest);
   if (me) return <Redirect href={homeFor(me.role)} />;
   if (account) return <Redirect href="/join" />;
 
@@ -139,7 +142,7 @@ export default function Welcome() {
                     color: colors.cream,
                     opacity: 0.86,
                     marginTop: 16,
-                    maxWidth: 470,
+                    maxWidth: 510,
                   }}
                 >
                   Horse care, requests, the diary, messages and livery bills, shared by you, your team and your horse owners.

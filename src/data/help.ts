@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import type { Role } from './types';
 
 /**
@@ -20,7 +22,19 @@ export const ISSUE_TYPES = [
   'Something else',
 ];
 
-export type Faq = { q: string; a: string; for?: Role[] };
+export type Faq = {
+  q: string;
+  a: string;
+  for?: Role[];
+  /** Only makes sense in a browser. */
+  web?: boolean;
+};
+
+const HOME_SCREEN: Faq = {
+  q: 'Can I have it on my phone like an app?',
+  a: 'Yes. Tap the settings button, then “Keep it on your home screen”. It gets its own icon and opens full screen, with nothing to download from an app store.',
+  web: true,
+};
 
 /**
  * FAQs for yard owners and staff. Leave out `for` to show a question to both; `for: ['yard']` shows it to yard
@@ -66,7 +80,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Where do I enter a promo code?',
-    a: 'Yard settings → Subscription → Promo code. It also takes the referral code of a yard that told you about us.',
+    a: 'Yard settings → Subscription → “Enter a code”. It also takes the referral code of a yard that told you about us.',
     for: ['yard'],
   },
   {
@@ -98,6 +112,7 @@ export const YARD_FAQS: Faq[] = [
     a: 'Yes. Yard settings → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
     for: ['yard'],
   },
+  HOME_SCREEN,
   {
     q: 'Can I stop notifications at night?',
     a: 'Yes. Tap the settings button, then turn on Quiet hours. Pick the times and nothing pops up or buzzes in between. It all still waits in your notifications.',
@@ -146,6 +161,7 @@ export const OWNER_FAQS: Faq[] = [
     q: 'How do I book a lesson?',
     a: 'Tap “Book a lesson” on Home or in your Diary. Pick a day, tap Book beside a free time, choose flat or jumping, and that’s it. It’s added to your next invoice.',
   },
+  HOME_SCREEN,
   {
     q: 'Who is my horse’s emergency contact?',
     a: 'You are. If the yard can’t reach you, they’ll call your next of kin: add them in Settings.',
@@ -166,7 +182,9 @@ export const OWNER_FAQS: Faq[] = [
 
 /** The FAQs for one kind of user. */
 export const faqsFor = (role: Role): Faq[] =>
-  (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter((f) => !f.for || f.for.includes(role));
+  (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter(
+    (f) => (!f.for || f.for.includes(role)) && (!f.web || Platform.OS === 'web'),
+  );
 
 export type Tip = { title: string; body: string };
 
@@ -260,7 +278,10 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
       title: 'Lessons',
       body: 'Pick a day and tap “Add times” to put lessons up. Owners are told and book themselves in, or tap “Book in” to do it for them.',
     },
-    owner: { title: 'Book a lesson', body: 'Pick a day, then tap Book beside a free time. The number on a day is how many are free.' },
+    owner: {
+      title: 'Book a lesson',
+      body: 'Pick a day, then tap Book beside a free time. The number on a day is how many are free.',
+    },
   },
 };
 

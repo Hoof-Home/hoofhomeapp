@@ -1,36 +1,39 @@
-import { Montserrat_400Regular, Montserrat_500Medium, Montserrat_600SemiBold } from '@expo-google-fonts/montserrat';
-import { PlayfairDisplay_400Regular_Italic, PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display';
+import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { type ErrorBoundaryProps, Stack } from 'expo-router';
 
 import { AppHeader } from '@/components/AppHeader';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomBar } from '@/components/BottomBar';
 import { CookieBanner } from '@/components/CookieBanner';
+// Loaded with the app, not a page: the browser offers this once, soon after opening.
+import '@/components/HomeScreen';
 import { NotificationHost } from '@/components/NotificationHost';
 import { SaveProblem } from '@/components/SaveProblem';
 import { SideBar } from '@/components/SideBar';
+import { Starting } from '@/components/Starting';
 import { ToastHost } from '@/components/Toast';
 import { TourBar } from '@/components/TourBar';
 import { ConfirmHost } from '@/components/ui';
 import { useWide } from '@/components/useWide';
+import { WentWrong } from '@/components/WentWrong';
 import { StoreProvider, useStore } from '@/data/store';
 import { colors, fonts } from '@/theme';
 
+/** If a page breaks, it says so in its place and the menu keeps working. */
+export const unstable_settings = { screenErrorBoundary: WentWrong };
+
+/** If anything round the pages breaks, the same message fills the screen. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <WentWrong {...props} />;
+}
+
 function Gate({ children }: { children: React.ReactNode }) {
   const { ready } = useStore();
-  if (!ready) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 22, backgroundColor: colors.linen }}>
-        <Image source={require('../../assets/mark-forest.png')} style={{ width: 64, height: 64 }} resizeMode="contain" />
-        <ActivityIndicator color={colors.forest} />
-      </View>
-    );
-  }
-  return <>{children}</>;
+  return ready ? <>{children}</> : <Starting />;
 }
 
 /** The pages, with the menu along the bottom on a phone and down the side where there's room. */
@@ -53,14 +56,17 @@ function Shell() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({
-    Montserrat_400Regular,
-    Montserrat_500Medium,
-    Montserrat_600SemiBold,
-    PlayfairDisplay_500Medium,
-    PlayfairDisplay_400Regular_Italic,
+  const [loaded, failed] = useFonts({
+    Montserrat_400Regular: require('../../assets/fonts/Montserrat_400Regular.ttf'),
+    Montserrat_500Medium: require('../../assets/fonts/Montserrat_500Medium.ttf'),
+    Montserrat_600SemiBold: require('../../assets/fonts/Montserrat_600SemiBold.ttf'),
+    HoofHomeSerif_500Medium: require('../../assets/fonts/HoofHomeSerif_500Medium.ttf'),
+    HoofHomeSerif_400Regular_Italic: require('../../assets/fonts/HoofHomeSerif_400Regular_Italic.ttf'),
+    // The icons too, so they don't pop in after the words.
+    ...Feather.font,
   });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.linen }} />;
+  // If the letters can't be fetched, the phone's own will do.
+  if (!loaded && !failed) return <Starting />;
 
   return (
     <SafeAreaProvider>

@@ -71,9 +71,10 @@ export function applyBrand(hex?: string) {
   colors.moss = mix(hex, '#F8F1E7', 0.86);
 }
 
+/** The files are in assets/fonts: Montserrat and Playfair Display, cut down to the letters the app needs. */
 export const fonts = {
-  serif: 'PlayfairDisplay_500Medium', // display headings (secondary typeface)
-  serifItalic: 'PlayfairDisplay_400Regular_Italic',
+  serif: 'HoofHomeSerif_500Medium', // display headings (secondary typeface)
+  serifItalic: 'HoofHomeSerif_400Regular_Italic',
   sans: 'Montserrat_400Regular', // primary typeface
   sansMedium: 'Montserrat_500Medium',
   sansBold: 'Montserrat_600SemiBold',

@@ -43,7 +43,7 @@ ${fonts}
 * { box-sizing: border-box; }
 body { margin: 0; background: #efe4d4; color: ${colors.ink}; font: 14px/1.5 Montserrat_400Regular, system-ui, sans-serif; }
 b, th, .strong { font-family: Montserrat_600SemiBold, system-ui, sans-serif; font-weight: 600; }
-h1 { margin: 0; font: 500 30px/1.2 PlayfairDisplay_500Medium, Georgia, serif; color: ${colors.forest}; }
+h1 { margin: 0; font: 500 30px/1.2 HoofHomeSerif_500Medium, Georgia, serif; color: ${colors.forest}; }
 .bar { position: sticky; top: 0; display: flex; gap: 12px; justify-content: center; padding: 14px; background: ${colors.forest}; }
 .bar button { font: 600 15px Montserrat_600SemiBold, system-ui, sans-serif; border: 0; border-radius: 99px; padding: 12px 22px; background: #f5e7d6; color: #1f2a22; cursor: pointer; }
 .bar .quiet { background: transparent; color: #f5e7d6; }

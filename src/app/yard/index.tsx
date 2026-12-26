@@ -5,6 +5,7 @@ import { Arranged } from '@/components/Arranged';
 import { attentionFor, attentionSummary } from '@/components/attention';
 import { GettingStarted } from '@/components/GettingStarted';
 import { Tip } from '@/components/help';
+import { HomeScreenOffer } from '@/components/HomeScreen';
 import { BrandHeader, HorseRow, NoticeTicker, Stat, UpcomingList, agendaFor, greeting } from '@/components/shared';
 import {
   Card,
@@ -21,6 +22,7 @@ import {
   Strong,
   Tiles,
 } from '@/components/ui';
+import { usePageTitle } from '@/components/usePageTitle';
 import { ClosingBanner } from '@/components/YardData';
 import { on } from '@/data/features';
 import { requestsOn } from '@/data/requests';
@@ -32,6 +34,7 @@ import { colors, space } from '@/theme';
 export default function YardToday() {
   const { db } = useStore();
   const me = useMe();
+  usePageTitle('Today');
   const staff = me.role === 'staff';
   const t = today();
   const vetCare = db.horses.filter((h) => h.underVetCare);
@@ -55,6 +58,7 @@ export default function YardToday() {
       <ClosingBanner />
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
       {me.role === 'yard' && <GettingStarted />}
+      {db.yard.setupDone !== false && <HomeScreenOffer />}
 
       <Arranged
         screen="home"

@@ -2,6 +2,7 @@ import { Stack, router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useHomeScreen } from '@/components/HomeScreen';
 import { QuietHours } from '@/components/QuietHours';
 import { SavingField } from '@/components/SavingField';
 import { Sheet } from '@/components/Sheet';
@@ -43,6 +44,7 @@ export default function Profile() {
   const [sheet, setSheet] = useState<'password' | 'delete' | 'switch' | undefined>();
   // Only the people who run Hoof & Home see the Admin button; the server decides who they are.
   const [admin, setAdmin] = useState(false);
+  const homeScreen = useHomeScreen();
   useEffect(() => {
     let live = true;
     amIAdmin().then((yes) => live && setAdmin(yes));
@@ -223,6 +225,8 @@ export default function Profile() {
         <Section title="Your account">
           <Card style={{ paddingVertical: 4 }}>
             {row('help-circle', 'Help and support', () => router.push('/help'))}
+            {homeScreen.can &&
+              row('smartphone', 'Keep it on your home screen', homeScreen.add, { note: 'Opens full screen, like any other app' })}
             {row('lock', 'Change your password', () => setSheet('password'))}
             {row('download', 'Download your data', () => saveCsv(dataFileName(me.name, today()), ownerDataRows(db, me)), {
               note: 'Your details, horses, care records, requests and invoices, in a file that opens in Excel or Google Sheets. Messages aren’t in it.',
@@ -260,6 +264,7 @@ export default function Profile() {
         )}
       </Screen>
 
+      {homeScreen.steps}
       {sheet === 'password' && <PasswordSheet onClose={() => setSheet(undefined)} />}
       {sheet === 'switch' && <SwitchAccount onClose={() => setSheet(undefined)} />}
       {sheet === 'delete' && (

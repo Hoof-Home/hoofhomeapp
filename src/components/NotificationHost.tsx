@@ -69,7 +69,8 @@ export function NotificationHost() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dbRef = useRef(db);
   dbRef.current = db;
-  const path = usePathname();
+  const path = useRef('');
+  path.current = usePathname();
 
   // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
   // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
@@ -90,7 +91,7 @@ export function NotificationHost() {
   useEffect(() => {
     if (!ready || !pending.length) return;
     const ids = pending.map((n) => n.id);
-    (async () => {
+    const deliver = async () => {
       // In the person's quiet hours, notifications go quietly into the inbox: no push, no banner.
       if (inQuietHours(me?.quiet)) {
         // Silenced: marked delivered below, so it doesn't pop up later either.
@@ -103,7 +104,7 @@ export function NotificationHost() {
             });
           }
         }
-      } else if (pending[pending.length - 1].href === path) {
+      } else if (pending[pending.length - 1].href?.split('?')[0] === path.current) {
         // It's about the page they're already looking at.
       } else {
         setBanner(pending[pending.length - 1]);
@@ -113,7 +114,10 @@ export function NotificationHost() {
       mutate((d) => {
         for (const n of d.notifications) if (ids.includes(n.id)) n.delivered = true;
       });
-    })();
+    };
+    // Let any change of page finish first: signing up goes straight to the page the first one is about.
+    const wait = setTimeout(() => void deliver(), 600);
+    return () => clearTimeout(wait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, pendingKey]);
 

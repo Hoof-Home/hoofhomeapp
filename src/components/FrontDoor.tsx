@@ -8,6 +8,7 @@ import { colors, fonts, lining, space } from '@/theme';
 
 import { BrandMark } from './AppHeader';
 import { Body, Icon, IconButton, Row, level } from './ui';
+import { usePageTitle } from './usePageTitle';
 import { useWide } from './useWide';
 
 /**
@@ -31,6 +32,7 @@ export function FrontDoor({
 }) {
   const wide = useWide();
   const insets = useSafeAreaInsets();
+  usePageTitle(title);
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.linen }}>
       {wide && <BrandPanel points={points} />}

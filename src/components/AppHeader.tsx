@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import Feather from '@expo/vector-icons/Feather';
 import React from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { useStore } from '@/data/store';
 import { colors, fonts, lining, space } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
 import { type Press, eased } from './press';
+import { usePageTitle } from './usePageTitle';
 import { useWide } from './useWide';
 
 /** The Hoof & Home mark and name, as on the home screens; or the yard's own logo and name, if it has added one. */
@@ -133,7 +134,8 @@ export function AppHeader({ options, route, back, tab }: HeaderProps) {
   const insets = useSafeAreaInsets();
   const wide = useWide();
   const { me } = useStore();
-  const title = options.title ?? route.name;
+  const title = options.title ?? '';
+  usePageTitle(title);
   // Joining a first yard comes before everything else, so there's nothing to go back to.
   const canGoBack = !tab && (!!back || route.name !== 'join' || !!me);
   const side = !!me && wide;

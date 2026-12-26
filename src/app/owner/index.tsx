@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Arranged } from '@/components/Arranged';
 import { Tip } from '@/components/help';
+import { HomeScreenOffer } from '@/components/HomeScreen';
 import {
   BalanceCard,
   BrandHeader,
@@ -14,6 +15,7 @@ import {
   requestStatus,
 } from '@/components/shared';
 import { Card, Empty, IconBadge, ListItem, Notice, Pill, Screen, Section, Tiles } from '@/components/ui';
+import { usePageTitle } from '@/components/usePageTitle';
 import { ClosingBanner } from '@/components/YardData';
 import { on } from '@/data/features';
 import { gapsText, setupGaps } from '@/data/setup';
@@ -24,6 +26,7 @@ import { balance, careLabel, formatDate, invoiceOutstanding, money, relativeDay,
 export default function OwnerHome() {
   const { db } = useStore();
   const me = useMe();
+  usePageTitle('Home');
   const horses = db.horses.filter((h) => h.ownerId === me.id);
   const horseName = (id: string) => db.horses.find((h) => h.id === id)?.name ?? '';
   const t = today();
@@ -65,12 +68,15 @@ export default function OwnerHome() {
           icon="clipboard"
           title={horses.length ? `Finish setting up ${gaps.find((g) => g.horseId)?.label ?? 'your details'}` : 'Add your horse'}
           text={
-            horses.length ? `Still to add: ${gapsText(gaps)}` : `Tell ${db.yard.name} what they need to know. It takes a few minutes.`
+            horses.length
+              ? `Still to add: ${gapsText(gaps)}`
+              : `Tell ${db.yard.name} what they need to know. It takes a few minutes.`
           }
           action={horses.length ? 'Carry on' : 'Get started'}
           onPress={() => router.push('/setup/horse')}
         />
       )}
+      {!gaps.length && <HomeScreenOffer />}
       {due && (
         <Notice
           icon="credit-card"
@@ -148,7 +154,9 @@ export default function OwnerHome() {
                         last={i === requests.length - 1}
                         title={r.what}
                         subtitle={`${horseName(r.horseId)} · ${relativeDay(r.date)}`}
-                        left={<IconBadge name={r.service ? 'shopping-bag' : 'home'} tone={r.service ? 'saddle' : 'moss'} size={38} />}
+                        left={
+                          <IconBadge name={r.service ? 'shopping-bag' : 'home'} tone={r.service ? 'saddle' : 'moss'} size={38} />
+                        }
                         right={<Pill {...requestStatus(r.status, true)} />}
                         onPress={() => router.push({ pathname: '/request', params: { id: r.id } })}
                       />
