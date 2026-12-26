@@ -31,7 +31,7 @@ export function daysLeft(db: DB, now = today()): number {
 export function deletionNotice(db: DB): string {
   const d = deleteOn(db);
   return d
-    ? `All of ${db.yard.name}'s data stays in Hoof & Home for ${CLOSE_DAYS} days only, until ${formatDate(d, { year: true })}. After that it is deleted permanently and can't be got back.`
+    ? `All of ${db.yard.name}’s data stays in Hoof & Home for ${CLOSE_DAYS} days only, until ${formatDate(d, { year: true })}. After that it is deleted permanently and can’t be got back.`
     : '';
 }
 
@@ -50,7 +50,7 @@ export function closeYard(d: DB, byId: string) {
       body:
         u.role === 'owner'
           ? `Download your data as a CSV file before ${when}. After that it is deleted permanently.`
-          : `The yard's data will be deleted permanently on ${when}.`,
+          : `The yard’s data will be deleted permanently on ${when}.`,
       href: u.role === 'owner' ? '/owner/account' : undefined,
       at: new Date().toISOString(),
       read: false,

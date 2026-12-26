@@ -85,7 +85,7 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
             yes="Given today"
             onYes={() =>
               confirm(
-                `Record ${horse.name}'s ${v.type.toLowerCase()} booster as given today?`,
+                `Record ${horse.name}’s ${v.type.toLowerCase()} booster as given today?`,
                 () => {
                   mutate((d) => answerBooster(d, horse.id, v.id, true));
                   toast(`Recorded for ${horse.name}`);

@@ -11,8 +11,8 @@ export function confirmRemove(db: DB, u: User, mutate: (r: (d: DB) => void) => v
   const horses = db.horses.filter((h) => h.ownerId === u.id).map((h) => h.name);
   const owed = balance(db, u.id);
   const parts = [
-    `Remove ${u.name} from ${db.yard.name}? They won't see the yard any more.`,
-    horses.length ? `${horses.join(' & ')} will come off the yard's list, with their care records.` : '',
+    `Remove ${u.name} from ${db.yard.name}? They won’t see the yard any more.`,
+    horses.length ? `${horses.join(' & ')} will come off the yard’s list, with their care records.` : '',
     owed > 0 ? `They still owe ${money(owed)}: their invoices stay in Billing.` : 'Their invoices stay in Billing.',
   ];
   confirm(

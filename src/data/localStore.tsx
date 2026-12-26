@@ -283,9 +283,9 @@ export function useLocalStore(keep = true): BaseStore {
   /** Adds a person to a yard (by code) inside a world being changed. */
   const join = (w: World, person: Account, code: string): { world: World; yardId: string; role: 'owner' | 'staff' } | string => {
     const found = joinTarget(w, code);
-    if (!found) return "No yard has that code. Check it with your yard owner; it's not case sensitive.";
+    if (!found) return 'No yard has that code. Check it with your yard owner; it’s not case sensitive.';
     const target = found.yard;
-    if (target.users.some((u) => u.id === person.id)) return `You're already part of ${target.yard.name}.`;
+    if (target.users.some((u) => u.id === person.id)) return `You’re already part of ${target.yard.name}.`;
     const copy = structuredClone(target);
     addOwner(copy, person, found.role);
     return { world: { ...w, yards: w.yards.map((y) => (y === target ? copy : y)) }, yardId: copy.yard.id, role: found.role };
@@ -424,7 +424,7 @@ export function useLocalStore(keep = true): BaseStore {
       if (!email.trim() || !password) return { problem: 'Enter your email and password.' };
       const a = findAccount(world, email);
       if (!a || !passwordMatches(a, password))
-        return { problem: "That email and password don't match. Check them, or reset your password." };
+        return { problem: 'That email and password don’t match. Check them, or reset your password.' };
       const first = yardsOf(world, a.id)[0];
       setSession({ userId: a.id, yardId: first?.id });
       return { role: first?.role };
@@ -435,7 +435,7 @@ export function useLocalStore(keep = true): BaseStore {
   const changePassword = useCallback(
     async (cur: string, next: string): Promise<string | undefined> => {
       if (!account) return 'Log in first.';
-      if (!passwordMatches(account, cur)) return "Your current password isn't right.";
+      if (!passwordMatches(account, cur)) return 'Your current password isn’t right.';
       const weak = passwordProblem(next);
       if (weak) return weak;
       setWorld((w) => saveAccount(w, { ...account, password: hashPassword(account.id, next) }));
@@ -468,7 +468,7 @@ export function useLocalStore(keep = true): BaseStore {
       const promo = PROMO_CODES[code];
       if (promo) {
         if (YARD_FEE === 0)
-          return { problem: "Your yard is free to set up right now, so there's nothing for a promo code to take off." };
+          return { problem: 'Your yard is free to set up right now, so there’s nothing for a promo code to take off.' };
         if (sub?.paid) return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
         mutate((d) => {
           d.yard.subscription = { ...d.yard.subscription, promo: code };
@@ -476,9 +476,9 @@ export function useLocalStore(keep = true): BaseStore {
         return { done: `${code} applied: ${promo.label}.` };
       }
       const referrer = world.yards.find((y) => y.yard.referralCode === code);
-      if (!referrer) return { problem: "That code isn't recognised. Check it and try again." };
-      if (referrer.yard.id === here.yard.id) return { problem: "That's your own referral code. Share it with another yard." };
-      if (sub?.referredBy) return { problem: "You've already used a referral code." };
+      if (!referrer) return { problem: 'That code isn’t recognised. Check it and try again.' };
+      if (referrer.yard.id === here.yard.id) return { problem: 'That’s your own referral code. Share it with another yard.' };
+      if (sub?.referredBy) return { problem: 'You’ve already used a referral code.' };
       const today = new Date().toISOString().slice(0, 10);
       setWorld((w) => ({
         ...w,
@@ -502,7 +502,7 @@ export function useLocalStore(keep = true): BaseStore {
               kind: 'join',
               key: `referral:${here.yard.id}`,
               title: `${here.yard.name} used your referral code`,
-              body: `You've earned ${REFERRAL_FREE_MONTHS} months free, until ${s.freeUntil}. Thank you for spreading the word!`,
+              body: `You’ve earned ${REFERRAL_FREE_MONTHS} months free, until ${s.freeUntil}. Thank you for spreading the word!`,
               at: new Date().toISOString(),
               href: '/yard-settings?tab=Subscription',
               read: false,
@@ -511,7 +511,7 @@ export function useLocalStore(keep = true): BaseStore {
           return copy;
         }),
       }));
-      return { done: `Thanks! ${referrer.yard.name} referred you, and they've earned ${REFERRAL_FREE_MONTHS} months free.` };
+      return { done: `Thanks! ${referrer.yard.name} referred you, and they’ve earned ${REFERRAL_FREE_MONTHS} months free.` };
     },
     [world, yardId, mutate],
   );

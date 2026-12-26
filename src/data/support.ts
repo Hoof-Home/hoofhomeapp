@@ -12,7 +12,7 @@ const endpoint = form && (form.startsWith('http') ? form : `https://formspree.io
 export type SupportMessage = { subject: string; message: string; email: string; name: string; details: Record<string, string> };
 
 export async function sendSupportMessage(m: SupportMessage): Promise<{ ok: true } | { problem: string }> {
-  if (!endpoint) return { problem: "Messages can't be sent from the app yet. Please try again later." };
+  if (!endpoint) return { problem: 'Messages can’t be sent from the app yet. Please try again later.' };
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -21,8 +21,8 @@ export async function sendSupportMessage(m: SupportMessage): Promise<{ ok: true 
     });
     if (res.ok) return { ok: true };
     const data = (await res.json().catch(() => null)) as { errors?: { message?: string }[] } | null;
-    return { problem: data?.errors?.[0]?.message ?? "Your message didn't send. Please try again in a moment." };
+    return { problem: data?.errors?.[0]?.message ?? 'Your message didn’t send. Please try again in a moment.' };
   } catch {
-    return { problem: "Your message didn't send. Check you're online and try again." };
+    return { problem: 'Your message didn’t send. Check you’re online and try again.' };
   }
 }

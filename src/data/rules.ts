@@ -39,8 +39,8 @@ export function invoiceReminders(d: DB, now = today()): boolean {
         key: `inv-due:${inv.id}:${inv.due}:${week}`,
         title: first ? `A quick reminder about invoice ${inv.number}` : `Invoice ${inv.number} is still open`,
         body: first
-          ? `Just a friendly nudge: ${money(left)} was due on ${formatDate(inv.due)}. If you've already paid, thank you, and please ignore this.`
-          : `${money(left)} from ${formatDate(inv.due)} is still showing as unpaid. If you've paid, tap to let ${d.yard.name} know. Any questions, just message us.`,
+          ? `Just a friendly nudge: ${money(left)} was due on ${formatDate(inv.due)}. If you’ve already paid, thank you, and please ignore this.`
+          : `${money(left)} from ${formatDate(inv.due)} is still showing as unpaid. If you’ve paid, tap to let ${d.yard.name} know. Any questions, just message us.`,
         href: `/invoice/${inv.id}`,
       }) || added;
   }

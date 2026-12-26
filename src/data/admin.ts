@@ -51,7 +51,7 @@ export async function fetchAdminOverview(): Promise<{ data: AdminOverview } | { 
       problem:
         error.code === '42501'
           ? 'Only Hoof & Home admins can see this.'
-          : "Couldn't load the admin page. Check your connection and try again.",
+          : 'Couldn’t load the admin page. Check your connection and try again.',
     };
   }
   return { data: data as AdminOverview };

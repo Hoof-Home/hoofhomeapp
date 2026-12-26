@@ -73,7 +73,7 @@ export function overdueVaccinations(db: DB, on = today()): VaccineState[] {
 }
 
 function vaccineText(horse: Horse, v: Vaccination, days: number): { title: string; body: string } {
-  const what = `${horse.name}'s ${v.type.toLowerCase()} booster`;
+  const what = `${horse.name}’s ${v.type.toLowerCase()} booster`;
   if (days < 0) {
     const n = -days;
     return {
@@ -196,11 +196,11 @@ export function notifyPayment(d: DB, inv: Invoice, how: 'card' | 'claim', amount
       userId: u.id,
       kind: 'payment',
       key: `pay:${how}:${inv.id}:${d.payments.length}:${u.id}`,
-      title: how === 'card' ? `${owner} paid ${inv.number}` : `${owner} says they've paid ${inv.number}`,
+      title: how === 'card' ? `${owner} paid ${inv.number}` : `${owner} says they’ve paid ${inv.number}`,
       body:
         how === 'card'
-          ? `${money(amount)} by card. It's been recorded against their account.`
-          : `${money(amount)} by ${method.toLowerCase()}. Check it's arrived, then record the payment.`,
+          ? `${money(amount)} by card. It’s been recorded against their account.`
+          : `${money(amount)} by ${method.toLowerCase()}. Check it’s arrived, then record the payment.`,
       href: `/invoice/${inv.id}`,
     });
   }
@@ -218,7 +218,7 @@ export function notifyRequestOutcome(d: DB, r: CareRequest) {
     title: done ? `${horse?.name ?? 'Your horse'}: request done` : `${horse?.name ?? 'Your horse'}: request not done`,
     body: done
       ? `${by} has done this for ${formatDate(r.date)}: ${careLabel(r)}.`
-      : `${by} couldn't do this for ${formatDate(r.date)}: ${careLabel(r)}. Message the yard if you need to sort something else.`,
+      : `${by} couldn’t do this for ${formatDate(r.date)}: ${careLabel(r)}. Message the yard if you need to sort something else.`,
     href: '/owner',
   });
 }

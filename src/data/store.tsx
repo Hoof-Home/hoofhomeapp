@@ -47,7 +47,7 @@ function DemoProvider({ children }: { children: React.ReactNode }) {
   return <Provide store={store}>{children}</Provide>;
 }
 
-const LEAVE_FIRST = "You're looking round the sample yard. Leave it first, then set up or join your own.";
+const LEAVE_FIRST = 'You’re looking round the sample yard. Leave it first, then set up or join your own.';
 
 /**
  * The live app, with the sample yard to look round before signing up. The sample is the demo store kept in memory: while

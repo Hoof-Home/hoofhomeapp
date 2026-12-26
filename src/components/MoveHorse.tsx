@@ -94,7 +94,7 @@ export function MoveHorse({ horseId, onClose }: { horseId?: string; onClose: () 
         }}
         hint={
           swapWith &&
-          `${swapWith.name} will move to ${horse.name}'s current stable${
+          `${swapWith.name} will move to ${horse.name}’s current stable${
             horse.stableId ? ` (${db.stables.find((s) => s.id === horse.stableId)?.name})` : ' (none)'
           }.`
         }

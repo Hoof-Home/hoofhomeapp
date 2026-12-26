@@ -79,7 +79,7 @@ export function RemoveYard() {
           <Text style={heading}>Remove yard from Hoof & Home</Text>
           <Small style={{ marginBottom: space.md }}>
             Closes {db.yard.name} in the app for everyone. Horse owners and staff are told, and each horse owner is offered their
-            own data as a CSV file. The yard's data stays for {CLOSE_DAYS} days only, then it is deleted permanently.
+            own data as a CSV file. The yard’s data stays for {CLOSE_DAYS} days only, then it is deleted permanently.
           </Small>
           {!asking ? (
             <Row>
@@ -94,8 +94,8 @@ export function RemoveYard() {
                 Are you sure you want to remove {db.yard.name}?
               </Text>
               <Body>
-                Once you confirm, all of the yard's data stays in Hoof & Home for {CLOSE_DAYS} days only. After that it is deleted
-                permanently and can't be got back. Download anything you want to keep first.
+                Once you confirm, all of the yard’s data stays in Hoof & Home for {CLOSE_DAYS} days only. After that it is deleted
+                permanently and can’t be got back. Download anything you want to keep first.
               </Body>
               <Row style={{ flexWrap: 'wrap' }}>
                 <Button

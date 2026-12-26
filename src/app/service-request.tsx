@@ -107,9 +107,7 @@ function ServiceRequestScreen() {
           <Row gap={space.lg}>
             <View style={{ flex: 1 }}>
               <Figure size={22}>{money(total)}</Figure>
-              <Small>
-                {chosen.length ? `${chosen.length} chosen · on your next invoice` : 'Choose what you’d like'}
-              </Small>
+              <Small>{chosen.length ? `${chosen.length} chosen · on your next invoice` : 'Choose what you’d like'}</Small>
             </View>
             <Button icon="send" label={editing ? 'Send change' : 'Send'} onPress={save} disabled={!chosen.length || !horseId} />
           </Row>
@@ -152,9 +150,18 @@ function ServiceRequestScreen() {
                     {counted && (
                       <Row style={{ paddingBottom: space.sm, paddingLeft: 36 }} gap={2}>
                         <Small style={{ flex: 1 }}>How many?</Small>
-                        <IconButton name="minus-circle" label="One fewer" disabled={picks[s.id] <= 1} onPress={() => setQty(s.id, picks[s.id] - 1)} />
+                        <IconButton
+                          name="minus-circle"
+                          label={`One less: ${s.name}`}
+                          disabled={picks[s.id] <= 1}
+                          onPress={() => setQty(s.id, picks[s.id] - 1)}
+                        />
                         <Strong style={[tabular, { minWidth: 28, textAlign: 'center', fontSize: 17 }]}>{picks[s.id]}</Strong>
-                        <IconButton name="plus-circle" label="One more" onPress={() => setQty(s.id, picks[s.id] + 1)} />
+                        <IconButton
+                          name="plus-circle"
+                          label={`One more: ${s.name}`}
+                          onPress={() => setQty(s.id, picks[s.id] + 1)}
+                        />
                       </Row>
                     )}
                   </View>

@@ -44,7 +44,7 @@ export default function RequestScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Request' }} />
-        <Empty icon="inbox" text="This request isn't there any more." />
+        <Empty icon="inbox" text="This request isn’t there any more." />
       </Screen>
     );
 
@@ -60,7 +60,8 @@ export default function RequestScreen() {
   const mine = r.ownerId === me.id;
   const open = pending || accepted;
   const billed = !!service?.invoiced;
-  const tone = status === 'Done' || (!yardSide && accepted) ? 'moss' : raw === 'Not done' || raw === 'Cancelled' ? 'rose' : 'saddle';
+  const tone =
+    status === 'Done' || (!yardSide && accepted) ? 'moss' : raw === 'Not done' || raw === 'Cancelled' ? 'rose' : 'saddle';
   const name = (uid?: string) => db.users.find((u) => u.id === uid)?.name;
   // The yard's buttons work from the same item as the lists do. Switched-off features have none.
   const item = yardSide ? requestsById(db, [r.id])[0] : undefined;
@@ -96,7 +97,15 @@ export default function RequestScreen() {
         </Row>
 
         {raw === 'Cancelled' || raw === 'Not done' ? (
-          <Row style={{ marginTop: space.lg, padding: 12, borderRadius: 12, backgroundColor: colors.roseSoft, alignItems: 'flex-start' }}>
+          <Row
+            style={{
+              marginTop: space.lg,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: colors.roseSoft,
+              alignItems: 'flex-start',
+            }}
+          >
             <Icon name="info" size={17} color={colors.rose} />
             <View style={{ flex: 1 }}>
               <Strong>{raw === 'Not done' ? 'This wasn’t done' : r.reason ? `“${r.reason}”` : 'Cancelled by the yard'}</Strong>
@@ -121,7 +130,9 @@ export default function RequestScreen() {
         {item && <RequestButtons item={item} />}
         {!yardSide && open && (
           <Small style={{ marginTop: space.md }}>
-            {pending ? 'The yard will accept it, then let you know when it’s done.' : 'The yard has this in hand and will let you know when it’s done.'}
+            {pending
+              ? 'The yard will accept it, then let you know when it’s done.'
+              : 'The yard has this in hand and will let you know when it’s done.'}
           </Small>
         )}
         {mine && open && !billed && (
@@ -149,10 +160,17 @@ export default function RequestScreen() {
             ['Notes', service?.notes],
             [
               'Price',
-              me.role !== 'staff' && !!priced && raw !== 'Cancelled' && raw !== 'Not done' && money(priced.price * (service!.quantity ?? 1)),
+              me.role !== 'staff' &&
+                !!priced &&
+                raw !== 'Cancelled' &&
+                raw !== 'Not done' &&
+                money(priced.price * (service!.quantity ?? 1)),
             ],
             ['Accepted by', !!care?.acceptedBy && (name(care.acceptedBy) ?? 'The yard')],
-            [raw === 'Not done' ? 'Marked by' : 'Done by', !!care?.handledBy && [name(care.handledBy), when(care.handledAt)].filter(Boolean).join(' · ')],
+            [
+              raw === 'Not done' ? 'Marked by' : 'Done by',
+              !!care?.handledBy && [name(care.handledBy), when(care.handledAt)].filter(Boolean).join(' · '),
+            ],
             ['Cancelled by', yardSide && raw === 'Cancelled' && name(r.cancelledBy)],
           ]}
         />
@@ -178,7 +196,9 @@ function Steps({ steps, now }: { steps: { label: string; note?: string }[]; now:
         return (
           <View key={s.label} style={{ flex: 1, alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
-              <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : reached ? colors.forest : colors.oat }} />
+              <View
+                style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : reached ? colors.forest : colors.oat }}
+              />
               <View
                 style={{
                   width: 24,

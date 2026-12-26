@@ -3,6 +3,11 @@ import { notifyRequestOutcome } from './notify';
 import type { AppNotification, DB, Invoice } from './types';
 import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid, withQty } from './util';
 
+/** Takes back what an owner was told, when the thing it was about is undone. */
+function untell(d: DB, key: string) {
+  d.notifications = d.notifications.filter((n) => !n.key.startsWith(key));
+}
+
 /** Tick or untick an owner request (care or extra service). Ticking a care request tells the owner it's done. */
 export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
   const care = d.careRequests.find((r) => r.id === id);
@@ -14,6 +19,7 @@ export function setRequestDone(d: DB, id: string, done: boolean, by: string) {
       notifyRequestOutcome(d, care);
     } else {
       // Unticked: back to accepted, still to do.
+      untell(d, `req:Done:${id}:`);
       care.status = 'Accepted';
       care.acceptedBy ??= by;
       care.handledBy = undefined;
@@ -66,6 +72,7 @@ export function acceptRequest(d: DB, id: string, by: string) {
 
 /** Undo an accept made by mistake: the request goes back to new (pending for the owner). */
 export function unacceptRequest(d: DB, id: string) {
+  untell(d, `req-ok:${id}`);
   const care = d.careRequests.find((r) => r.id === id);
   if (care && care.status === 'Accepted') {
     care.status = 'Sent';
@@ -226,8 +233,8 @@ export function answerService(d: DB, id: string, done: boolean) {
       d,
       r.ownerId,
       `svc-not:${r.id}`,
-      `${h}: ${s.toLowerCase()} wasn't done`,
-      `${d.yard.name} couldn't do this on ${formatDate(r.date)}, so you won't be charged. Message the yard to rebook.`,
+      `${h}: ${s.toLowerCase()} wasn’t done`,
+      `${d.yard.name} couldn’t do this on ${formatDate(r.date)}, so you won’t be charged. Message the yard to rebook.`,
       `/request?id=${r.id}`,
     );
   }
@@ -251,7 +258,7 @@ export function cancelRequest(d: DB, id: string, reason: string, by: string) {
     r.ownerId,
     `req-cancel:${r.id}`,
     `${h}: request cancelled`,
-    `${d.yard.name} can't do this on ${formatDate(r.date)} (${what}): ${r.reason}.${service ? " You won't be charged." : ''}`,
+    `${d.yard.name} can’t do this on ${formatDate(r.date)} (${what}): ${r.reason}.${service ? ' You won’t be charged.' : ''}`,
     `/request?id=${r.id}`,
   );
 }
@@ -281,7 +288,7 @@ export function answerPaymentClaim(d: DB, invoiceId: string, received: boolean) 
       inv.ownerId,
       `claim-not:${inv.id}:${inv.paidClaim.at}`,
       `Payment for ${inv.number} not received yet`,
-      `${d.yard.name} hasn't received the ${money(left)} yet. It can take a day or two to arrive; if it's been longer, please check the details and message the yard.`,
+      `${d.yard.name} hasn’t received the ${money(left)} yet. It can take a day or two to arrive; if it’s been longer, please check the details and message the yard.`,
       `/invoice/${inv.id}`,
       'payment',
     );

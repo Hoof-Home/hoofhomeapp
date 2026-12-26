@@ -46,14 +46,14 @@ const sb = () => {
 /** Makes the server's messages friendlier. */
 function say(message: string | undefined): string {
   const m = message ?? '';
-  if (/invalid login credentials/i.test(m)) return "That email and password don't match. Check them, or reset your password.";
+  if (/invalid login credentials/i.test(m)) return 'That email and password don’t match. Check them, or reset your password.';
   if (/email not confirmed/i.test(m)) return 'Confirm your email address first: open the link we emailed you, then log in.';
   if (/already registered|already been registered/i.test(m))
     return 'There is already an account with that email. Log in instead.';
   if (/token has expired|otp.*(invalid|expired)|invalid.*otp/i.test(m))
-    return "That code isn't right or has run out. Ask for a new one.";
+    return 'That code isn’t right or has run out. Ask for a new one.';
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
-  if (/failed to fetch|network/i.test(m)) return "Can't reach Hoof & Home. Check your signal and try again.";
+  if (/failed to fetch|network/i.test(m)) return 'Can’t reach Hoof & Home. Check your signal and try again.';
   return m || 'Something went wrong. Please try again.';
 }
 
@@ -235,7 +235,7 @@ export function useRemoteStore(): BaseStore {
         }
         pendingWrites.current--;
         if (problem) {
-          setSyncProblem(`That change couldn't be saved: ${say(problem)}`);
+          setSyncProblem(`That change couldn’t be saved: ${say(problem)}`);
           staleWhileWriting.current = true;
         } else setSyncProblem(undefined);
         if (pendingWrites.current === 0 && staleWhileWriting.current) {
@@ -408,14 +408,14 @@ export function useRemoteStore(): BaseStore {
       if (error) return { problem: say(error.message) };
       if (!data.session || !data.user)
         return {
-          notice: `Nearly there. We've emailed a link to ${email}: open it to confirm your address, then log in here.${
+          notice: `Nearly there. We’ve emailed a link to ${email}: open it to confirm your address, then log in here.${
             pending ? ' Your yard will be ready when you do.' : ''
           }`,
         };
       try {
         const role = await boot(data.user);
         if ('code' in choice && !role)
-          return { problem: "Your account is made, but that yard code didn't work. Try it again here." };
+          return { problem: 'Your account is made, but that yard code didn’t work. Try it again here.' };
         return { role };
       } catch (e) {
         return { problem: say(e instanceof Error ? e.message : undefined) };
@@ -520,7 +520,7 @@ export function useRemoteStore(): BaseStore {
       const weak = passwordProblem(next);
       if (weak) return weak;
       const check = await sb().auth.signInWithPassword({ email: account.email, password: cur });
-      if (check.error) return "Your current password isn't right.";
+      if (check.error) return 'Your current password isn’t right.';
       const { error } = await sb().auth.updateUser({ password: next });
       return error ? say(error.message) : undefined;
     },
@@ -532,7 +532,7 @@ export function useRemoteStore(): BaseStore {
     const { error } = await sb().auth.resetPasswordForEmail(email.trim());
     if (error) return { problem: say(error.message) };
     return {
-      notice: `If there's an account for ${email.trim()}, we've emailed it a 6-digit code. Enter it below with your new password.`,
+      notice: `If there’s an account for ${email.trim()}, we’ve emailed it a 6-digit code. Enter it below with your new password.`,
     };
   }, []);
 
@@ -559,7 +559,7 @@ export function useRemoteStore(): BaseStore {
       const promo = PROMO_CODES[code];
       if (promo) {
         if (YARD_FEE === 0)
-          return { problem: "Your yard is free to set up right now, so there's nothing for a promo code to take off." };
+          return { problem: 'Your yard is free to set up right now, so there’s nothing for a promo code to take off.' };
         if (here.yard.subscription?.paid)
           return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
         mutate((d) => {

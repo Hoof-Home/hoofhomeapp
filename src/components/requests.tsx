@@ -136,7 +136,7 @@ export function RequestButtons({ item, onOpen }: { item: RequestItem; onOpen?: (
   };
   const notDone = () =>
     confirm(
-      `Let ${first} know this wasn't done?${item.service ? " They won't be charged for it." : ''}`,
+      `Let ${first} know this wasn’t done?${item.service ? ' They won’t be charged for it.' : ''}`,
       () => {
         mutate((d) => setRequestNotDone(d, id, me.id));
         toast(`${first} has been told`);

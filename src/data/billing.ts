@@ -343,7 +343,7 @@ export function notifyInvoice(d: DB, inv: Invoice, fromId?: string): void {
       d,
       inv.ownerId,
       from,
-      `New invoice ${inv.number} for ${money(total)}, due ${formatDate(inv.due)}. You'll find it under Account.`,
+      `New invoice ${inv.number} for ${money(total)}, due ${formatDate(inv.due)}. You’ll find it under Account.`,
     );
 }
 
