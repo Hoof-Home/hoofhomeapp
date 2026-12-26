@@ -144,7 +144,7 @@ export const OWNER_FAQS: Faq[] = [
   },
   {
     q: 'How do I book a lesson?',
-    a: 'Tap “Book a lesson” on Home or in your Diary. Pick a day and a free time, choose flat or jumping, and book. It’s added to your next invoice.',
+    a: 'Tap “Book a lesson” on Home or in your Diary. Pick a day, tap Book beside a free time, choose flat or jumping, and that’s it. It’s added to your next invoice.',
   },
   {
     q: 'Who is my horse’s emergency contact?',
@@ -258,9 +258,9 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
   lessons: {
     yard: {
       title: 'Lessons',
-      body: 'Choose the length and flat or jumping, then tap times to offer them. Owners are told when new times go up.',
+      body: 'Pick a day and tap “Add times” to put lessons up. Owners are told and book themselves in, or tap “Book in” to do it for them.',
     },
-    owner: { title: 'Book a lesson', body: 'Pick a day, then a free time. Choose flat or jumping and book.' },
+    owner: { title: 'Book a lesson', body: 'Pick a day, then tap Book beside a free time. The number on a day is how many are free.' },
   },
 };
 

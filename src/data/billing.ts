@@ -43,6 +43,12 @@ export function lastMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+/** What some horses' livery comes to in a full month. The yard's own horses aren't charged. */
+export function monthlyLivery(db: DB, horses: Horse[]): number {
+  const paying = new Set(db.users.filter((u) => u.role === 'owner').map((u) => u.id));
+  return horses.filter((h) => paying.has(h.ownerId)).reduce((n, h) => n + (db.yard.liveryPrices[h.livery] ?? 0), 0);
+}
+
 /** A share of a monthly fee for some of the month's days, to the penny. */
 export function partMonth(monthly: number, days: number, month: string): number {
   const all = daysInMonth(month);

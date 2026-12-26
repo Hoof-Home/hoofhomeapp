@@ -1,6 +1,6 @@
 import { on } from './features';
 import { notifyRequestOutcome } from './notify';
-import type { DB, Invoice } from './types';
+import type { AppNotification, DB, Invoice } from './types';
 import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid, withQty } from './util';
 
 /** Tick or untick an owner request (care or extra service). Ticking a care request tells the owner it's done. */
@@ -189,14 +189,14 @@ function requestItems(db: DB, keep: (r: { id: string; date: string; status: stri
 }
 
 /** Tells an owner something about one of their requests or invoices, in their inbox and as a push. */
-function tell(
+export function tell(
   d: DB,
   userId: string,
   key: string,
   title: string,
   body: string,
   href?: string,
-  kind: 'request' | 'payment' = 'request',
+  kind: AppNotification['kind'] = 'request',
 ) {
   // Someone who has left the yard has no inbox here any more.
   if (!d.users.some((u) => u.id === userId)) return;

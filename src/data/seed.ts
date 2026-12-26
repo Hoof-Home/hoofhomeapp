@@ -1,4 +1,4 @@
-import type { Booking, DB, Horse, Lesson, Service } from './types';
+import type { Booking, DB, Horse, Invoice, InvoiceLine, Lesson, LessonStyle, Payment, Service } from './types';
 import { addDays, formatDate, parseDate, today } from './util';
 
 export const DB_VERSION = 5;
@@ -76,13 +76,69 @@ export function seedLessons(t: string): Lesson[] {
       dow === 6 ? ['09:00', '09:30', '10:00', '10:30', '11:00'] : dow === 2 || dow === 4 ? ['17:00', '17:30', '18:00'] : [];
     for (const time of times) out.push({ id: `ls_${date}_${time.replace(':', '')}`, date, time });
   }
-  const book = (n: number, ownerId: string, horseId: string, notes?: string) => {
+  const book = (n: number, ownerId: string, horseId: string, style: LessonStyle, notes?: string) => {
     const l = out[n];
-    if (l) l.booking = { ownerId, horseId, notes, bookedAt: new Date().toISOString(), invoiced: false };
+    if (l) l.booking = { ownerId, horseId, style, notes, bookedAt: new Date().toISOString(), invoiced: false };
   };
-  book(0, 'u_olivia', 'h_bramble', 'Working on canter transitions');
-  book(4, 'u_sophie', 'h_duchess');
+  book(0, 'u_olivia', 'h_bramble', 'Flat', 'Working on canter transitions');
+  book(4, 'u_sophie', 'h_duchess', 'Jumping');
   return out;
+}
+
+/**
+ * Invoices for the five months before the latest ones, all paid, so Billing and Reports look like a yard that's been
+ * running a while. The latest three are WB-1052 to WB-1054.
+ */
+function earlierInvoices(sent: (monthsAgo: number) => string, month: (monthsAgo: number) => string) {
+  const line = (id: string, description: string, unitPrice: number, qty = 1): InvoiceLine => ({
+    id,
+    description,
+    qty,
+    unitPrice,
+  });
+  // What each owner had besides livery, by how many months ago.
+  const extras: Record<string, Record<number, [string, number, number?]>> = {
+    u_olivia: { 2: ['Full Clip — Bramble', 65], 3: ['Hold for farrier or vet — Pip', 10], 4: ['Bag of shavings', 9, 6] },
+    u_james: { 1: ['Exercise / lunge — Monty', 18, 4], 3: ['Bale of hay', 8, 5], 5: ['Exercise / lunge — Monty', 18, 2] },
+    u_sophie: { 1: ['Lesson — Duchess', 35, 2], 2: ['Lesson — Duchess', 35], 4: ['Lesson — Duchess', 35, 3] },
+  };
+  const livery: Record<string, [string, number][]> = {
+    u_olivia: [
+      ['Full livery — Bramble', 520],
+      ['Part livery — Pip', 340],
+    ],
+    u_james: [['Full livery — Monty', 520]],
+    u_sophie: [['DIY livery — Duchess', 180]],
+  };
+  return [5, 4, 3, 2, 1].flatMap((ago, m) =>
+    Object.keys(livery).map((ownerId, i): { invoice: Invoice; payment: Payment } => {
+      const n = 1037 + m * 3 + i;
+      const extra = extras[ownerId][ago];
+      const lines = [
+        ...livery[ownerId].map(([what, price], k) => line(`l_${n}_${k}`, `${what} (${month(ago)})`, price)),
+        ...(extra ? [line(`l_${n}_x`, ...extra)] : []),
+      ];
+      return {
+        invoice: {
+          id: `i_${n}`,
+          number: `WB-${n}`,
+          ownerId,
+          issued: sent(ago),
+          due: addDays(sent(ago), 14),
+          status: 'Sent',
+          lines,
+        },
+        payment: {
+          id: `pay_${n}`,
+          ownerId,
+          amount: lines.reduce((sum, l) => sum + l.qty * l.unitPrice, 0),
+          date: addDays(sent(ago), 4 + ((n * 7) % 10)),
+          method: ownerId === 'u_sophie' ? 'Standing order' : 'Bank transfer',
+          invoiceId: `i_${n}`,
+        },
+      };
+    }),
+  );
 }
 
 /** Sample yard used in demo mode. Dates are relative to today so the demo always looks current. */
@@ -95,8 +151,17 @@ export function seed(): DB {
     x.setHours(h, m, 0, 0);
     return x.toISOString();
   };
-  // The month some days ago, as it's written on an invoice: "Dec".
-  const month = (n: number) => formatDate(d(n), { weekday: false }).split(' ')[1];
+  // Invoices went out two weeks ago, and on the same day of each month before that.
+  const sent = (monthsAgo: number) => {
+    const [y, m, day] = d(-14).split('-').map(Number);
+    if (!monthsAgo) return d(-14);
+    const x = new Date(y, m - 1 - monthsAgo, 1);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(Math.min(day, 28)).padStart(2, '0')}`;
+  };
+  // The month an invoice is for, as it's written on one: "Dec".
+  const month = (monthsAgo: number) => formatDate(sent(monthsAgo), { weekday: false }).split(' ')[1];
+
+  const earlier = earlierInvoices(sent, month);
 
   return {
     version: DB_VERSION,
@@ -558,28 +623,17 @@ export function seed(): DB {
       },
     ],
     invoices: [
-      {
-        id: 'i1',
-        number: 'WB-1041',
-        ownerId: 'u_olivia',
-        issued: d(-44),
-        due: d(-30),
-        status: 'Sent',
-        lines: [
-          { id: 'l1', description: `Full livery — Bramble (${month(-44)})`, qty: 1, unitPrice: 520 },
-          { id: 'l2', description: `Part livery — Pip (${month(-44)})`, qty: 1, unitPrice: 340 },
-        ],
-      },
+      ...earlier.map((e) => e.invoice),
       {
         id: 'i2',
         number: 'WB-1052',
         ownerId: 'u_olivia',
-        issued: d(-14),
+        issued: sent(0),
         due: d(0),
         status: 'Sent',
         lines: [
-          { id: 'l3', description: `Full livery — Bramble (${month(-14)})`, qty: 1, unitPrice: 520 },
-          { id: 'l4', description: `Part livery — Pip (${month(-14)})`, qty: 1, unitPrice: 340 },
+          { id: 'l3', description: `Full livery — Bramble (${month(0)})`, qty: 1, unitPrice: 520 },
+          { id: 'l4', description: `Part livery — Pip (${month(0)})`, qty: 1, unitPrice: 340 },
           { id: 'l5', description: 'Rug change', qty: 6, unitPrice: 2 },
         ],
       },
@@ -587,23 +641,23 @@ export function seed(): DB {
         id: 'i3',
         number: 'WB-1053',
         ownerId: 'u_james',
-        issued: d(-14),
+        issued: sent(0),
         due: d(0),
         status: 'Sent',
-        lines: [{ id: 'l6', description: `Full livery — Monty (${month(-14)})`, qty: 1, unitPrice: 520 }],
+        lines: [{ id: 'l6', description: `Full livery — Monty (${month(0)})`, qty: 1, unitPrice: 520 }],
       },
       {
         id: 'i4',
         number: 'WB-1054',
         ownerId: 'u_sophie',
-        issued: d(-14),
+        issued: sent(0),
         due: d(0),
         status: 'Sent',
-        lines: [{ id: 'l7', description: `DIY livery — Duchess (${month(-14)})`, qty: 1, unitPrice: 180 }],
+        lines: [{ id: 'l7', description: `DIY livery — Duchess (${month(0)})`, qty: 1, unitPrice: 180 }],
       },
     ],
     payments: [
-      { id: 'pay1', ownerId: 'u_olivia', amount: 860, date: d(-35), method: 'Bank transfer', invoiceId: 'i1' },
+      ...earlier.map((e) => e.payment),
       { id: 'pay2', ownerId: 'u_sophie', amount: 180, date: d(-10), method: 'Bank transfer', invoiceId: 'i4' },
       { id: 'pay3', ownerId: 'u_james', amount: 200, date: d(-6), method: 'Cash', invoiceId: 'i3' },
     ],

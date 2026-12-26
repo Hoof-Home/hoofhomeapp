@@ -306,6 +306,7 @@ export function Section({
   title,
   action,
   note,
+  sub,
   children,
   style,
 }: {
@@ -313,13 +314,15 @@ export function Section({
   action?: { label: string; onPress: () => void; icon?: IconName };
   /** A line under the title. */
   note?: string;
+  /** A part of a bigger section: a quieter heading. */
+  sub?: boolean;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ marginBottom: 28 }, style]}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: note ? 2 : 10, minHeight: 28 }} gap={space.md}>
-        <Text accessibilityRole="header" {...level(2)} style={styles.sectionTitle}>
+    <View style={[{ marginBottom: sub ? space.xl : 28 }, style]}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: note ? 2 : sub ? 4 : 10, minHeight: 28 }} gap={space.md}>
+        <Text accessibilityRole="header" {...level(sub ? 3 : 2)} style={sub ? styles.subTitle : styles.sectionTitle}>
           {title}
         </Text>
         {action && <LinkText label={action.label} onPress={action.onPress} icon={action.icon} />}
@@ -412,19 +415,22 @@ export function LongList<T>({
   items,
   row,
   first = 8,
+  step,
   noun = '',
 }: {
   items: readonly T[];
   row: (item: T, last: boolean) => React.ReactNode;
   /** How many to show to begin with. */
   first?: number;
+  /** For lists that could run to thousands: how many more to show at a time, rather than all of them. */
+  step?: number;
   /** What they are, for the link: "Show all 34 invoices". */
   noun?: string;
 }) {
-  const [all, setAll] = React.useState(false);
+  const [show, setShow] = React.useState(first);
   // Not worth a link for one or two more.
-  const cut = !all && items.length > first + 2;
-  const shown = cut ? items.slice(0, first) : items;
+  const cut = items.length > show + 2;
+  const shown = cut ? items.slice(0, show) : items;
   return (
     <Card style={{ paddingVertical: 4 }}>
       {shown.map((item, i) => (
@@ -432,8 +438,8 @@ export function LongList<T>({
       ))}
       {cut && (
         <LinkText
-          label={`Show all ${items.length}${noun ? ` ${noun}` : ''}`}
-          onPress={() => setAll(true)}
+          label={step ? `Show more (${items.length - show} left)` : `Show all ${items.length}${noun ? ` ${noun}` : ''}`}
+          onPress={() => setShow(step ? show + step : Infinity)}
           style={{ alignSelf: 'center', minHeight: 48 }}
         />
       )}
@@ -1213,14 +1219,14 @@ export function Chip({
   /** How many are behind it, e.g. unpaid invoices. */
   count?: number;
   icon?: IconName;
-  role?: 'button' | 'radio';
+  role?: 'button' | 'radio' | 'checkbox';
 }) {
   return (
     <Pressable
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4 }}
       accessibilityRole={role}
-      {...(role === 'radio' ? { 'aria-checked': !!active } : { accessibilityState: { selected: !!active } })}
+      {...(role === 'button' ? { accessibilityState: { selected: !!active } } : { 'aria-checked': !!active })}
       style={({ pressed, hovered }: Press) => [
         styles.chip,
         eased,
@@ -1787,6 +1793,7 @@ export const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.serif, fontSize: 29, color: colors.ink, lineHeight: 37, ...lining },
   heading: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink, lineHeight: 27, ...lining },
+  subTitle: { flex: 1, fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.ink, lineHeight: 26, flexShrink: 1, ...lining },
   eyebrow: {
     fontFamily: fonts.sansBold,

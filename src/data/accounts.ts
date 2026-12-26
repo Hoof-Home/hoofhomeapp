@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 
+import { daysInMonth } from './billing';
 import type { DB, Invoice } from './types';
 import { invoiceOutstanding, invoicePaid, invoiceTotal, personName } from './util';
 
@@ -8,7 +9,14 @@ export const ACCOUNT_FORMATS = ['Xero', 'QuickBooks', 'Spreadsheet'] as const;
 export type AccountFormat = (typeof ACCOUNT_FORMATS)[number];
 
 /** The yard's accounting settings: the sales account invoices go to, and whether prices include VAT. */
-export type AccountSettings = { salesAccount: string; item: string; vat: boolean; taxYearStart?: string };
+export type AccountSettings = {
+  salesAccount: string;
+  item: string;
+  vat: boolean;
+  taxYearStart?: string;
+  /** The package picked last time. */
+  format?: AccountFormat;
+};
 export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = { salesAccount: '200', item: 'Livery', vat: false };
 
 /** YYYY-MM-DD to DD/MM/YYYY, the UK date both Xero and QuickBooks read. */
@@ -18,6 +26,16 @@ export function ukDate(iso: string): string {
 }
 
 const amount = (n: number) => n.toFixed(2);
+
+/** The last day of a month: "2026-02" gives 2026-02-28. */
+export const monthEnd = (month: string) => `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;
+
+/** The yard's name as the start of a file's name: "willowbrook-farm". */
+export const fileName = (db: DB) =>
+  db.yard.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'yard';
 
 /** Sent invoices issued between `from` and `to` (inclusive), oldest first. Drafts never go to the accounts. */
 export function invoicesBetween(db: DB, from: string, to: string): Invoice[] {

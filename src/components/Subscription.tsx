@@ -1,229 +1,221 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { View } from 'react-native';
 
-import { Body, Button, Card, Field, Heading, KeyValue, Pill, Row, Section, Small, Spacer, confirm } from '@/components/ui';
 import {
   LIVERY_FEE,
   LIVERY_FEE_PERCENT_OFF,
-  liveryFeeAfterDiscount,
   PROMO_CODES,
   REFERRAL_FREE_MONTHS,
   YARD_FEE,
+  liveryFeeAfterDiscount,
   yardFeeWith,
 } from '@/data/plan';
-import { useStore } from '@/data/store';
-import { formatDate, money, today } from '@/data/util';
-import { colors, space } from '@/theme';
 import { shareText } from '@/data/share';
+import { useStore } from '@/data/store';
+import { formatDate, money, plural, today } from '@/data/util';
+import { space } from '@/theme';
+
+import { CodeCard } from './codes';
+import { Sheet } from './Sheet';
+import { toast } from './Toast';
+import { Button, Card, Field, IconBadge, ListItem, LongList, Notice, Pill, Section, Small, confirm } from './ui';
 
 /**
  * The yard's Hoof & Home subscription: a one-off fee for the yard, then a set-up fee for each new livery, which the
  * yard passes on to the horse owner on their first invoice. Prices live in src/data/plan.ts.
  */
 export function Subscription() {
-  const { db, mutate, applyCode, yards } = useStore();
+  const { db, mutate, yards } = useStore();
+  const [entering, setEntering] = useState(false);
   const sub = db.yard.subscription;
   const fee = yardFeeWith(sub?.promo);
-  const free = !!sub?.freeUntil && sub.freeUntil >= today();
-  const [code, setCode] = useState('');
-  const [result, setResult] = useState<{ problem?: string; done?: string }>({});
+  const freeYard = fee === 0 && !sub?.paid;
+  const freeUntil = sub?.freeUntil && sub.freeUntil >= today() ? sub.freeUntil : undefined;
+  const referrals = sub?.referrals ?? [];
   const referredBy = sub?.referredBy
     ? (sub.referredByName ?? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name)
     : undefined;
-
-  const apply = async () => {
-    const r = await applyCode(code);
-    setResult(r);
-    if (r.done) setCode('');
-  };
-
-  const share = () => {
-    const message =
-      `${db.yard.name} runs on Hoof & Home, the app for livery yards: horses, diaries, requests, lessons and invoices in one place. ` +
-      `Sign up your yard and enter our code ${db.yard.referralCode} on the Subscription page.`;
-    void shareText(message, 'Try Hoof & Home');
-  };
   const liveries = db.users
     .filter((u) => u.role === 'owner' && u.setupFee)
     .sort((a, b) => b.setupFee!.date.localeCompare(a.setupFee!.date));
-  const charged = liveries.reduce((s, u) => s + u.setupFee!.amount, 0);
-  const passedOn = liveries.filter((u) => u.setupFee!.invoiceId);
+  const liveryFee = liveryFeeAfterDiscount();
 
-  const freeYard = fee === 0 && !sub?.paid;
   const pay = () =>
     confirm(
       `Pay ${money(fee)} to Hoof & Home for ${db.yard.name}? This is a demo: no card is charged.`,
-      () =>
+      () => {
         mutate((d) => {
           d.yard.subscription = { ...d.yard.subscription, paid: today(), amount: fee };
-        }),
+        });
+        toast('Paid. Thank you');
+      },
       `Pay ${money(fee)}`,
+    );
+  const share = () =>
+    void shareText(
+      `${db.yard.name} runs on Hoof & Home, the app for livery yards: horses, diaries, requests, lessons and invoices in one place. ` +
+        `Sign up your yard and enter our code ${db.yard.referralCode} on the Subscription page.`,
+      'Try Hoof & Home',
     );
 
   return (
     <>
-      <Small style={{ marginBottom: space.md }}>
-        {freeYard
-          ? 'Setting up your yard on Hoof & Home is free for now. There'
-          : 'Hoof & Home is a one-off payment for your yard, then there'}
-        's a small set-up fee for each new livery that joins. You pass the livery fee on: it goes on the horse owner's first
-        invoice automatically.
-      </Small>
+      {freeYard && !liveryFee && (
+        <Notice icon="check" tone="moss" title="You’ve nothing to pay" text="Everything in the app is free for now." />
+      )}
 
-      <Section title="Your yard">
-        {freeYard ? (
-          <Card tone="moss">
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Heading>Yard set-up</Heading>
-                <Body>Free for now. No monthly charge.</Body>
-              </View>
-              <Pill label="Free" tone="forest" icon="check" />
-            </Row>
-          </Card>
-        ) : (
-          <Card tone={sub?.paid ? 'moss' : 'saddle'}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Heading>One-off yard fee</Heading>
-                <Body>
-                  {fee < YARD_FEE && !sub?.paid ? `${money(fee)} (was ${money(YARD_FEE)})` : money(sub?.amount ?? fee)}, paid
-                  once. No monthly charge.
-                </Body>
-                {!!sub?.promo && (
-                  <Small>
-                    Promo code {sub.promo}: {PROMO_CODES[sub.promo]?.label ?? 'applied'}
-                  </Small>
-                )}
-              </View>
-              <Pill
-                label={sub?.paid ? 'Paid' : 'Not paid'}
-                tone={sub?.paid ? 'forest' : 'saddle'}
-                icon={sub?.paid ? 'check' : 'clock'}
-              />
-            </Row>
-            {sub?.paid ? (
-              <Small style={{ marginTop: space.sm }}>Paid on {formatDate(sub.paid)}. Thank you!</Small>
-            ) : (
-              <>
-                <Spacer h={space.md} />
-                <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} />
-              </>
-            )}
-          </Card>
+      <Section title="What it costs">
+        <Card style={{ paddingVertical: 4 }}>
+          <ListItem
+            title="Your yard"
+            left={<IconBadge name="home" size={40} />}
+            subtitle={
+              freeYard
+                ? 'No set-up fee and no monthly charge'
+                : sub?.paid
+                  ? `${money(sub.amount ?? fee)}, paid once on ${formatDate(sub.paid)}. No monthly charge`
+                  : `${money(fee)}${fee < YARD_FEE ? ` (was ${money(YARD_FEE)})` : ''}, paid once. No monthly charge`
+            }
+            note={!freeYard && sub?.promo ? `Code ${sub.promo}: ${PROMO_CODES[sub.promo]?.label ?? 'applied'}` : undefined}
+            right={
+              freeYard ? (
+                <Pill label="Free for now" tone="moss" />
+              ) : (
+                <Pill label={sub?.paid ? 'Paid' : 'Not paid'} tone={sub?.paid ? 'moss' : 'saddle'} />
+              )
+            }
+          />
+          <ListItem
+            title="Your staff"
+            subtitle="Add as many as you need"
+            left={<IconBadge name="users" size={40} />}
+            right={<Pill label="Always free" tone="moss" />}
+          />
+          <ListItem
+            last
+            title="Each new horse owner"
+            left={<IconBadge name="user-plus" size={40} />}
+            subtitle={
+              liveryFee
+                ? `${money(liveryFee)} once, on their first invoice, so it costs your yard nothing`
+                : `The ${money(LIVERY_FEE)} set-up fee shows on their first invoice, then comes straight off`
+            }
+            right={
+              LIVERY_FEE_PERCENT_OFF > 0 ? (
+                <Pill label={liveryFee ? `${LIVERY_FEE_PERCENT_OFF}% off` : 'Free for now'} tone="moss" />
+              ) : undefined
+            }
+          />
+        </Card>
+        {!freeYard && !sub?.paid && (
+          <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} style={{ marginTop: space.md }} />
         )}
       </Section>
 
-      <Section title="Staff">
-        <Card tone="moss">
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <Heading>Staff accounts are always free</Heading>
-              <Body>Add as many staff as your yard needs. There's no charge for them, now or later.</Body>
-            </View>
-            <Pill label="Free" tone="forest" icon="users" />
-          </Row>
-        </Card>
-      </Section>
-
-      <Section title="Promo code">
-        <Field
-          label="Promo or referral code"
-          hint={
-            sub?.paid || freeYard
-              ? 'Got a referral code from another yard? Enter it here to thank them.'
-              : 'Enter a promo code for money off, or the code of the yard that told you about Hoof & Home.'
-          }
-          autoCapitalize="characters"
-          autoCorrect={false}
-          value={code}
-          onChangeText={(v) => (setCode(v), setResult({}))}
-          placeholder={freeYard ? 'e.g. HH-123456' : 'e.g. LAUNCH20 or HH-123456'}
-        />
-        <Button variant="secondary" icon="tag" label="Apply code" onPress={apply} disabled={!code.trim()} />
-        {!!result.problem && <Small style={{ marginTop: space.sm, color: colors.rose }}>{result.problem}</Small>}
-        {!!result.done && <Small style={{ marginTop: space.sm, color: colors.forest }}>{result.done}</Small>}
-        {!!referredBy && !result.done && <Small style={{ marginTop: space.sm }}>Referred by {referredBy}.</Small>}
-      </Section>
-
-      <Section title="Refer a yard">
-        <Card tone="saddle">
-          <Heading>Get {REFERRAL_FREE_MONTHS} months free</Heading>
-          <Body>
-            Share your code with another yard. When they sign up and enter it, you get {REFERRAL_FREE_MONTHS} months free. Refer
-            more yards to add more months.
-          </Body>
-          <Spacer h={space.md} />
-          <KeyValue label="Your referral code" value={db.yard.referralCode ?? '—'} />
-          <KeyValue label="Yards referred" value={String(sub?.referrals?.length ?? 0)} />
-          <KeyValue label="Free until" value={free ? formatDate(sub!.freeUntil!) : 'Not yet'} last />
-          <Spacer h={space.md} />
-          <Button icon="share-2" label="Share your code" onPress={share} />
-        </Card>
-        {(sub?.referrals ?? []).map((r) => (
-          <Card key={r.yardId} style={{ marginTop: space.sm }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View style={{ flex: 1 }}>
-                <Body style={{ color: colors.ink }}>{r.name}</Body>
-                <Small>Joined with your code {formatDate(r.date)}</Small>
-              </View>
-              <Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" icon="gift" />
-            </Row>
-          </Card>
-        ))}
-      </Section>
-
-      <Section title="New liveries">
-        <Card>
-          <Heading>{money(LIVERY_FEE)} per new livery</Heading>
-          {LIVERY_FEE_PERCENT_OFF > 0 && (
-            <Pill
-              label={LIVERY_FEE_PERCENT_OFF >= 100 ? '100% off for now' : `${LIVERY_FEE_PERCENT_OFF}% off for now`}
-              tone="moss"
-              icon="gift"
-            />
+      <Section title="Know another yard?">
+        <CodeCard
+          title={`Get ${REFERRAL_FREE_MONTHS} months free`}
+          text={`Share your code. Each yard that signs up with it gives you ${REFERRAL_FREE_MONTHS} more months free.`}
+          code={db.yard.referralCode ?? '—'}
+          send="Share your code"
+          onShare={share}
+        >
+          {freeUntil && (
+            <Small style={{ marginTop: space.md, textAlign: 'center' }}>
+              You’re free until {formatDate(freeUntil, { year: true, weekday: false })}.
+            </Small>
           )}
-          <Body>
-            Charged once on each horse owner's first invoice as “Hoof & Home setup”, so it costs your yard nothing.
-            {LIVERY_FEE_PERCENT_OFF > 0
-              ? ` For now it's ${LIVERY_FEE_PERCENT_OFF}% off, so owners pay ${money(liveryFeeAfterDiscount())}: the invoice shows the fee and the discount.`
-              : ''}
-          </Body>
-          <Spacer h={space.md} />
-          <KeyValue label="New liveries" value={String(liveries.length)} />
-          <KeyValue label="Set-up fees" value={money(charged)} />
-          <KeyValue label="Passed on to owners" value={`${passedOn.length} of ${liveries.length}`} last />
-        </Card>
-        {liveries.length === 0 ? (
-          <Small style={{ marginTop: space.sm }}>No new liveries yet. Horse owners already at your yard are free.</Small>
-        ) : (
-          liveries.map((u) => {
-            const inv = db.invoices.find((i) => i.id === u.setupFee!.invoiceId);
-            return (
-              <Card
-                key={u.id}
-                style={{ marginTop: space.sm }}
-                onPress={inv ? () => router.push(`/invoice/${inv.id}`) : undefined}
-              >
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1 }}>
-                    <Body style={{ color: colors.ink }}>{u.name}</Body>
-                    <Small>
-                      Joined {formatDate(u.setupFee!.date)} · {money(u.setupFee!.amount)}
-                    </Small>
-                  </View>
-                  <Pill
-                    label={inv ? `On ${inv.number}` : 'Next invoice'}
-                    tone={inv ? 'moss' : 'oat'}
-                    icon={inv ? 'file-text' : 'clock'}
-                  />
-                </Row>
-              </Card>
-            );
-          })
+        </CodeCard>
+        {referrals.length > 0 && (
+          <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+            {referrals.map((r, i) => (
+              <ListItem
+                key={r.yardId}
+                last={i === referrals.length - 1}
+                title={r.name}
+                subtitle={`Joined with your code, ${formatDate(r.date)}`}
+                right={<Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" />}
+              />
+            ))}
+          </Card>
         )}
+        <Card style={{ paddingVertical: 4 }}>
+          <ListItem
+            last
+            title="Enter a code"
+            subtitle={
+              referredBy
+                ? `${referredBy} told you about Hoof & Home`
+                : freeYard
+                  ? 'Did another yard tell you about us? Their code thanks them'
+                  : 'A promo code, or the code of the yard that told you about us'
+            }
+            left={<IconBadge name="tag" tone="oat" size={40} />}
+            onPress={() => setEntering(true)}
+          />
+        </Card>
       </Section>
+
+      {liveries.length > 0 && (
+        <Section title="New horse owners" note={`${plural(liveries.length, 'person', 'people')} set up since you joined.`}>
+          <LongList
+            items={liveries}
+            first={6}
+            noun="people"
+            row={(u, last) => {
+              const inv = db.invoices.find((i) => i.id === u.setupFee!.invoiceId);
+              return (
+                <ListItem
+                  last={last}
+                  title={u.name}
+                  subtitle={`Joined ${formatDate(u.setupFee!.date)}`}
+                  right={<Pill label={inv ? `On ${inv.number}` : 'On their next invoice'} tone={inv ? 'moss' : 'oat'} />}
+                  onPress={inv ? () => router.push(`/invoice/${inv.id}`) : undefined}
+                />
+              );
+            }}
+          />
+        </Section>
+      )}
+      {entering && <EnterCode onClose={() => setEntering(false)} />}
     </>
+  );
+}
+
+function EnterCode({ onClose }: { onClose: () => void }) {
+  const { applyCode } = useStore();
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    const r = await applyCode(code);
+    setBusy(false);
+    if (!r.done) return setProblem(r.problem ?? 'That code didn’t work. Check it and try again.');
+    onClose();
+    toast(r.done, { icon: 'gift' });
+  };
+  return (
+    <Sheet
+      onClose={onClose}
+      title="Enter a code"
+      footer={<Button label="Use this code" busy={busy} disabled={!code.trim()} onPress={apply} />}
+    >
+      <Field
+        label="Code"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        autoFocus
+        value={code}
+        onChangeText={(v) => {
+          setCode(v);
+          setProblem(undefined);
+        }}
+        onSubmitEditing={apply}
+        placeholder={YARD_FEE ? 'e.g. LAUNCH20 or HH-123456' : 'e.g. HH-123456'}
+        problem={problem}
+      />
+    </Sheet>
   );
 }

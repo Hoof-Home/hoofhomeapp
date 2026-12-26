@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { type Href, router } from 'expo-router';
+import { type Href, router, usePathname } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,6 +69,7 @@ export function NotificationHost() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dbRef = useRef(db);
   dbRef.current = db;
+  const path = usePathname();
 
   // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
   // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
@@ -102,6 +103,8 @@ export function NotificationHost() {
             });
           }
         }
+      } else if (pending[pending.length - 1].href === path) {
+        // It's about the page they're already looking at.
       } else {
         setBanner(pending[pending.length - 1]);
         clearTimeout(timer.current);

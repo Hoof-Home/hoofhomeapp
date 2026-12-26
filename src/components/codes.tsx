@@ -12,18 +12,22 @@ import { toast } from './Toast';
 import { Button, Card, Field, LinkText, Row, Small, Strong } from './ui';
 
 /** A code to give people, large enough to read out over a stable door, with a button that sends it. */
-function CodeCard({
+export function CodeCard({
   title,
   text,
   code,
+  send = 'Send the invite',
   onShare,
   more,
+  children,
 }: {
   title: string;
   text: string;
   code: string;
+  send?: string;
   onShare: () => void;
   more?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <Card style={{ marginBottom: space.lg }}>
@@ -63,7 +67,8 @@ function CodeCard({
           {code}
         </Text>
       </View>
-      <Button icon="send" label="Send the invite" onPress={onShare} style={{ marginTop: space.md }} />
+      <Button icon="send" label={send} onPress={onShare} style={{ marginTop: space.md }} />
+      {children}
     </Card>
   );
 }

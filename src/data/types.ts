@@ -376,7 +376,13 @@ export type Yard = {
    * How invoices go into the yard's accounts package: the sales account code, product name and VAT, and the day the
    * yard's tax (financial) year starts, as MM-DD (6 April, the UK tax year, unless the yard changes it).
    */
-  accounts?: { salesAccount: string; item: string; vat: boolean; taxYearStart?: string };
+  accounts?: {
+    salesAccount: string;
+    item: string;
+    vat: boolean;
+    taxYearStart?: string;
+    format?: 'Xero' | 'QuickBooks' | 'Spreadsheet';
+  };
   /** The code horse owners type in to join this yard. The yard owner can change it; it's unique across all yards. */
   code: string;
   name: string;

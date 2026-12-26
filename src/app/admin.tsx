@@ -2,14 +2,28 @@ import { Stack } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { Button, Card, Chips, Empty, Pill, Row, Screen, SearchBox, Small, matches } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Columns,
+  Empty,
+  Figure,
+  ListItem,
+  LongList,
+  Pill,
+  Row,
+  Screen,
+  SearchBox,
+  Segmented,
+  Small,
+  matches,
+} from '@/components/ui';
 import { fetchAdminOverview, type AdminOverview, type AdminPerson, type AdminYard } from '@/data/admin';
-import { formatDate, formatTime, toISODate } from '@/data/util';
+import { formatDate, plural, shortWhen, toISODate } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
 const TABS = ['People', 'Yards', 'Horses'] as const;
 type Tab = (typeof TABS)[number];
-const PAGE = 50;
 
 const ROLE: Record<AdminPerson['yards'][number]['role'], string> = {
   yard: 'Yard owner',
@@ -24,7 +38,6 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('People');
   const [query, setQuery] = useState('');
-  const [shown, setShown] = useState(PAGE);
 
   const show = useCallback((r: Awaited<ReturnType<typeof fetchAdminOverview>>) => {
     if ('data' in r) {
@@ -42,9 +55,6 @@ export default function Admin() {
     fetchAdminOverview().then(show);
   }, [show]);
 
-  const pick = (t: Tab) => (setTab(t), setShown(PAGE));
-  const search = (q: string) => (setQuery(q), setShown(PAGE));
-
   return (
     <>
       <Stack.Screen options={{ title: 'Admin' }} />
@@ -58,16 +68,22 @@ export default function Admin() {
           </>
         ) : overview ? (
           <>
-            <Row style={{ gap: space.sm, marginBottom: space.lg, flexWrap: 'wrap' }}>
+            <Columns min={140}>
               <Total label="People" value={overview.totals.people} />
               <Total label="New this week" value={overview.totals.newThisWeek} />
               <Total label="Yards" value={overview.totals.yards} />
               <Total label="Horses" value={overview.totals.horses} />
-            </Row>
-            <Chips options={TABS} value={tab} onChange={pick} />
+            </Columns>
+            <Segmented
+              label="What to list"
+              options={TABS.map((t) => ({ key: t, label: t }))}
+              value={tab}
+              onChange={setTab}
+              style={{ marginTop: space.sm, marginBottom: space.md }}
+            />
             <SearchBox
               value={query}
-              onChange={search}
+              onChange={setQuery}
               placeholder={
                 tab === 'People'
                   ? 'Search name, email or phone'
@@ -76,12 +92,16 @@ export default function Admin() {
                     : 'Search horses, yards or owners'
               }
             />
-            {tab === 'People' && (
-              <People people={overview.people} query={query} shown={shown} more={() => setShown(shown + PAGE)} />
-            )}
+            {tab === 'People' && <People people={overview.people} query={query} />}
             {tab === 'Yards' && <Yards yards={overview.yards} query={query} />}
-            {tab === 'Horses' && <Horses overview={overview} query={query} shown={shown} more={() => setShown(shown + PAGE)} />}
-            <Button variant="ghost" icon="refresh-cw" label={loading ? 'Refreshing…' : 'Refresh'} onPress={load} />
+            {tab === 'Horses' && <Horses overview={overview} query={query} />}
+            <Button
+              variant="ghost"
+              icon="refresh-cw"
+              label={loading ? 'Refreshing…' : 'Refresh'}
+              onPress={load}
+              style={{ marginTop: space.lg }}
+            />
             <Small style={{ textAlign: 'center', marginTop: space.sm }}>
               Only names, contact details and yards are shown here: never horse records, messages or invoices.
             </Small>
@@ -94,59 +114,54 @@ export default function Admin() {
 
 function Total({ label, value }: { label: string; value: number }) {
   return (
-    <Card style={{ flexGrow: 1, flexBasis: '45%', paddingVertical: space.md, marginBottom: 0 }}>
-      <Text style={{ fontFamily: fonts.serif, fontSize: 26, color: colors.forest }}>{value}</Text>
+    <Card style={{ paddingVertical: space.md, marginBottom: space.md }}>
+      <Figure size={26}>{String(value)}</Figure>
       <Small>{label}</Small>
     </Card>
   );
 }
 
-function when(ts: string | null): string {
-  if (!ts) return '';
-  return formatDate(toISODate(new Date(ts)), { weekday: false, year: true });
+const when = (ts: string | null) => (ts ? formatDate(toISODate(new Date(ts)), { weekday: false, year: true }) : '');
+
+/** How many there are, or how many match what's been searched for. */
+function Count({ n, of, one, many }: { n: number; of: number; one: string; many?: string }) {
+  return (
+    <Small style={{ marginBottom: space.md }}>{n === of ? plural(of, one, many) : `${n} of ${plural(of, one, many)}`}</Small>
+  );
 }
 
-function Count({ n, of, noun }: { n: number; of: number; noun: string }) {
-  return <Small style={{ marginBottom: space.md }}>{n === of ? `${of} ${noun}` : `${n} of ${of} ${noun}`}</Small>;
-}
-
-function More({ left, onPress }: { left: number; onPress: () => void }) {
-  if (left <= 0) return null;
-  return <Button variant="secondary" label={`Show more (${left} left)`} onPress={onPress} />;
-}
-
-function People({ people, query, shown, more }: { people: AdminPerson[]; query: string; shown: number; more: () => void }) {
+function People({ people, query }: { people: AdminPerson[]; query: string }) {
   const list = people.filter((p) => matches(query, p.name ?? '', p.email ?? '', p.phone ?? '', ...p.yards.map((y) => y.name)));
   if (list.length === 0) return <Empty icon="search" text="Nobody matches." />;
   return (
     <>
-      <Count n={list.length} of={people.length} noun={people.length === 1 ? 'person' : 'people'} />
-      {list.slice(0, shown).map((p) => (
-        <Card key={p.id} style={{ marginBottom: space.sm }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink }}>{p.name || 'No name yet'}</Text>
-              <Text selectable style={{ fontFamily: fonts.sans, fontSize: 14, color: colors.ink }}>
-                {p.email}
+      <Count n={list.length} of={people.length} one="person" many="people" />
+      <LongList
+        items={list}
+        first={50}
+        step={50}
+        noun="people"
+        row={(p, last) => (
+          <View style={{ paddingVertical: space.md, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.oat }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Text style={{ flex: 1, fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>
+                {p.name || 'No name yet'}
               </Text>
-              {!!p.phone && (
-                <Text selectable style={{ fontFamily: fonts.sans, fontSize: 14, color: colors.ink }}>
-                  {p.phone}
-                </Text>
-              )}
-            </View>
-            {!p.confirmed && <Pill tone="saddle" label="Email not confirmed" />}
-          </Row>
-          <Small style={{ marginTop: space.xs }}>
-            {p.yards.length === 0 ? 'Not in a yard yet' : p.yards.map((y) => `${y.name} (${ROLE[y.role]})`).join(' · ')}
-          </Small>
-          <Small>
-            Joined {when(p.joined)}
-            {p.lastLogin ? ` · Last logged in ${formatTime(p.lastLogin)}` : ' · Never logged in'}
-          </Small>
-        </Card>
-      ))}
-      <More left={list.length - shown} onPress={more} />
+              {!p.confirmed && <Pill tone="saddle" label="Email not confirmed" />}
+            </Row>
+            <Text selectable style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.ink }}>
+              {[p.email, p.phone].filter(Boolean).join(' · ')}
+            </Text>
+            <Small style={{ marginTop: 2 }}>
+              {p.yards.length === 0 ? 'Not in a yard yet' : p.yards.map((y) => `${y.name} (${ROLE[y.role]})`).join(' · ')}
+            </Small>
+            <Small>
+              Joined {when(p.joined)}
+              {p.lastLogin ? `, last logged in ${shortWhen(p.lastLogin)}` : ', never logged in'}
+            </Small>
+          </View>
+        )}
+      />
     </>
   );
 }
@@ -156,51 +171,42 @@ function Yards({ yards, query }: { yards: AdminYard[]; query: string }) {
   if (list.length === 0) return <Empty icon="search" text="No yards match." />;
   return (
     <>
-      <Count n={list.length} of={yards.length} noun={yards.length === 1 ? 'yard' : 'yards'} />
-      {list.map((y) => (
-        <Card key={y.id} style={{ marginBottom: space.sm }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm }}>
-            <Text style={{ flex: 1, fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink }}>{y.name}</Text>
-            {!!y.deleteOn && <Pill tone="rose" label={`Closing ${formatDate(y.deleteOn, { weekday: false })}`} />}
-          </Row>
-          <Small>Owner: {y.owner || 'Unknown'}</Small>
-          <Small>
-            {y.horses} {y.horses === 1 ? 'horse' : 'horses'} · {y.horseOwners} horse {y.horseOwners === 1 ? 'owner' : 'owners'} ·{' '}
-            {y.staff} staff
-          </Small>
-          <Small>Set up {when(y.created)}</Small>
-        </Card>
-      ))}
+      <Count n={list.length} of={yards.length} one="yard" />
+      <LongList
+        items={list}
+        first={50}
+        step={50}
+        noun="yards"
+        row={(y, last) => (
+          <ListItem
+            last={last}
+            strong
+            title={y.name}
+            subtitle={[y.owner || 'Owner not known', `set up ${when(y.created)}`].join(' · ')}
+            note={[plural(y.horses, 'horse'), plural(y.horseOwners, 'horse owner'), `${y.staff} staff`].join(' · ')}
+            right={y.deleteOn ? <Pill tone="rose" label={`Closing ${formatDate(y.deleteOn, { weekday: false })}`} /> : undefined}
+          />
+        )}
+      />
     </>
   );
 }
 
-function Horses({ overview, query, shown, more }: { overview: AdminOverview; query: string; shown: number; more: () => void }) {
-  const all = overview.horses;
-  const list = all.filter((h) => matches(query, h.name ?? '', h.yard, h.owner ?? ''));
+function Horses({ overview, query }: { overview: AdminOverview; query: string }) {
+  const list = overview.horses.filter((h) => matches(query, h.name ?? '', h.yard, h.owner ?? ''));
   if (list.length === 0) return <Empty icon="search" text="No horses match." />;
   return (
     <>
-      <Count n={list.length} of={all.length} noun={all.length === 1 ? 'horse' : 'horses'} />
-      <Card style={{ paddingVertical: 0, marginBottom: space.md }}>
-        {list.slice(0, shown).map((h, i, shownList) => (
-          <View
-            key={h.id}
-            style={{
-              paddingVertical: space.md,
-              borderBottomWidth: i === shownList.length - 1 ? 0 : 1,
-              borderBottomColor: colors.stone,
-            }}
-          >
-            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink }}>{h.name || 'Unnamed horse'}</Text>
-            <Small>
-              {h.yard}
-              {h.owner ? ` · ${h.owner}` : ''}
-            </Small>
-          </View>
-        ))}
-      </Card>
-      <More left={list.length - shown} onPress={more} />
+      <Count n={list.length} of={overview.horses.length} one="horse" />
+      <LongList
+        items={list}
+        first={50}
+        step={50}
+        noun="horses"
+        row={(h, last) => (
+          <ListItem last={last} title={h.name || 'Unnamed horse'} subtitle={[h.yard, h.owner].filter(Boolean).join(' · ')} />
+        )}
+      />
     </>
   );
 }
