@@ -149,7 +149,7 @@ export function Sheet({
                   opacity: pressed ? 0.6 : 1,
                 })}
               >
-                <Feather name="x" size={18} color={colors.ink} />
+                <Feather aria-hidden name="x" size={18} color={colors.ink} />
               </Pressable>
             </View>
           )}

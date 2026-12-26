@@ -38,3 +38,16 @@ export async function shareText(message: string, title?: string): Promise<void> 
     globalThis.prompt?.('Copy this and send it:', message);
   }
 }
+
+/** Whether the app can copy something with a tap. In the phone apps people press and hold the words instead. */
+export const canCopy = Platform.OS === 'web';
+
+/** Copies one thing, such as a sort code, ready to paste into a bank's app. */
+export async function copyText(text: string, what: string): Promise<void> {
+  try {
+    await globalThis.navigator.clipboard.writeText(text);
+    toast(`${what} copied`, { icon: 'copy' });
+  } catch {
+    globalThis.prompt?.(`${what}:`, text);
+  }
+}

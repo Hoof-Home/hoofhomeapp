@@ -77,7 +77,7 @@ export function ToastHost() {
             transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
           }}
         >
-          <Feather name={t.icon ?? 'check'} size={17} color={colors.cream} />
+          <Feather aria-hidden name={t.icon ?? 'check'} size={17} color={colors.cream} />
           <Text
             style={{
               flexShrink: 1,

@@ -62,7 +62,8 @@ const records = (db: DB, list: object[]) => {
 function invoiceLines(db: DB, invoices: DB['invoices']): Row[] {
   const name = namer(db);
   return invoices.flatMap((inv) =>
-    inv.lines.map((l) => ({ invoice: inv.number, owner: name(inv.ownerId), ...flatten(l, name) })),
+    // What a line was made from is the app's own note, so it stays out.
+    inv.lines.map(({ from: _from, ...l }) => ({ invoice: inv.number, owner: name(inv.ownerId), ...flatten(l, name) })),
   );
 }
 

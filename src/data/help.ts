@@ -51,12 +51,12 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Can I invoice everyone at once?',
-    a: 'Yes. Billing → “Invoice everyone” makes one invoice per owner for the month. You can also have it run automatically on a day you choose, and change days or a daily charge for horses that arrived or left part way through.',
+    a: 'Yes. Billing → “Invoice everyone” makes one invoice per owner for the month, with livery, extras and lessons on it. Tap a horse’s “Here for part of the month?” if they came or left part way through. To have it done for you, turn on Billing → “Automatic monthly invoices”.',
     for: ['yard'],
   },
   {
     q: 'I made a mistake on an invoice. Can I fix it?',
-    a: 'Yes. Open the invoice and tap “Edit invoice”. If it was already sent, the owner is told it changed and sees the new total.',
+    a: 'Yes. Open the invoice, tap the “…” button at the top, then “Edit invoice”. If it was already sent, the owner is told it changed and sees the new total. A payment recorded by mistake can be taken off there too, from the “…” beside the payment.',
     for: ['yard'],
   },
   {
@@ -136,7 +136,7 @@ export const OWNER_FAQS: Faq[] = [
   },
   {
     q: 'How do I pay my invoice?',
-    a: 'Open the invoice from Account. It shows your yard’s bank details, and a card payment button if your yard has set one up. Tap “I’ve paid” after a bank transfer so the yard knows to check.',
+    a: 'Open the invoice from Account and tap “Pay”. You’ll see your yard’s bank details, ready to copy into your banking app, and a card button if your yard takes cards. After a transfer, tap “I’ve sent the transfer” so the yard knows to look out for it.',
   },
   {
     q: 'What is the Hoof & Home setup charge on my first invoice?',

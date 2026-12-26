@@ -280,6 +280,9 @@ export function halfHours(fromHour: number, toHour: number): string[] {
   return out;
 }
 
+/** "1 invoice", "3 invoices". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 /** "£1,192.00". */
 export function money(n: number): string {
   const [pounds, pence] = Math.abs(n).toFixed(2).split('.');

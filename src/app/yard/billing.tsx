@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { Tip } from '@/components/help';
+import { Amount, InvoicePill, type InvoiceState, invoiceState } from '@/components/invoices';
 import { BalanceCard } from '@/components/shared';
 import { toast } from '@/components/Toast';
 import {
@@ -19,29 +20,19 @@ import {
   Screen,
   SearchBox,
   Section,
-  Strong,
   Tiles,
   confirm,
   matches,
 } from '@/components/ui';
 import { Narrow, useWide } from '@/components/useWide';
-import { billableRequest, sendInvoice } from '@/data/billing';
+import { sendInvoice, sum, waitingToBill } from '@/data/billing';
 import { inviteOwners } from '@/data/invites';
 import { useMe, useStore } from '@/data/store';
-import type { DB, Invoice } from '@/data/types';
-import { balance, formatDate, horseNames, invoiceOutstanding, invoiceTotal, money, personName, today } from '@/data/util';
-import { colors, space, tabular } from '@/theme';
+import type { Invoice } from '@/data/types';
+import { balance, formatDate, horseNames, invoiceOutstanding, invoiceTotal, money, personName, plural } from '@/data/util';
+import { colors, space } from '@/theme';
 
 type Show = 'unpaid' | 'overdue' | 'draft' | 'paid' | 'all';
-
-/** Where an invoice has got to. */
-function state(db: DB, inv: Invoice): 'draft' | 'paid' | 'overdue' | 'unpaid' {
-  if (inv.status === 'Draft') return 'draft';
-  if (invoiceOutstanding(db, inv) <= 0.005) return 'paid';
-  return inv.due < today() ? 'overdue' : 'unpaid';
-}
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function Billing() {
   const { db, mutate } = useStore();
@@ -56,26 +47,32 @@ function Billing() {
     .sort((a, b) => b.owes - a.owes || a.name.localeCompare(b.name));
   const total = accounts.reduce((s, a) => s + Math.max(0, a.owes), 0);
 
-  const states = new Map(db.invoices.map((i) => [i.id, state(db, i)]));
+  const states = new Map(db.invoices.map((i) => [i.id, invoiceState(db, i)]));
   const overdue = db.invoices.filter((i) => states.get(i.id) === 'overdue');
   const late = overdue.reduce((s, i) => s + invoiceOutstanding(db, i), 0);
-  const unpaid = db.invoices.filter((i) => states.get(i.id) === 'unpaid').length + overdue.length;
+  const unpaid = db.invoices.filter((i) => inShow(states.get(i.id)!, 'unpaid')).length;
   const drafts = db.invoices.filter((i) => i.status === 'Draft');
   const claims = db.invoices.filter((i) => i.paidClaim && invoiceOutstanding(db, i) > 0.005);
 
-  // Accepted or done extra services not yet on an invoice, by owner. New requests wait in Needs attention.
+  // Extras and lessons not yet on an invoice, by owner. New requests wait in Needs attention.
   const extras = billed
     .map((id) => {
-      const rs = db.serviceRequests.filter((r) => r.ownerId === id && !r.invoiced && billableRequest(r));
-      const sum = rs.reduce((s, r) => s + (db.services.find((x) => x.id === r.serviceId)?.price ?? 0) * (r.quantity ?? 1), 0);
-      const names = [...new Set(rs.map((r) => db.services.find((x) => x.id === r.serviceId)?.name).filter(Boolean))];
-      return { id, name: personName(db, id), n: rs.length, sum, names };
+      const lines = waitingToBill(db, id);
+      const names = [
+        ...new Set(
+          lines.map((l) => {
+            const r = db.serviceRequests.find((x) => x.id === l.from?.service);
+            return r ? db.services.find((x) => x.id === r.serviceId)!.name : 'Lesson';
+          }),
+        ),
+      ];
+      return { id, name: personName(db, id), n: lines.length, total: sum(lines), names };
     })
     .filter((x) => x.n > 0);
   const auto = db.yard.autoInvoice;
 
   const toBill = extras.length > 0 && (
-    <Section title="Extras to invoice" note="Accepted or done, and not on an invoice yet.">
+    <Section title="Extras to invoice" note="Done or accepted, and not on an invoice yet.">
       <LongList
         items={extras}
         row={(x, last) => (
@@ -84,7 +81,7 @@ function Billing() {
             title={x.name}
             subtitle={`${x.names.slice(0, 2).join(', ')}${x.names.length > 2 ? ` and ${x.names.length - 2} more` : ''}`}
             left={<IconBadge name="shopping-bag" size={40} />}
-            right={<Amount value={x.sum} />}
+            right={<Amount value={x.total} />}
             onPress={() => router.push(`/invoice/new?ownerId=${x.id}`)}
           />
         )}
@@ -105,7 +102,7 @@ function Billing() {
             left={<PersonAvatar name={a.name} size={40} />}
             right={
               a.owes > 0.005 ? (
-                <Amount value={a.owes} due />
+                <Amount value={a.owes} color={colors.saddle} />
               ) : (
                 <Pill tone="moss" label={a.owes < -0.005 ? 'In credit' : 'Settled'} />
               )
@@ -209,7 +206,7 @@ function Billing() {
                     : 'Off. Turn them on and billing runs itself.'
                 }
                 left={<IconBadge name="repeat" tone={auto?.on ? 'moss' : 'oat'} size={40} />}
-                onPress={() => router.push('/invoice/run')}
+                onPress={() => router.push('/invoice/auto')}
               />
             </Card>
           </View>
@@ -219,12 +216,8 @@ function Billing() {
   );
 }
 
-function Amount({ value, due }: { value: number; due?: boolean }) {
-  return <Strong style={[tabular, { color: due ? colors.saddle : colors.ink }]}>{money(value)}</Strong>;
-}
-
 /** Every invoice, unpaid ones first, with filters and a search once there are a few. */
-function Invoices({ states }: { states: Map<string, ReturnType<typeof state>> }) {
+function Invoices({ states }: { states: Map<string, InvoiceState> }) {
   const { db } = useStore();
   const [q, setQ] = useState('');
   const is = (i: Invoice) => states.get(i.id)!;
@@ -272,14 +265,15 @@ function Invoices({ states }: { states: Map<string, ReturnType<typeof state>> })
   );
 }
 
-const inShow = (s: ReturnType<typeof state>, show: Show) =>
-  show === 'all' || s === show || (show === 'unpaid' && s === 'overdue');
+/** Unpaid takes in everything with money still to come: late, or paid in part. */
+const inShow = (s: InvoiceState, show: Show) =>
+  show === 'all' || s === show || (show === 'unpaid' && (s === 'overdue' || s === 'part'));
 
-function InvoiceRow({ inv, status, last }: { inv: Invoice; status: ReturnType<typeof state>; last: boolean }) {
+function InvoiceRow({ inv, status, last }: { inv: Invoice; status: InvoiceState; last: boolean }) {
   const { db } = useStore();
   const total = invoiceTotal(inv);
   const left = invoiceOutstanding(db, inv);
-  const part = (status === 'unpaid' || status === 'overdue') && left < total - 0.005;
+  const part = (status === 'part' || status === 'overdue') && left < total - 0.005;
   return (
     <ListItem
       last={last}
@@ -299,20 +293,7 @@ function InvoiceRow({ inv, status, last }: { inv: Invoice; status: ReturnType<ty
       right={
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
           <Amount value={total} />
-          <Pill
-            tone={status === 'overdue' ? 'rose' : status === 'paid' ? 'moss' : status === 'draft' ? 'oat' : 'saddle'}
-            label={
-              status === 'overdue'
-                ? 'Overdue'
-                : status === 'paid'
-                  ? 'Paid'
-                  : status === 'draft'
-                    ? 'Draft'
-                    : part
-                      ? 'Part paid'
-                      : 'Unpaid'
-            }
-          />
+          <InvoicePill state={status} />
         </View>
       }
     />

@@ -90,7 +90,7 @@ function RoundButton({
         pressed && { opacity: 0.55 },
       ]}
     >
-      <Feather name={icon} size={20} color={colors.forest} />
+      <Feather aria-hidden name={icon} size={20} color={colors.forest} />
       {children}
     </Pressable>
   );
@@ -169,7 +169,7 @@ export function AppHeader({ options, route, back, tab }: HeaderProps) {
                 pressed && { opacity: 0.55 },
               ]}
             >
-              <Feather name="chevron-left" size={26} color={colors.forest} />
+              <Feather aria-hidden name="chevron-left" size={26} color={colors.forest} />
             </Pressable>
           )}
           <Text

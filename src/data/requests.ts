@@ -1,6 +1,6 @@
 import { on } from './features';
 import { notifyRequestOutcome } from './notify';
-import type { DB } from './types';
+import type { DB, Invoice } from './types';
 import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid, withQty } from './util';
 
 /** Tick or untick an owner request (care or extra service). Ticking a care request tells the owner it's done. */
@@ -189,11 +189,21 @@ function requestItems(db: DB, keep: (r: { id: string; date: string; status: stri
 }
 
 /** Tells an owner something about one of their requests or invoices, in their inbox and as a push. */
-function tell(d: DB, userId: string, key: string, title: string, body: string, href?: string) {
+function tell(
+  d: DB,
+  userId: string,
+  key: string,
+  title: string,
+  body: string,
+  href?: string,
+  kind: 'request' | 'payment' = 'request',
+) {
+  // Someone who has left the yard has no inbox here any more.
+  if (!d.users.some((u) => u.id === userId)) return;
   d.notifications.push({
     id: uid('n'),
     userId,
-    kind: 'request',
+    kind,
     key,
     title,
     body,
@@ -252,15 +262,19 @@ export function answerPaymentClaim(d: DB, invoiceId: string, received: boolean) 
   if (!inv?.paidClaim) return;
   const left = invoiceOutstanding(d, inv);
   if (received) {
-    if (left > 0.005)
+    if (left > 0.005) {
+      const id = uid('pay');
+      const amount = Math.round(left * 100) / 100;
       d.payments.push({
-        id: uid('pay'),
+        id,
         ownerId: inv.ownerId,
-        amount: Math.round(left * 100) / 100,
+        amount,
         date: today(),
         method: inv.paidClaim.method,
         invoiceId: inv.id,
       });
+      thankForPayment(d, inv, id, amount);
+    }
   } else {
     tell(
       d,
@@ -269,9 +283,24 @@ export function answerPaymentClaim(d: DB, invoiceId: string, received: boolean) 
       `Payment for ${inv.number} not received yet`,
       `${d.yard.name} hasn't received the ${money(left)} yet. It can take a day or two to arrive; if it's been longer, please check the details and message the yard.`,
       `/invoice/${inv.id}`,
+      'payment',
     );
   }
   inv.paidClaim = undefined;
+}
+
+/** The yard has an owner's money: tell them, so they aren't left wondering. */
+export function thankForPayment(d: DB, inv: Invoice, paymentId: string, amount: number) {
+  const left = invoiceOutstanding(d, inv);
+  tell(
+    d,
+    inv.ownerId,
+    `paid:${paymentId}`,
+    'Payment received, thank you',
+    `${d.yard.name} has your ${money(amount)} for ${inv.number}. ${left > 0.005 ? `There’s ${money(left)} left to pay.` : 'It’s all paid.'}`,
+    `/invoice/${inv.id}`,
+    'payment',
+  );
 }
 
 /** An overdue booster: given today (recorded, with the next one due on the same cycle), or not done (off the list for a week). */

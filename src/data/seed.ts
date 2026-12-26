@@ -1,5 +1,5 @@
 import type { Booking, DB, Horse, Lesson, Service } from './types';
-import { addDays, parseDate, today } from './util';
+import { addDays, formatDate, parseDate, today } from './util';
 
 export const DB_VERSION = 5;
 
@@ -95,6 +95,8 @@ export function seed(): DB {
     x.setHours(h, m, 0, 0);
     return x.toISOString();
   };
+  // The month some days ago, as it's written on an invoice: "Dec".
+  const month = (n: number) => formatDate(d(n), { weekday: false }).split(' ')[1];
 
   return {
     version: DB_VERSION,
@@ -408,11 +410,11 @@ export function seed(): DB {
           {
             id: 'gm1',
             fromId: 'u_yard',
-            body: 'Top Barn: the water troughs are being cleaned Thursday morning, so buckets will be topped up by hand.',
-            at: ts(1, 9, 15),
+            body: 'Top Barn: the water troughs are being cleaned in the morning, so buckets will be topped up by hand.',
+            at: ts(-1, 16, 15),
           },
         ],
-        lastRead: { u_yard: ts(1, 9, 15) },
+        lastRead: { u_yard: ts(-1, 16, 15) },
       },
     ],
     threads: [
@@ -564,8 +566,8 @@ export function seed(): DB {
         due: d(-30),
         status: 'Sent',
         lines: [
-          { id: 'l1', description: 'Full livery — Bramble (Nov)', qty: 1, unitPrice: 520 },
-          { id: 'l2', description: 'Part livery — Pip (Nov)', qty: 1, unitPrice: 340 },
+          { id: 'l1', description: `Full livery — Bramble (${month(-44)})`, qty: 1, unitPrice: 520 },
+          { id: 'l2', description: `Part livery — Pip (${month(-44)})`, qty: 1, unitPrice: 340 },
         ],
       },
       {
@@ -576,8 +578,8 @@ export function seed(): DB {
         due: d(0),
         status: 'Sent',
         lines: [
-          { id: 'l3', description: 'Full livery — Bramble (Dec)', qty: 1, unitPrice: 520 },
-          { id: 'l4', description: 'Part livery — Pip (Dec)', qty: 1, unitPrice: 340 },
+          { id: 'l3', description: `Full livery — Bramble (${month(-14)})`, qty: 1, unitPrice: 520 },
+          { id: 'l4', description: `Part livery — Pip (${month(-14)})`, qty: 1, unitPrice: 340 },
           { id: 'l5', description: 'Rug change', qty: 6, unitPrice: 2 },
         ],
       },
@@ -588,7 +590,7 @@ export function seed(): DB {
         issued: d(-14),
         due: d(0),
         status: 'Sent',
-        lines: [{ id: 'l6', description: 'Full livery — Monty (Dec)', qty: 1, unitPrice: 520 }],
+        lines: [{ id: 'l6', description: `Full livery — Monty (${month(-14)})`, qty: 1, unitPrice: 520 }],
       },
       {
         id: 'i4',
@@ -597,7 +599,7 @@ export function seed(): DB {
         issued: d(-14),
         due: d(0),
         status: 'Sent',
-        lines: [{ id: 'l7', description: 'DIY livery — Duchess (Dec)', qty: 1, unitPrice: 180 }],
+        lines: [{ id: 'l7', description: `DIY livery — Duchess (${month(-14)})`, qty: 1, unitPrice: 180 }],
       },
     ],
     payments: [

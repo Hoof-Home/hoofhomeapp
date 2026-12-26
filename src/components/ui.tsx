@@ -33,7 +33,8 @@ export type IconName = React.ComponentProps<typeof Feather>['name'];
 export type Scroller = React.ComponentRef<typeof ScrollView>;
 
 export function Icon({ name, size = 18, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
-  return <Feather name={name} size={size} color={color} />;
+  // The words beside it, or its button's label, say what it means.
+  return <Feather aria-hidden name={name} size={size} color={color} />;
 }
 
 /* ---------- Layout ---------- */
@@ -846,9 +847,7 @@ export function Field({
           !!problem && ring(colors.rose),
         ]}
       >
-        {!!prefix && (
-          <Text style={[styles.inputText, { color: colors.muted, paddingVertical: 0, marginRight: 4 }]}>{prefix}</Text>
-        )}
+        {!!prefix && <Text style={[styles.prefix, focused && { color: colors.ink }]}>{prefix}</Text>}
         <TextInput
           placeholderTextColor={colors.hint}
           multiline={multiline}
@@ -1086,7 +1085,7 @@ export function Tick({ on, size = 24 }: { on: boolean; size?: number }) {
         eased,
       ]}
     >
-      {on && <Feather name="check" size={size * 0.68} color={colors.cream} />}
+      {on && <Feather aria-hidden name="check" size={size * 0.68} color={colors.cream} />}
     </View>
   );
 }
@@ -1889,6 +1888,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 13,
     paddingHorizontal: 0,
   },
+  prefix: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22, color: colors.muted, marginRight: 5 },
   weekday: { flex: 1, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 11, lineHeight: 16, color: colors.muted },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {

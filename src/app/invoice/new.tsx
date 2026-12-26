@@ -1,367 +1,425 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Body, Button, Card, Chips, DateField, Field, IconButton, Row, Screen, Section, Small, Spacer } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
-import type { InvoiceLine } from '@/data/types';
-import { addDays, formatDate, lessonCost, lessonLabel, money, priceGroups, today, uid, withQty } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
 import { only } from '@/components/guards';
-import { on } from '@/data/features';
-import { liveryFeeAfterDiscount, LIVERY_FEE_PERCENT_OFF, setupFeeLines } from '@/data/plan';
+import { BillRow, InvoicePaper, LineSheet, Lines, type Part, PartMonth, TotalRow, partWords } from '@/components/invoices';
+import { toast } from '@/components/Toast';
 import {
-  billSetupFee,
+  Button,
+  Card,
+  DateField,
+  Empty,
+  Eyebrow,
+  Field,
+  LinkText,
+  ListItem,
+  LongList,
+  Notice,
+  PersonAvatar,
+  Row,
+  Screen,
+  SearchBox,
+  Section,
+  Segmented,
+  matches,
+} from '@/components/ui';
+import { Narrow, useWide } from '@/components/useWide';
+import {
+  addInvoice,
   billableRequest,
-  setupFeeDue,
-  dailyRate,
-  daysInMonth,
+  billedFor,
+  feeLines,
+  lastMonth,
+  lessonLine,
+  liveryBilled,
   liveryLine,
   monthName,
   monthOf,
+  nextMonth,
   nextNumber,
-  notifyInvoice,
-  partMonth,
+  serviceLine,
+  setupFeeDue,
+  sum,
+  waitingToBill,
 } from '@/data/billing';
+import { on } from '@/data/features';
+import { inviteOwners } from '@/data/invites';
+import { useMe, useStore } from '@/data/store';
+import type { InvoiceLine, User } from '@/data/types';
+import { addDays, formatDate, horseNames, lessonLabel, money, today, uid, withQty } from '@/data/util';
+import { space } from '@/theme';
 
-/** Yard owner raises an invoice: pick the owner, add lines (or pull in requested services), then send. */
+/** One invoice for one horse owner: pick them, check what's ticked, send. */
 function NewInvoice() {
   const params = useLocalSearchParams<{ ownerId?: string }>();
-  const { db, mutate } = useStore();
-  const me = useMe();
-  const owners = db.users.filter((u) => u.role === 'owner');
-  const [ownerId, setOwnerId] = useState<string | undefined>(params.ownerId ?? owners[0]?.id);
-  const [lines, setLines] = useState<InvoiceLine[]>([]);
-  const [pulled, setPulled] = useState<string[]>([]);
-  const [pulledLessons, setPulledLessons] = useState<string[]>([]);
-  const [issued, setIssued] = useState(today());
-  const [due, setDue] = useState(addDays(today(), 14));
-  const [note, setNote] = useState('');
-  const [desc, setDesc] = useState('');
-  const [qty, setQty] = useState('1');
-  const [price, setPrice] = useState('');
-  // Part-month livery: which horse is open, and how many days to charge.
-  const [partFor, setPartFor] = useState<string | undefined>();
-  const [partDays, setPartDays] = useState('');
-  const [partDaily, setPartDaily] = useState('');
-  // The line ids of the Hoof & Home set-up fee and its discount, once added.
-  const [feeLines, setFeeLines] = useState<string[]>([]);
-  const billMonth = monthOf(issued);
-  const monthDays = daysInMonth(billMonth);
-
-  const owner = db.users.find((u) => u.id === ownerId);
-  const horses = db.horses.filter((h) => h.ownerId === ownerId);
-  const pending = (on(db, 'services') ? db.serviceRequests : []).filter(
-    (r) => r.ownerId === ownerId && !r.invoiced && billableRequest(r) && !pulled.includes(r.id),
-  );
-  const unbilledLessons = (on(db, 'lessons') ? db.lessons : [])
-    .filter((l) => l.booking && l.booking.ownerId === ownerId && !l.booking.invoiced && !pulledLessons.includes(l.id))
-    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const feeDue = owner ? setupFeeDue(db, owner) : undefined;
-  const feeAdded = !!feeLines[0] && lines.some((l) => l.id === feeLines[0]);
-  const total = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-
-  const addLine = (description: string, q: number, unitPrice: number) =>
-    setLines((ls) => [...ls, { id: uid('l'), description, qty: q, unitPrice }]);
-
-  const save = (send: boolean) => {
-    if (!ownerId || !lines.length) return;
-    const id = uid('i');
-    const number = nextNumber(db.invoices.map((i) => i.number));
-    mutate((d) => {
-      d.invoices.push({
-        id,
-        number,
-        ownerId,
-        issued,
-        due,
-        lines,
-        status: send ? 'Sent' : 'Draft',
-        note: note.trim() || undefined,
-        sources: { services: pulled, lessons: pulledLessons, setupFee: feeAdded || undefined },
-      });
-      if (feeAdded) billSetupFee(d, ownerId, id);
-      for (const r of d.serviceRequests) if (pulled.includes(r.id)) r.invoiced = true;
-      for (const l of d.lessons) if (l.booking && pulledLessons.includes(l.id)) l.booking.invoiced = true;
-      const inv = d.invoices.find((x) => x.id === id);
-      if (send && inv) notifyInvoice(d, inv, me.id);
-    });
-    router.replace(`/invoice/${id}`);
-  };
-
+  const { db } = useStore();
+  const owners = db.users.filter((u) => u.role === 'owner').sort((a, b) => a.name.localeCompare(b.name));
+  const [ownerId, setOwnerId] = useState(params.ownerId);
+  const owner = owners.find((o) => o.id === ownerId);
   return (
     <>
       <Stack.Screen options={{ title: 'New invoice' }} />
+      {owner ? (
+        // A fresh start for each person, so nothing picked for one can end up on another's invoice.
+        <Compose key={owner.id} owner={owner} onSwap={owners.length > 1 ? () => setOwnerId(undefined) : undefined} />
+      ) : (
+        <WhoFor owners={owners} onPick={setOwnerId} />
+      )}
+    </>
+  );
+}
+
+function WhoFor({ owners, onPick }: { owners: User[]; onPick: (id: string) => void }) {
+  const { db } = useStore();
+  const [q, setQ] = useState('');
+  const shown = owners.filter((o) => matches(q, o.name, horseNames(db, o.id)));
+  if (!owners.length)
+    return (
       <Screen>
-        <Chips
-          label="Bill to"
-          options={owners.map((o) => o.name)}
-          value={owner?.name}
-          onChange={(n) => {
-            setOwnerId(owners.find((o) => o.name === n)?.id);
-            setLines([]);
-            setPulled([]);
-          }}
+        <Empty
+          icon="users"
+          title="No horse owners yet"
+          text="Once they’ve joined you can invoice them here."
+          action={{ label: 'Invite horse owners', icon: 'share', onPress: () => inviteOwners(db) }}
         />
-
-        <Section title="Lines">
-          {lines.length === 0 ? (
-            <Body muted>Add livery, services or anything else below.</Body>
-          ) : (
-            <Card style={{ paddingVertical: 4 }}>
-              {lines.map((l) => (
-                <Row key={l.id} style={{ paddingVertical: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>{l.description}</Text>
-                    <Small>
-                      {l.qty} × {money(l.unitPrice)}
-                    </Small>
-                  </View>
-                  <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>
-                    {money(l.qty * l.unitPrice)}
-                  </Text>
-                  <IconButton
-                    name="x"
-                    color={colors.faint}
-                    onPress={() =>
-                      setLines((ls) => ls.filter((x) => x.id !== l.id && !(feeLines.includes(l.id) && feeLines.includes(x.id))))
-                    }
-                  />
-                </Row>
-              ))}
-              <Row
-                style={{
-                  justifyContent: 'space-between',
-                  borderTopWidth: 0.5,
-                  borderTopColor: colors.stone,
-                  paddingVertical: 10,
-                }}
-              >
-                <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>Total</Text>
-                <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.forest }}>{money(total)}</Text>
-              </Row>
-            </Card>
-          )}
-        </Section>
-
-        {feeDue && !feeAdded && (
-          <Section title="Hoof & Home set-up fee">
-            <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-              <Small style={{ flex: 1 }}>
-                This is {owner?.name}’s first invoice, so the one-off Hoof & Home setup fee goes on it
-                {LIVERY_FEE_PERCENT_OFF > 0 ? ` (${LIVERY_FEE_PERCENT_OFF}% off for now)` : ''}.
-              </Small>
-              <Button
-                small
-                variant="secondary"
-                icon="plus"
-                label={LIVERY_FEE_PERCENT_OFF >= 100 ? 'Add (free)' : money(liveryFeeAfterDiscount(feeDue.amount))}
-                onPress={() => {
-                  const added = setupFeeLines(feeDue.amount).map((l) => ({ id: uid('l'), ...l }));
-                  setLines((ls) => [...ls, ...added]);
-                  setFeeLines(added.map((l) => l.id));
-                }}
-              />
-            </Row>
-          </Section>
-        )}
-
-        {pending.length > 0 && (
-          <Section title="Requested services not yet billed">
-            {pending.map((r) => {
-              const s = db.services.find((x) => x.id === r.serviceId);
-              const h = db.horses.find((x) => x.id === r.horseId);
+      </Screen>
+    );
+  return (
+    <Screen>
+      <Section title="Who’s it for?">
+        {owners.length > 8 && <SearchBox value={q} onChange={setQ} placeholder="Search by name or horse" />}
+        {shown.length ? (
+          <LongList
+            items={shown}
+            first={12}
+            noun="people"
+            row={(o, last) => {
+              const extras = waitingToBill(db, o.id);
               return (
-                <Row key={r.id} style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-                  <Small style={{ flex: 1 }}>
-                    {withQty(s?.name ?? '', r.quantity)} · {h?.name} · {formatDate(r.date)}
-                  </Small>
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="plus"
-                    label={s ? money(s.price * (r.quantity ?? 1)) : 'Add'}
-                    onPress={() => {
-                      if (s)
-                        addLine(`${s.name} — ${h?.name} (${formatDate(r.date, { weekday: false })})`, r.quantity ?? 1, s.price);
-                      setPulled((p) => [...p, r.id]);
-                    }}
-                  />
-                </Row>
+                <ListItem
+                  last={last}
+                  title={o.name}
+                  subtitle={horseNames(db, o.id) || 'No horses yet'}
+                  note={extras.length ? `${money(sum(extras))} not invoiced yet` : undefined}
+                  left={<PersonAvatar name={o.name} />}
+                  onPress={() => onPick(o.id)}
+                />
               );
-            })}
-          </Section>
-        )}
-
-        {unbilledLessons.length > 0 && (
-          <Section title="Lessons not yet billed">
-            {unbilledLessons.map((l) => {
-              const h = db.horses.find((x) => x.id === l.booking?.horseId);
-              const label = `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`;
-              return (
-                <Row key={l.id} style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-                  <Small style={{ flex: 1 }}>
-                    Lesson{h ? ` · ${h.name}` : ''} · {formatDate(l.date)} · {lessonLabel(l.time, l.minutes)}
-                  </Small>
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="plus"
-                    label={money(lessonCost(db.yard, l.minutes))}
-                    onPress={() => {
-                      addLine(label, 1, lessonCost(db.yard, l.minutes));
-                      setPulledLessons((p) => [...p, l.id]);
-                    }}
-                  />
-                </Row>
-              );
-            })}
-          </Section>
-        )}
-
-        <Section title="Quick add" action={{ label: 'Edit prices', onPress: () => router.push('/pricing') }}>
-          <Small style={{ marginBottom: space.sm }}>Livery</Small>
-          <Row style={{ flexWrap: 'wrap', marginBottom: space.md }}>
-            {horses.map((h) => (
-              <React.Fragment key={h.id}>
-                <Button
-                  small
-                  variant="secondary"
-                  icon="home"
-                  label={`${h.livery} livery — ${h.name} · ${money(db.yard.liveryPrices[h.livery])}`}
-                  onPress={() => setLines((ls) => [...ls, liveryLine(db, h, billMonth)])}
-                />
-                <Button
-                  small
-                  variant="ghost"
-                  label={`Part month — ${h.name}`}
-                  onPress={() => {
-                    setPartFor(partFor === h.id ? undefined : h.id);
-                    setPartDays('');
-                  }}
-                />
-              </React.Fragment>
-            ))}
-          </Row>
-          {(() => {
-            const h = horses.find((x) => x.id === partFor);
-            if (!h) return null;
-            const days = Math.floor(Number(partDays));
-            const ok = days > 0 && days < monthDays;
-            const monthly = db.yard.liveryPrices[h.livery];
-            const usual = dailyRate(monthly, billMonth);
-            const daily = Number(partDaily.replace(/[^\d.]/g, ''));
-            const ownRate = partDaily.trim() !== '' && daily > 0;
-            return (
-              <Card tone="moss" style={{ marginBottom: space.md }}>
-                <Small style={{ marginBottom: space.sm }}>
-                  {h.name}'s {h.livery.toLowerCase()} livery is {money(monthly)} a month. {monthName(billMonth)} has {monthDays}{' '}
-                  days. For a horse that arrived or left part way through, enter the days to charge. The price is worked out from
-                  the monthly fee, or you can set your own daily charge.
-                </Small>
-                <Field
-                  label="Days to charge"
-                  keyboardType="number-pad"
-                  value={partDays}
-                  onChangeText={setPartDays}
-                  placeholder={`1 to ${monthDays - 1}`}
-                />
-                <Field
-                  label="Daily charge (optional)"
-                  keyboardType="decimal-pad"
-                  value={partDaily}
-                  onChangeText={setPartDaily}
-                  placeholder={`${money(usual)} from the monthly fee`}
-                />
-                {ok && (
-                  <Body style={{ marginBottom: space.sm }}>
-                    {ownRate
-                      ? `${days} days at ${money(daily)} a day = ${money(days * daily)}`
-                      : `${days} of ${monthDays} days = ${money(partMonth(monthly, days, billMonth))}`}
-                  </Body>
-                )}
-                <Button
-                  small
-                  label="Add part month"
-                  disabled={!ok}
-                  onPress={() => {
-                    if (!ok) return;
-                    setLines((ls) => [...ls, liveryLine(db, h, billMonth, days, ownRate ? daily : undefined)]);
-                    setPartFor(undefined);
-                    setPartDays('');
-                    setPartDaily('');
-                  }}
-                />
-              </Card>
-            );
-          })()}
-          {priceGroups(db.services).map(([cat, items]) => (
-            <View key={cat} style={{ marginBottom: space.md }}>
-              <Small style={{ marginBottom: space.sm }}>{cat}</Small>
-              <Row style={{ flexWrap: 'wrap' }}>
-                {items.map((s) => (
-                  <Button
-                    key={s.id}
-                    small
-                    variant="secondary"
-                    label={`${s.name} · ${money(s.price)}`}
-                    onPress={() => addLine(s.name, 1, s.price)}
-                  />
-                ))}
-              </Row>
-            </View>
-          ))}
-        </Section>
-
-        <Section title="Custom line">
-          <Field label="Description" value={desc} onChangeText={setDesc} placeholder="e.g. Full livery — Bramble (Jan)" />
-          <Row>
-            <View style={{ width: 90 }}>
-              <Field label="Qty" keyboardType="number-pad" value={qty} onChangeText={(v) => setQty(v.replace(/[^\d.]/g, ''))} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Price each (£)"
-                keyboardType="decimal-pad"
-                value={price}
-                onChangeText={(v) => setPrice(v.replace(/[^\d.]/g, ''))}
-              />
-            </View>
-          </Row>
-          <Button
-            small
-            variant="secondary"
-            icon="plus"
-            label="Add line"
-            disabled={!desc.trim() || !price}
-            onPress={() => {
-              addLine(desc.trim(), Number(qty) || 1, Number(price) || 0);
-              setDesc('');
-              setPrice('');
-              setQty('1');
             }}
           />
-        </Section>
+        ) : (
+          <Card>
+            <Empty icon="search" text={`Nobody matches “${q.trim()}”.`} />
+          </Card>
+        )}
+      </Section>
+    </Screen>
+  );
+}
 
-        <DateField label="Issued" value={issued} onChange={setIssued} />
-        <DateField label="Due" value={due} onChange={setDue} />
+/** Something that could go on the invoice, and whether it does unless the yard owner says otherwise. */
+type Offer = { key: string; title: string; sub: string; lines: InvoiceLine[]; suggested: boolean };
+
+function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
+  const { db, mutate } = useStore();
+  const me = useMe();
+  const wide = useWide();
+  const t = today();
+  const horses = db.horses.filter((h) => h.ownerId === owner.id);
+  const first = owner.name.split(' ')[0];
+  const auto = db.yard.autoInvoice;
+
+  const [issued, setIssued] = useState(t);
+  const [dueDate, setDueDate] = useState<string>();
+  const due = dueDate ?? addDays(issued, auto?.dueDays ?? 14);
+  // This month, or the next one once this month's livery is all billed.
+  const thisMonth = monthOf(t);
+  const [chosenMonth, setMonth] = useState<string>();
+  const month =
+    chosenMonth ?? (horses.length && horses.every((h) => liveryBilled(db, h, thisMonth)) ? nextMonth(thisMonth) : thisMonth);
+  const [parts, setParts] = useState<Record<string, Part>>({});
+  const [partFor, setPartFor] = useState<string>();
+  // Only what's been changed from the suggestions, by key.
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const [added, setAdded] = useState<InvoiceLine[]>([]);
+  const [pricing, setPricing] = useState<InvoiceLine>();
+  const [note, setNote] = useState('');
+
+  // The automatic run will bill livery by itself, so it isn't suggested here unless that's been and gone without this horse.
+  const runWillDoIt = !!auto?.on && !billedFor(db, month).has(owner.id);
+  const livery: (Offer & { horseId: string; billed: boolean })[] = horses.map((h) => {
+    const part = parts[h.id];
+    const already = liveryBilled(db, h, month);
+    return {
+      key: `livery:${h.id}:${month}`,
+      horseId: h.id,
+      title: h.name,
+      sub: already
+        ? `Already on ${already.number}`
+        : `${h.livery} livery, ${part ? partWords(part, month) : monthName(month).split(' ')[0]}`,
+      lines: [liveryLine(db, h, month, part?.days, part?.daily)],
+      suggested: !already && !runWillDoIt,
+      billed: !!already,
+    };
+  });
+  const requests = (on(db, 'services') ? db.serviceRequests : []).filter(
+    (r) => r.ownerId === owner.id && !r.invoiced && billableRequest(r),
+  );
+  const extras: Offer[] = requests.flatMap((r) => {
+    const line = serviceLine(db, r);
+    const h = db.horses.find((x) => x.id === r.horseId);
+    if (!line) return [];
+    return {
+      key: `service:${r.id}`,
+      title: withQty(db.services.find((s) => s.id === r.serviceId)!.name, r.quantity),
+      sub: [h?.name, formatDate(r.date), r.status === 'Done' ? 'done' : 'accepted'].filter(Boolean).join(' · '),
+      lines: [line],
+      suggested: true,
+    };
+  });
+  // Asked for, then taken off the price list: they still need charging for, so the price is typed in.
+  const priceless = requests.filter((r) => !serviceLine(db, r) && !added.some((l) => l.from?.service === r.id));
+  const lessons: Offer[] = (on(db, 'lessons') ? db.lessons : [])
+    .filter((l) => l.booking?.ownerId === owner.id && !l.booking.invoiced)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .map((l) => ({
+      key: `lesson:${l.id}`,
+      title: `Lesson, ${l.minutes ?? 30} min`,
+      sub: [
+        db.horses.find((h) => h.id === l.booking?.horseId)?.name,
+        `${formatDate(l.date)}, ${lessonLabel(l.time, l.minutes)}`,
+        l.date > t && 'still to come',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      lines: [lessonLine(db, l)],
+      suggested: l.date <= t,
+    }));
+  const feeDue = setupFeeDue(db, owner);
+  const fee: Offer[] = feeDue
+    ? [
+        {
+          key: 'fee',
+          title: 'Hoof & Home set-up fee',
+          sub: `Goes on ${first}’s first invoice`,
+          lines: feeLines(feeDue.amount),
+          suggested: true,
+        },
+      ]
+    : [];
+
+  const ticked = (o: Offer) => ticks[o.key] ?? o.suggested;
+  const tick = (o: Offer) => (v: boolean) => setTicks((s) => ({ ...s, [o.key]: v }));
+  const charges = [...livery, ...extras, ...lessons].filter(ticked).flatMap((o) => o.lines);
+  const real = [...charges, ...added];
+  // The fee goes last, and only alongside something else while it's free.
+  const lines =
+    real.length || sum(fee.flatMap((o) => o.lines)) > 0 ? [...real, ...fee.filter(ticked).flatMap((o) => o.lines)] : [];
+  const total = sum(lines);
+  const months = [lastMonth(thisMonth), thisMonth, nextMonth(thisMonth)];
+
+  const save = (send: boolean) => {
+    if (!lines.length) return;
+    const id = uid('i');
+    mutate((d) => void addInvoice(d, { id, ownerId: owner.id, lines, issued, due, note, send }, me.id));
+    router.replace(`/invoice/${id}`);
+    toast(send ? `Sent to ${first}` : 'Draft saved. Only you can see it');
+  };
+
+  const buttons = (
+    <Row>
+      <Button variant="secondary" label="Save draft" onPress={() => save(false)} disabled={!lines.length} />
+      <Button
+        icon="send"
+        label={lines.length ? `Send · ${money(total)}` : 'Send'}
+        onPress={() => save(true)}
+        disabled={!lines.length}
+        style={{ flex: 1 }}
+      />
+    </Row>
+  );
+  const part = horses.find((h) => h.id === partFor);
+
+  const form = (
+    <>
+      <Card style={{ paddingVertical: 4, marginBottom: space.xl }}>
+        <ListItem
+          last
+          title={owner.name}
+          subtitle={horseNames(db, owner.id) || 'No horses yet'}
+          left={<PersonAvatar name={owner.name} />}
+          side={onSwap ? <LinkText label="Change" onPress={onSwap} style={{ paddingLeft: space.sm }} /> : undefined}
+        />
+      </Card>
+
+      {livery.length > 0 && (
+        <Section title="Livery">
+          <Segmented
+            label="Which month’s livery"
+            options={months.map((m) => ({ key: m, label: monthName(m).split(' ')[0] }))}
+            value={month}
+            onChange={setMonth}
+            style={{ marginBottom: space.md }}
+          />
+          <Card style={{ paddingVertical: 4 }}>
+            {livery.map((o, i) => (
+              <BillRow
+                key={o.key}
+                on={ticked(o)}
+                onChange={tick(o)}
+                title={o.title}
+                sub={o.sub}
+                amount={sum(o.lines)}
+                last={i === livery.length - 1}
+                link={
+                  ticked(o)
+                    ? {
+                        label: parts[o.horseId] ? 'Change the days' : 'Part of the month?',
+                        onPress: () => setPartFor(o.horseId),
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      {(extras.length > 0 || lessons.length > 0 || priceless.length > 0 || fee.length > 0) && (
+        <Section
+          title={lessons.length ? 'Extras and lessons' : 'Extras'}
+          note="Not on an invoice yet. Untick any to leave for another time."
+        >
+          <Card style={{ paddingVertical: 4 }}>
+            {[...extras, ...lessons, ...fee].map((o, i, all) => (
+              <BillRow
+                key={o.key}
+                on={ticked(o)}
+                onChange={tick(o)}
+                title={o.title}
+                sub={o.sub}
+                amount={sum(o.lines)}
+                last={i === all.length - 1 && !priceless.length}
+              />
+            ))}
+            {priceless.map((r, i) => {
+              const h = db.horses.find((x) => x.id === r.horseId);
+              return (
+                <ListItem
+                  key={r.id}
+                  last={i === priceless.length - 1}
+                  title="Something no longer on your price list"
+                  subtitle={[h?.name, formatDate(r.date), r.notes].filter(Boolean).join(' · ')}
+                  note="Tap to say what it was and the price"
+                  onPress={() =>
+                    setPricing({
+                      id: uid('l'),
+                      description: h ? `${h.name} (${formatDate(r.date, { weekday: false })})` : '',
+                      qty: r.quantity ?? 1,
+                      unitPrice: 0,
+                      from: { service: r.id },
+                    })
+                  }
+                />
+              );
+            })}
+          </Card>
+        </Section>
+      )}
+
+      <Section title="Anything else">
+        <Lines lines={added} onChange={setAdded} />
+      </Section>
+
+      <Section title="Dates">
+        <View style={wide ? { flexDirection: 'row', gap: space.lg } : undefined}>
+          <View style={wide && { flex: 1 }}>
+            <DateField label="Invoice date" value={issued} onChange={setIssued} />
+          </View>
+          <View style={wide && { flex: 1 }}>
+            <DateField label="To be paid by" value={due} onChange={setDueDate} />
+          </View>
+        </View>
         <Field
-          label="Note to owner (optional)"
+          label={`Note to ${first}`}
+          optional
           multiline
           value={note}
           onChangeText={setNote}
-          placeholder="e.g. Bank details: Willowbrook Farm, 00-00-00 12345678"
+          placeholder="e.g. Thanks for bringing Pip’s rugs in"
         />
+      </Section>
+      {!db.yard.payment?.accountNumber && !db.yard.payment?.cardLink && (
+        <Notice
+          icon="credit-card"
+          tone="rose"
+          title={`${first} won’t know how to pay`}
+          text="Add your bank details once and they go on every invoice."
+          onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Payments' } })}
+        />
+      )}
+    </>
+  );
 
-        <Button
-          label={`Send invoice${total ? ` · ${money(total)}` : ''}`}
-          icon="send"
-          onPress={() => save(true)}
-          disabled={!lines.length}
-        />
-        <Spacer h={space.sm} />
-        <Button variant="secondary" label="Save as draft" onPress={() => save(false)} disabled={!lines.length} />
+  return (
+    <>
+      <Screen roomy footer={wide ? undefined : buttons}>
+        {wide ? (
+          <View style={{ flexDirection: 'row', gap: 32, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>{form}</View>
+            <Narrow.Provider value>
+              <View style={{ width: 400 }}>
+                <Eyebrow style={{ marginBottom: space.sm }}>What {first} gets</Eyebrow>
+                <InvoicePaper
+                  inv={{
+                    id: 'new',
+                    number: nextNumber(db.invoices.map((i) => i.number)),
+                    ownerId: owner.id,
+                    issued,
+                    due,
+                    lines,
+                    note: note.trim() || undefined,
+                    status: 'Draft',
+                  }}
+                />
+                <View style={{ height: space.lg }} />
+                {buttons}
+              </View>
+            </Narrow.Provider>
+          </View>
+        ) : (
+          <>
+            {form}
+            {lines.length > 0 && <TotalRow lines={lines} />}
+          </>
+        )}
       </Screen>
+      {part && (
+        <PartMonth
+          key={part.id}
+          horse={part}
+          month={month}
+          value={parts[part.id]}
+          onClose={() => setPartFor(undefined)}
+          onSave={(p) =>
+            setParts((s) => {
+              const next = { ...s };
+              if (p) next[part.id] = p;
+              else delete next[part.id];
+              return next;
+            })
+          }
+        />
+      )}
+      {pricing && (
+        <LineSheet
+          title="What was it?"
+          line={pricing}
+          onClose={() => setPricing(undefined)}
+          onSave={(l) => setAdded((a) => [...a, l])}
+        />
+      )}
     </>
   );
 }

@@ -1,420 +1,250 @@
-import { deleteDraft, notifyInvoiceChanged, sendInvoice } from '@/data/billing';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 
+import { PaymentToCheck } from '@/components/attention';
+import { only } from '@/components/guards';
+import { Amount, InvoicePaper, invoiceState } from '@/components/invoices';
+import { MoreMenu } from '@/components/MoreMenu';
+import { PaySheet, RecordPayment } from '@/components/payments';
+import { useFileUri } from '@/components/StoredImage';
+import { toast } from '@/components/Toast';
 import {
-  Body,
   Button,
   Card,
-  Chips,
-  DateField,
   Empty,
-  Eyebrow,
-  Field,
-  KeyValue,
-  Pill,
+  IconBadge,
+  IconButton,
+  ListItem,
+  Notice,
   Row,
   Screen,
   Section,
   Small,
   Spacer,
-  Title,
   confirm,
 } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
+import { deleteDraft, sendInvoice } from '@/data/billing';
 import { goBack } from '@/data/nav';
-import { notifyPayment } from '@/data/notify';
-import { formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, parseDate, personName, today, uid } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
-import { only } from '@/components/guards';
-import { InvoiceEditor } from '@/components/InvoiceEditor';
+import { canPrint, printInvoice } from '@/data/printInvoice';
+import { useMe, useStore } from '@/data/store';
+import type { Invoice, Payment } from '@/data/types';
+import { formatDate, invoiceOutstanding, invoiceTotal, money, personName } from '@/data/util';
+import { colors, space } from '@/theme';
 
-/** "Due in 5 days", "Due today", "3 days overdue". */
-function dueText(due: string): string {
-  const days = Math.round((parseDate(due).getTime() - parseDate(today()).getTime()) / 86400000);
-  if (days === 0) return 'Due today';
-  if (days > 0) return `Due in ${days} day${days === 1 ? '' : 's'}`;
-  return `${-days} day${days === -1 ? '' : 's'} overdue`;
-}
-
-const METHODS = ['Bank transfer', 'Card', 'Cash', 'Standing order'] as const;
-
-function InvoiceDetail() {
+/** One invoice: the yard owner sends, changes and settles it; the horse owner reads and pays it. */
+function InvoicePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { db, mutate, backend } = useStore();
+  const { db } = useStore();
   const me = useMe();
   const inv = db.invoices.find((i) => i.id === id);
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<string>(inv?.paidClaim?.method ?? 'Bank transfer');
-  const [paying, setPaying] = useState(false);
-  const [openedCardLink, setOpenedCardLink] = useState(false);
-  const [changingDue, setChangingDue] = useState(false);
-  const [newDue, setNewDue] = useState(inv?.due ?? today());
-  const [editing, setEditing] = useState(false);
-
-  if (!inv)
-    return (
-      <Screen>
-        <Empty text="Invoice not found." />
-      </Screen>
-    );
   // Horse owners only see their own invoices, once sent.
-  if (me.role === 'owner' && (inv.ownerId !== me.id || inv.status === 'Draft'))
+  const mine = me.role === 'yard' || (inv?.ownerId === me.id && inv.status === 'Sent');
+  if (!inv || !mine)
     return (
-      <Screen>
-        <Empty icon="lock" text="You can only see your own invoices." />
-      </Screen>
+      <>
+        <Stack.Screen options={{ title: 'Invoice' }} />
+        <Screen>
+          <Empty icon="file-text" title="This invoice isn’t here" text="It may have been a draft that’s since been deleted." />
+        </Screen>
+      </>
     );
-  const owner = db.users.find((u) => u.id === inv.ownerId);
-  const total = invoiceTotal(inv);
-  const paid = invoicePaid(db, inv);
-  const outstanding = invoiceOutstanding(db, inv);
-  const isYard = me.role === 'yard';
-  const payments = db.payments.filter((p) => p.invoiceId === inv.id);
+  return me.role === 'yard' ? <ForYard inv={inv} /> : <ForOwner inv={inv} />;
+}
 
-  const recordPayment = () => {
-    const amt = Number(amount || outstanding);
-    if (!amt) return;
-    mutate((d) => {
-      d.payments.push({
-        id: uid('pay'),
-        ownerId: inv.ownerId,
-        amount: Math.round(amt * 100) / 100,
-        date: today(),
-        method,
-        invoiceId: inv.id,
-      });
-      const x = d.invoices.find((y) => y.id === inv.id);
-      if (x) x.paidClaim = undefined;
-    });
-    setAmount('');
-  };
+/** Opens the invoice as a page to print or save as a PDF. */
+function usePrint(inv: Invoice) {
+  const { db } = useStore();
+  const logo = useFileUri(db.yard.brand?.logo);
+  return () => printInvoice(db, inv, logo);
+}
 
-  const pay = db.yard.payment ?? {};
-  const hasBank = !!(pay.sortCode && pay.accountNumber);
-
-  const payByCardDemo = () =>
-    confirm(
-      `Pay ${money(outstanding)} by card? In this demo the payment is recorded straight away. Real card payments arrive once the app is connected to a payment provider.`,
-      () => {
-        mutate((d) => {
-          d.payments.push({
-            id: uid('pay'),
-            ownerId: inv.ownerId,
-            amount: Math.round(outstanding * 100) / 100,
-            date: today(),
-            method: 'Card',
-            invoiceId: inv.id,
-          });
-          const x = d.invoices.find((y) => y.id === inv.id);
-          if (x) {
-            x.paidClaim = undefined;
-            notifyPayment(d, x, 'card', outstanding, 'Card');
-          }
-        });
-        setPaying(false);
-      },
-      `Pay ${money(outstanding)}`,
-    );
-
-  const claimPaid = (how: string) => {
-    mutate((d) => {
-      const x = d.invoices.find((y) => y.id === inv.id);
-      if (x) {
-        x.paidClaim = { at: today(), method: how };
-        notifyPayment(d, x, 'claim', outstanding, how);
-      }
-    });
-    setPaying(false);
-    setOpenedCardLink(false);
-  };
+function ForYard({ inv }: { inv: Invoice }) {
+  const { db, mutate } = useStore();
+  const me = useMe();
+  const print = usePrint(inv);
+  const [paying, setPaying] = useState(false);
+  const state = invoiceState(db, inv);
+  const draft = state === 'draft';
+  const name = personName(db, inv.ownerId);
+  const first = name.split(' ')[0];
+  const here = db.users.some((u) => u.id === inv.ownerId);
+  const pay = db.yard.payment;
+  const open = !draft && state !== 'paid';
+  const edit = () => router.push(`/invoice/edit?id=${inv.id}`);
 
   return (
     <>
-      <Stack.Screen options={{ title: `Invoice ${inv.number}` }} />
-      <Screen>
-        <Card>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View>
-              <Eyebrow>{db.yard.name}</Eyebrow>
-              <Small>{db.yard.address}</Small>
-            </View>
-            {inv.status === 'Draft' ? (
-              <Pill label="Draft" />
-            ) : outstanding > 0.005 ? (
-              <Pill tone={inv.due < today() ? 'rose' : 'saddle'} label={inv.due < today() ? 'Overdue' : 'Unpaid'} />
-            ) : (
-              <Pill tone="moss" label="Paid" />
-            )}
-          </Row>
-          <Spacer h={space.lg} />
-          <Title>{money(total)}</Title>
-          <Small>
-            To {owner?.name ?? personName(db, inv.ownerId)} · issued {formatDate(inv.issued, { year: true })} · due{' '}
-            {formatDate(inv.due, { year: true })}
-          </Small>
-          {!!inv.edited && <Small>Updated {formatDate(inv.edited, { year: true })}</Small>}
-          {inv.status === 'Sent' && outstanding > 0.005 && (
-            <Small style={{ color: inv.due < today() ? colors.rose : colors.muted, fontFamily: fonts.sansMedium }}>
-              {dueText(inv.due)}
-            </Small>
-          )}
-          {isYard && outstanding > 0.005 && (
-            <>
-              {changingDue ? (
-                <View style={{ marginTop: space.md }}>
-                  <DateField label="Payment due date" value={newDue} onChange={setNewDue} />
-                  <Row>
-                    <Button
-                      small
-                      icon="check"
-                      label="Save due date"
-                      onPress={() => {
-                        mutate((d) => {
-                          const x = d.invoices.find((y) => y.id === inv.id);
-                          if (x) x.due = newDue;
-                        });
-                        setChangingDue(false);
-                      }}
-                    />
-                    <Button small variant="ghost" label="Cancel" onPress={() => setChangingDue(false)} />
-                  </Row>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={() => {
-                    setNewDue(inv.due);
-                    setChangingDue(true);
-                  }}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                >
-                  <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium, marginTop: 4 }}>Change due date</Small>
-                </Pressable>
-              )}
-            </>
-          )}
-          <Spacer h={space.lg} />
-          {inv.lines.map((l) => (
-            <Row key={l.id} style={{ paddingVertical: 8, borderTopWidth: 0.5, borderTopColor: colors.stone }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>{l.description}</Text>
-                {l.qty !== 1 && (
-                  <Small>
-                    {l.qty} × {money(l.unitPrice)}
-                  </Small>
-                )}
-              </View>
-              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>{money(l.qty * l.unitPrice)}</Text>
+      <Stack.Screen
+        options={{
+          title: `Invoice ${inv.number}`,
+          headerRight: () => (
+            <MoreMenu
+              title={`Invoice ${inv.number}`}
+              label="More for this invoice"
+              items={[
+                { icon: 'edit-2', label: 'Edit invoice', hint: 'Lines, due date and note', onPress: edit },
+                canPrint && { icon: 'printer', label: 'Print or save as a PDF', onPress: print },
+                here && { icon: 'user', label: `Go to ${first}’s page`, onPress: () => router.push(`/client/${inv.ownerId}`) },
+                draft && {
+                  icon: 'trash-2',
+                  label: 'Delete this draft',
+                  danger: true,
+                  onPress: () =>
+                    confirm(
+                      `Delete draft ${inv.number}? ${first} hasn’t seen it, and any extras or lessons on it can be billed again.`,
+                      () => {
+                        mutate((d) => deleteDraft(d, inv.id));
+                        goBack();
+                        toast('Draft deleted');
+                      },
+                    ),
+                },
+              ]}
+            />
+          ),
+        }}
+      />
+      <Screen
+        footer={
+          draft ? (
+            <Row>
+              <Button variant="secondary" icon="edit-2" label="Edit" onPress={edit} />
+              <Button
+                icon="send"
+                label={`Send to ${first}`}
+                style={{ flex: 1 }}
+                onPress={() => {
+                  mutate((d) => sendInvoice(d, inv.id, me.id));
+                  toast(`Sent to ${first}`);
+                }}
+              />
             </Row>
-          ))}
-          <Row style={{ justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.ink }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>Total</Text>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.ink }}>{money(total)}</Text>
-          </Row>
-          {paid > 0 && (
-            <>
-              <Row style={{ justifyContent: 'space-between', paddingTop: 6 }}>
-                <Small>Paid</Small>
-                <Small>− {money(paid)}</Small>
-              </Row>
-              <Row style={{ justifyContent: 'space-between', paddingTop: 6 }}>
-                <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.saddle }}>Left to pay</Text>
-                <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.saddle }}>{money(outstanding)}</Text>
-              </Row>
-            </>
-          )}
-          {!!inv.note && (
-            <>
-              <Spacer h={space.md} />
-              <Body muted>{inv.note}</Body>
-            </>
-          )}
-          {(hasBank || !!pay.cardLink) && (
-            <View style={{ marginTop: space.lg, paddingTop: space.md, borderTopWidth: 0.5, borderTopColor: colors.stone }}>
-              <Eyebrow>How to pay</Eyebrow>
-              <Spacer h={6} />
-              {hasBank && (
-                <>
-                  <KeyValue label="Account name" value={pay.accountName} />
-                  <KeyValue label="Sort code" value={pay.sortCode} />
-                  <KeyValue label="Account no." value={pay.accountNumber} />
-                  <KeyValue label="Reference" value={inv.number} last={!pay.cardLink} />
-                </>
-              )}
-              {!!pay.cardLink && <KeyValue label="Card" value="Pay online by card (Stripe)" last />}
-            </View>
-          )}
-          {isYard && !hasBank && !pay.cardLink && (
-            <Pressable onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Payments' } })} style={{ marginTop: space.md }} accessibilityRole="button">
-              <Small style={{ color: colors.saddle, fontFamily: fonts.sansMedium }}>
-                Add your bank details in Settings to show them on every invoice
-              </Small>
-            </Pressable>
-          )}
-        </Card>
-        <Spacer h={space.xl} />
-
-        {isYard &&
-          (editing ? (
-            <InvoiceEditor
-              inv={inv}
-              sent={inv.status === 'Sent'}
-              onCancel={() => setEditing(false)}
-              onSave={(lines, note, due) => {
-                mutate((d) => {
-                  const x = d.invoices.find((y) => y.id === inv.id);
-                  if (!x) return;
-                  x.lines = lines;
-                  x.note = note;
-                  x.due = due;
-                  if (x.status === 'Sent') {
-                    x.edited = today();
-                    notifyInvoiceChanged(d, x);
-                  }
-                });
-                setEditing(false);
-              }}
-            />
-          ) : (
-            <View style={{ marginBottom: space.md }}>
-              <Button variant="secondary" icon="edit-2" label="Edit invoice" onPress={() => setEditing(true)} />
-            </View>
-          ))}
-
-        {payments.length > 0 && (
-          <Section title="Payments">
-            {payments.map((p) => (
-              <Row key={p.id} style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                <Small>
-                  {formatDate(p.date, { year: true })} · {p.method}
-                </Small>
-                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.forestSoft }}>{money(p.amount)}</Text>
-              </Row>
-            ))}
-          </Section>
+          ) : open ? (
+            <Button icon="check" label="Record a payment" onPress={() => setPaying(true)} />
+          ) : undefined
+        }
+      >
+        {open && <PaymentToCheck inv={inv} />}
+        {draft && <Notice icon="eye-off" title="Not sent yet" text={`${first} can’t see this until you send it.`} />}
+        {!pay?.accountNumber && !pay?.cardLink && state !== 'paid' && (
+          <Notice
+            icon="credit-card"
+            tone="rose"
+            title="No way to pay on here yet"
+            text="Add your bank details once and they go on every invoice."
+            action="Add bank details"
+            onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Payments' } })}
+          />
         )}
-
-        {isYard && inv.status === 'Draft' && (
-          <>
-            <Button icon="send" label="Send to owner" onPress={() => mutate((d) => sendInvoice(d, inv.id, me.id))} />
-            <Spacer h={space.md} />
-            <Button
-              variant="danger"
-              label="Delete draft"
-              onPress={() =>
-                confirm('Delete this draft invoice?', () => {
-                  mutate((d) => deleteDraft(d, inv.id));
-                  goBack();
-                })
-              }
-            />
-          </>
+        <InvoicePaper inv={inv} />
+        {state === 'overdue' && here && !inv.paidClaim && (
+          <Small style={{ marginTop: space.md, textAlign: 'center' }}>
+            {first} gets a polite reminder every week until it’s paid, so you don’t have to chase.
+          </Small>
         )}
-
-        {isYard && inv.status === 'Sent' && outstanding > 0.005 && (
-          <Section title="Record a payment">
-            <Chips options={METHODS} value={METHODS.find((m) => m === method)} onChange={setMethod} />
-            <Field
-              label="Amount (£)"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={(v) => setAmount(v.replace(/[^\d.]/g, ''))}
-              placeholder={outstanding.toFixed(2)}
-              hint="Leave blank to record the full amount."
-            />
-            <Button icon="check" label="Record payment" onPress={recordPayment} />
-          </Section>
-        )}
-
-        {isYard && inv.paidClaim && outstanding > 0.005 && (
-          <Card tone="saddle" style={{ marginBottom: space.lg }}>
-            <Body>
-              {owner?.name.split(' ')[0]} says they paid by {inv.paidClaim.method.toLowerCase()} on {formatDate(inv.paidClaim.at)}
-              . Check it's arrived, then record it below.
-            </Body>
-          </Card>
-        )}
-
-        {!isYard && outstanding > 0.005 && !paying && (
-          <>
-            {inv.paidClaim ? (
-              <Card tone="moss" style={{ marginBottom: space.md }}>
-                <Body>
-                  Payment sent by {inv.paidClaim.method.toLowerCase()} on {formatDate(inv.paidClaim.at)}. Your balance updates
-                  once {db.yard.name} confirms it's arrived.
-                </Body>
-              </Card>
-            ) : null}
-            <Button
-              icon="credit-card"
-              variant={inv.paidClaim ? 'secondary' : 'primary'}
-              label={inv.paidClaim ? 'Pay another way' : `Pay now · ${money(outstanding)}`}
-              onPress={() => setPaying(true)}
-            />
-          </>
-        )}
-
-        {!isYard && outstanding > 0.005 && paying && (
-          <Section title={`Pay ${money(outstanding)}`} action={{ label: 'Cancel', onPress: () => setPaying(false) }}>
-            <Card style={{ marginBottom: space.md }}>
-              <Eyebrow>By card</Eyebrow>
-              <Spacer h={6} />
-              {pay.cardLink ? (
-                <>
-                  <Small>
-                    You'll pay securely on {db.yard.name}'s Stripe payment page. Use reference {inv.number}.
-                  </Small>
-                  <Spacer h={space.sm} />
-                  <Button
-                    icon="credit-card"
-                    label="Pay by card"
-                    onPress={() => {
-                      Linking.openURL(pay.cardLink!);
-                      setOpenedCardLink(true);
-                    }}
-                  />
-                  {openedCardLink && (
-                    <>
-                      <Spacer h={space.sm} />
-                      <Button variant="secondary" icon="check" label="I've paid by card" onPress={() => claimPaid('Card')} />
-                    </>
-                  )}
-                </>
-              ) : backend === 'demo' ? (
-                <>
-                  <Small>Pay straight away with a debit or credit card.</Small>
-                  <Spacer h={space.sm} />
-                  <Button icon="credit-card" label={`Pay ${money(outstanding)} by card`} onPress={payByCardDemo} />
-                </>
-              ) : (
-                <Small>{db.yard.name} hasn't set up card payments yet. Pay by bank transfer, or ask the yard.</Small>
-              )}
-            </Card>
-            {hasBank && (
-              <Card>
-                <Eyebrow>By bank transfer</Eyebrow>
-                <Spacer h={6} />
-                <KeyValue label="Account name" value={pay.accountName} />
-                <KeyValue label="Sort code" value={pay.sortCode} />
-                <KeyValue label="Account no." value={pay.accountNumber} />
-                <KeyValue label="Reference" value={inv.number} />
-                <KeyValue label="Amount" value={money(outstanding)} last />
-                <Spacer h={space.sm} />
-                <Button
-                  variant="secondary"
-                  icon="send"
-                  label="I've sent the payment"
-                  onPress={() => claimPaid('Bank transfer')}
-                />
-              </Card>
-            )}
-          </Section>
-        )}
+        <Payments inv={inv} canChange />
+        <Spacer h={space.lg} />
       </Screen>
+      {paying && <RecordPayment inv={inv} onClose={() => setPaying(false)} />}
     </>
   );
 }
 
-export default only(['yard', 'owner'], InvoiceDetail, 'billing');
+function ForOwner({ inv }: { inv: Invoice }) {
+  const { db } = useStore();
+  const print = usePrint(inv);
+  const [paying, setPaying] = useState(false);
+  const left = invoiceOutstanding(db, inv);
+  const claim = left > 0.005 ? inv.paidClaim : undefined;
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: `Invoice ${inv.number}`,
+          headerRight: canPrint
+            ? () => <IconButton name="printer" color={colors.forest} label="Print or save as a PDF" onPress={print} />
+            : undefined,
+        }}
+      />
+      <Screen
+        footer={
+          left > 0.005 && !claim ? (
+            <Button icon="credit-card" label={`Pay ${money(left)}`} onPress={() => setPaying(true)} />
+          ) : undefined
+        }
+      >
+        {claim && (
+          <Notice
+            icon="clock"
+            tone="moss"
+            title="Thanks, the yard is checking"
+            text={`You said you paid by ${claim.method.toLowerCase()} on ${formatDate(claim.at)}. You’ll hear when ${db.yard.name} has it.`}
+          />
+        )}
+        <InvoicePaper inv={inv} />
+        <Payments inv={inv} />
+        {claim && (
+          <View style={{ marginTop: space.lg }}>
+            <Button variant="ghost" label="See how to pay again" onPress={() => setPaying(true)} />
+          </View>
+        )}
+        <Spacer h={space.lg} />
+      </Screen>
+      {paying && <PaySheet inv={inv} onClose={() => setPaying(false)} />}
+    </>
+  );
+}
+
+/** What's been paid towards it. The yard owner can take off one that was put on by mistake. */
+function Payments({ inv, canChange }: { inv: Invoice; canChange?: boolean }) {
+  const { db, mutate } = useStore();
+  const list = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => b.date.localeCompare(a.date));
+  if (!list.length) return null;
+  const remove = (p: Payment) =>
+    confirm(
+      `Take off this ${money(p.amount)} payment? The invoice goes back to ${money(Math.min(invoiceTotal(inv), invoiceOutstanding(db, inv) + p.amount))} left to pay.`,
+      () => {
+        mutate((d) => {
+          d.payments = d.payments.filter((x) => x.id !== p.id);
+        });
+        toast('Payment taken off', { undo: () => mutate((d) => void d.payments.push(p)) });
+      },
+      'Take it off',
+    );
+  return (
+    <Section title={list.length > 1 ? 'Payments' : 'Payment'} style={{ marginTop: space.xl }}>
+      <Card style={{ paddingVertical: 4 }}>
+        {list.map((p, i) => (
+          <ListItem
+            key={p.id}
+            last={i === list.length - 1}
+            title={p.method}
+            subtitle={formatDate(p.date, { year: true })}
+            left={<IconBadge name="check" size={36} />}
+            right={<Amount value={p.amount} />}
+            side={
+              canChange ? (
+                <MoreMenu
+                  title={`${money(p.amount)}, ${formatDate(p.date)}`}
+                  label={`More for the ${money(p.amount)} payment`}
+                  items={[
+                    {
+                      icon: 'trash-2',
+                      label: 'Take this payment off',
+                      hint: 'If it was put on by mistake',
+                      danger: true,
+                      onPress: () => remove(p),
+                    },
+                  ]}
+                />
+              ) : undefined
+            }
+          />
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
+export default only(['yard', 'owner'], InvoicePage, 'billing');

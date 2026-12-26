@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
+import { billableRequest } from '@/data/billing';
 import { useStore } from '@/data/store';
 import type { LiveryType, Service } from '@/data/types';
-import { LESSON_LENGTHS, lessonCost, priceGroups, uid } from '@/data/util';
+import { LESSON_LENGTHS, lessonCost, plural, priceGroups, uid } from '@/data/util';
 import { colors, fonts, space, tabular } from '@/theme';
 
 import { MoreMenu } from './MoreMenu';
@@ -166,8 +167,10 @@ export function ServicePrices() {
     });
   const remove = (s: Service) => {
     const at = db.services.findIndex((x) => x.id === s.id);
+    // Without a price there's nothing to put on an invoice, so say if any are still to be charged.
+    const owed = db.serviceRequests.filter((r) => r.serviceId === s.id && !r.invoiced && billableRequest(r)).length;
     confirm(
-      `Remove ${s.name} from your prices?`,
+      `Remove ${s.name} from your prices?${owed ? ` ${plural(owed, 'request')} for it ${owed === 1 ? 'isn’t' : 'aren’t'} on an invoice yet, so invoice ${owed === 1 ? 'that' : 'those'} first.` : ''}`,
       () => {
         mutate((d) => {
           d.services = d.services.filter((x) => x.id !== s.id);

@@ -6,7 +6,7 @@ import { on } from '@/data/features';
 import { overdueVaccinations } from '@/data/notify';
 import { answerBooster, answerPaymentClaim, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
-import type { DB, Role } from '@/data/types';
+import type { DB, Invoice, Role } from '@/data/types';
 import { addDays, formatDate, invoiceOutstanding, money, personName, relativeDay, today } from '@/data/util';
 import { colors, space } from '@/theme';
 
@@ -153,39 +153,47 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
 
       {payments.length > 0 && (
         <Section title="Payments to check" note="They’ve said they’ve paid. Has it arrived?" style={{ marginTop: space.md }}>
-          {payments.map((inv) => {
-            const name = personName(db, inv.ownerId);
-            const first = name.split(' ')[0];
-            const amount = money(invoiceOutstanding(db, inv));
-            return (
-              <Card key={inv.id} style={{ marginBottom: space.md }}>
-                <Job
-                  title={`${name} · ${amount}`}
-                  text={`${inv.number} · by ${inv.paidClaim!.method.toLowerCase()} on ${formatDate(inv.paidClaim!.at)}`}
-                  onOpen={() => router.push(`/invoice/${inv.id}`)}
-                  yes="It’s arrived"
-                  onYes={() => {
-                    mutate((d) => answerPaymentClaim(d, inv.id, true));
-                    toast(`${amount} recorded for ${first}`);
-                  }}
-                  no="Not yet"
-                  onNo={() =>
-                    confirm(
-                      `Tell ${first} the payment hasn't arrived yet?`,
-                      () => {
-                        mutate((d) => answerPaymentClaim(d, inv.id, false));
-                        toast(`${first} has been told`);
-                      },
-                      'Not received',
-                    )
-                  }
-                />
-              </Card>
-            );
-          })}
+          {payments.map((inv) => (
+            <PaymentToCheck key={inv.id} inv={inv} onOpen={() => router.push(`/invoice/${inv.id}`)} />
+          ))}
         </Section>
       )}
     </>
+  );
+}
+
+/** An owner says they've paid. Has it arrived? Also at the top of the invoice itself, where there's nothing to open. */
+export function PaymentToCheck({ inv, onOpen }: { inv: Invoice; onOpen?: () => void }) {
+  const { db, mutate } = useStore();
+  if (!inv.paidClaim) return null;
+  const name = personName(db, inv.ownerId);
+  const first = name.split(' ')[0];
+  const amount = money(invoiceOutstanding(db, inv));
+  const how = `by ${inv.paidClaim.method.toLowerCase()} on ${formatDate(inv.paidClaim.at)}`;
+  return (
+    <Card style={{ marginBottom: space.md }}>
+      <Job
+        title={onOpen ? `${name} · ${amount}` : `${first} says it’s paid`}
+        text={onOpen ? `${inv.number} · ${how}` : `${amount} ${how}. Has it arrived?`}
+        onOpen={onOpen}
+        yes="It’s arrived"
+        onYes={() => {
+          mutate((d) => answerPaymentClaim(d, inv.id, true));
+          toast(`${amount} recorded for ${first}`);
+        }}
+        no="Not yet"
+        onNo={() =>
+          confirm(
+            `Tell ${first} the payment hasn’t arrived yet?`,
+            () => {
+              mutate((d) => answerPaymentClaim(d, inv.id, false));
+              toast(`${first} has been told`);
+            },
+            'Tell them',
+          )
+        }
+      />
+    </Card>
   );
 }
 
@@ -203,7 +211,7 @@ function Job({
   title: string;
   text: string;
   pill?: React.ReactNode;
-  onOpen: () => void;
+  onOpen?: () => void;
   yes: string;
   onYes: () => void;
   no: string;
@@ -214,8 +222,9 @@ function Job({
     <View>
       <Pressable
         onPress={onOpen}
-        accessibilityRole="link"
-        style={({ pressed, hovered }: Press) => [eased, (pressed || hovered) && { opacity: 0.7 }]}
+        disabled={!onOpen}
+        accessibilityRole={onOpen ? 'link' : undefined}
+        style={({ pressed, hovered }: Press) => [eased, !!onOpen && (pressed || hovered) && { opacity: 0.7 }]}
       >
         <Row style={{ alignItems: 'flex-start' }} gap={space.md}>
           <View style={{ flex: 1 }}>

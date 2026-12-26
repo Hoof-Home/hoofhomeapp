@@ -1,302 +1,350 @@
 import { Stack, router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { only } from '@/components/guards';
+import { Amount, type Part, PartMonth, partWords } from '@/components/invoices';
+import { type Press, eased } from '@/components/press';
+import { toast } from '@/components/Toast';
 import {
   Body,
   Button,
   Card,
-  Checkbox,
-  Chips,
   DateField,
-  Field,
+  Empty,
+  Icon,
+  IconBadge,
+  LinkText,
+  ListItem,
+  Notice,
   Row,
   Screen,
   Section,
+  Segmented,
   Small,
-  Spacer,
+  Tick,
+  Title,
   Toggle,
+  confirm,
+  styles,
 } from '@/components/ui';
-import {
-  billedFor,
-  dailyRate,
-  daysInMonth,
-  monthName,
-  monthOf,
-  nextMonth,
-  partMonth,
-  planRun,
-  runInvoices,
-} from '@/data/billing';
+import { useWide } from '@/components/useWide';
+import { billedFor, lastMonth, liveryBilled, monthName, monthOf, nextMonth, planRun, runInvoices } from '@/data/billing';
+import { inviteOwners } from '@/data/invites';
 import { useMe, useStore } from '@/data/store';
-import type { AutoInvoice } from '@/data/types';
-import { addDays, formatDate, money, today } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
+import { addDays, money, plural, today } from '@/data/util';
+import { colors, space, tabular } from '@/theme';
 
-const DUE_OPTIONS = ['7 days', '14 days', '28 days', '30 days'] as const;
-
-/** Every horse owner's invoice for a month in one go, with part months for horses that came or went; and the automatic monthly run. */
+/** Every horse owner's invoice for a month in one go. */
 function InvoiceRun() {
   const { db, mutate } = useStore();
   const me = useMe();
+  const wide = useWide();
   const t = today();
-  const months = [monthOf(t), nextMonth(monthOf(t))];
-  const [month, setMonth] = useState(months[0]);
+  const thisMonth = monthOf(t);
+  const months = [lastMonth(thisMonth), thisMonth, nextMonth(thisMonth)];
+  const owners = db.users.filter((u) => u.role === 'owner');
+  const liveries = db.horses.filter((h) => owners.some((o) => o.id === h.ownerId));
+  // Opens on this month, or on the next one when this one's all been billed.
+  const [month, setMonth] = useState(() =>
+    liveries.length && liveries.every((h) => billedFor(db, thisMonth).has(h.ownerId) || liveryBilled(db, h, thisMonth))
+      ? months[2]
+      : thisMonth,
+  );
   const [issued, setIssued] = useState(t);
-  const [due, setDue] = useState(addDays(t, 14));
+  const [dueDate, setDueDate] = useState<string>();
+  const due = dueDate ?? addDays(issued, db.yard.autoInvoice?.dueDays ?? 14);
   const [extras, setExtras] = useState(true);
   const [skip, setSkip] = useState<string[]>([]);
-  const [days, setDays] = useState<Record<string, string>>({});
-  const [rates, setRates] = useState<Record<string, string>>({});
-  const [result, setResult] = useState('');
+  const [parts, setParts] = useState<Record<string, Part>>({});
+  const [partFor, setPartFor] = useState<string>();
+  const [open, setOpen] = useState<string[]>([]);
+  const [done, setDone] = useState<{ n: number; total: number; sent: boolean }>();
 
-  const all = daysInMonth(month);
-  const dayCounts = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const [id, v] of Object.entries(days)) {
-      const n = Math.floor(Number(v));
-      if (v.trim() !== '' && n >= 0 && n < all) out[id] = n;
-    }
-    return out;
-  }, [days, all]);
-  // A daily charge the yard owner typed for a part month, in place of the share of the monthly fee.
-  const dailyRates = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const [id, v] of Object.entries(rates)) {
-      const n = Number(v.replace(/[^\d.]/g, ''));
-      if (v.trim() !== '' && n > 0 && (dayCounts[id] ?? 0) > 0) out[id] = n;
-    }
-    return out;
-  }, [rates, dayCounts]);
-  const done = billedFor(db, month);
-  const owners = db.users.filter((u) => u.role === 'owner');
-  const options = { month, issued, due, extras, send: true, days: dayCounts, daily: dailyRates };
-  const plan = planRun(db, options);
+  const options = {
+    month,
+    issued,
+    due,
+    extras,
+    days: Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, p.days])),
+    daily: Object.fromEntries(Object.entries(parts).flatMap(([id, p]) => (p.daily ? [[id, p.daily]] : []))),
+  };
+  const plan = planRun(db, { ...options, send: true });
   const chosen = plan.filter((p) => !skip.includes(p.owner.id));
   const total = chosen.reduce((s, p) => s + p.total, 0);
+  const already = billedFor(db, month);
+  const billed = owners.filter(
+    (o) =>
+      !plan.some((p) => p.owner.id === o.id) &&
+      (already.has(o.id) || db.horses.some((h) => h.ownerId === o.id && liveryBilled(db, h, month))),
+  );
+  // Left off altogether, with nothing else to put on an invoice, so their owner isn't in the list above.
+  const leftOff = liveries.filter((h) => parts[h.id]?.days === 0 && !plan.some((p) => p.owner.id === h.ownerId));
+  const name = monthName(month).split(' ')[0];
+  const pay = db.yard.payment;
 
-  const go = (send: boolean) => {
-    if (!chosen.length) return;
-    mutate((d) => {
-      runInvoices(d, { ...options, send, ownerIds: chosen.map((p) => p.owner.id) }, me.id);
-    });
-    setResult(
-      send
-        ? `Sent ${chosen.length} invoice${chosen.length === 1 ? '' : 's'} for ${money(total)}. Owners have been notified.`
-        : `Saved ${chosen.length} draft${chosen.length === 1 ? '' : 's'} for ${money(total)}. Check them in Billing, then send.`,
-    );
-    setDays({});
-    setRates({});
+  const make = (send: boolean) => {
+    const ownerIds = chosen.map((p) => p.owner.id);
+    mutate((d) => void runInvoices(d, { ...options, send, ownerIds }, me.id));
+    setDone({ n: chosen.length, total, sent: send });
+    setParts({});
     setSkip([]);
+  };
+
+  if (done)
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Invoice everyone' }} />
+        <Screen>
+          <View style={{ alignItems: 'center', paddingTop: 44, gap: space.md }}>
+            <IconBadge name="check" size={76} />
+            <Title style={{ textAlign: 'center' }}>
+              {plural(done.n, done.sent ? 'invoice' : 'draft')} {done.sent ? 'sent' : 'saved'}
+            </Title>
+            <Body muted style={{ textAlign: 'center', maxWidth: 360 }}>
+              {done.sent
+                ? `${money(done.total)} in all. ${done.n === 1 ? 'They’ve been told and can pay' : 'Everyone’s been told and can pay'} straight away.`
+                : `${money(done.total)} in all. Nobody sees them until you send them from Billing.`}
+            </Body>
+            <View style={{ alignSelf: 'stretch', maxWidth: 360, width: '100%', marginHorizontal: 'auto', marginTop: space.md }}>
+              <Button
+                label={done.sent ? 'Back to Billing' : 'Check them in Billing'}
+                onPress={() => router.dismissTo('/yard/billing')}
+              />
+              {!db.yard.autoInvoice?.on && (
+                <Button
+                  variant="ghost"
+                  icon="repeat"
+                  label="Do this by itself every month"
+                  onPress={() => router.replace('/invoice/auto')}
+                  style={{ marginTop: space.sm }}
+                />
+              )}
+            </View>
+          </View>
+        </Screen>
+      </>
+    );
+
+  const part = db.horses.find((h) => h.id === partFor);
+  const ownerRow = (p: (typeof plan)[number], last: boolean) => {
+    const on = !skip.includes(p.owner.id);
+    const shown = open.includes(p.owner.id);
+    const mine = db.horses.filter((h) => h.ownerId === p.owner.id);
+    const count = (kind: 'service' | 'lesson') => p.lines.filter((l) => l.from?.[kind]).length;
+    const skipped = mine.filter((h) => parts[h.id]?.days === 0);
+    const names = p.lines.flatMap((l) => mine.find((h) => h.id === l.from?.livery?.horseId)?.name ?? []);
+    const summary = [
+      names.join(', ') || (mine.some((h) => liveryBilled(db, h, month)) && 'Livery already invoiced'),
+      count('service') > 0 && plural(count('service'), 'extra'),
+      count('lesson') > 0 && plural(count('lesson'), 'lesson'),
+    ].filter(Boolean);
+    return (
+      <View key={p.owner.id} style={!last && styles.listDivider}>
+        <Row gap={space.md} style={{ minHeight: 64 }}>
+          <Pressable
+            onPress={() => setSkip((s) => (on ? [...s, p.owner.id] : s.filter((x) => x !== p.owner.id)))}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            aria-checked={on}
+            accessibilityLabel={`Invoice ${p.owner.name}`}
+            hitSlop={10}
+          >
+            <Tick on={on} />
+          </Pressable>
+          <Pressable
+            onPress={() => setOpen((s) => (shown ? s.filter((x) => x !== p.owner.id) : [...s, p.owner.id]))}
+            accessibilityRole="button"
+            aria-expanded={shown}
+            accessibilityLabel={`${p.owner.name}, ${money(p.total)}. ${shown ? 'Hide' : 'Show'} what’s on it`}
+            style={({ pressed }: Press) => [
+              { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64, paddingVertical: 10 },
+              eased,
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.listTitle, !on && { color: colors.muted }]}>{p.owner.name}</Text>
+              <Small>{on ? summary.join(' · ') : 'Not this time'}</Small>
+            </View>
+            <Amount value={p.total} color={on ? colors.ink : colors.muted} />
+            <Icon name={shown ? 'chevron-up' : 'chevron-down'} color={colors.faint} />
+          </Pressable>
+        </Row>
+        {shown && (
+          <View
+            style={{
+              marginLeft: 36,
+              marginBottom: space.md,
+              paddingLeft: space.md,
+              borderLeftWidth: 2,
+              borderLeftColor: colors.oat,
+            }}
+          >
+            {p.lines.map((l) => {
+              const h = mine.find((x) => x.id === l.from?.livery?.horseId);
+              return (
+                <View key={l.id} style={{ paddingVertical: 5 }}>
+                  <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+                    <Small style={{ flex: 1, color: colors.ink }}>
+                      {h ? `${h.name}, ${h.livery.toLowerCase()} livery` : `${l.qty > 1 ? `${l.qty} × ` : ''}${l.description}`}
+                    </Small>
+                    <Small style={[tabular, { color: colors.ink }]}>{money(l.qty * l.unitPrice)}</Small>
+                  </Row>
+                  {h && (
+                    <LinkText
+                      label={parts[h.id] ? `${partWords(parts[h.id], month)}. Change` : 'Here for part of the month?'}
+                      onPress={() => setPartFor(h.id)}
+                    />
+                  )}
+                </View>
+              );
+            })}
+            {skipped.map((h) => (
+              <View key={h.id} style={{ paddingVertical: 5 }}>
+                <Small>{h.name}, not charged this month</Small>
+                <LinkText label="Change" onPress={() => setPartFor(h.id)} />
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
   };
 
   return (
     <>
       <Stack.Screen options={{ title: 'Invoice everyone' }} />
-      <Screen>
-        <Small style={{ marginBottom: space.md }}>
-          Makes one invoice per horse owner: each horse's livery for the month
-          {extras ? ', plus requested extras and lessons not yet billed' : ''}. If a horse arrived or left part way through the
-          month, change its days: the price is worked out from the monthly fee, or set your own charge a day.
-        </Small>
-        <Chips
-          label="Month"
-          options={months.map((m) => monthName(m))}
-          value={monthName(month)}
-          onChange={(v) => setMonth(months.find((m) => monthName(m) === v)!)}
+      <Screen
+        footer={
+          chosen.length > 0 ? (
+            <Row>
+              <Button variant="secondary" label="Save drafts" onPress={() => make(false)} />
+              <Button
+                icon="send"
+                label={`Send ${chosen.length} · ${money(total)}`}
+                style={{ flex: 1 }}
+                onPress={() =>
+                  confirm(
+                    `Send ${plural(chosen.length, 'invoice')} for ${money(total)}? ${chosen.length === 1 ? 'The owner gets' : 'Each owner gets'} a notification and can pay straight away.`,
+                    () => make(true),
+                    'Send',
+                  )
+                }
+              />
+            </Row>
+          ) : undefined
+        }
+      >
+        <Segmented
+          label="Which month"
+          options={months.map((m) => ({ key: m, label: monthName(m).split(' ')[0] }))}
+          value={month}
+          onChange={(m) => {
+            setMonth(m);
+            setParts({});
+          }}
         />
-        <DateField label="Invoice date" value={issued} onChange={setIssued} />
-        <DateField label="Payment due" value={due} onChange={setDue} />
-        <Toggle label="Add extras and lessons not yet billed" value={extras} onChange={setExtras} />
+        {chosen.length > 0 && !pay?.accountNumber && !pay?.cardLink && (
+          <Notice
+            icon="credit-card"
+            tone="rose"
+            title="Owners won’t know how to pay"
+            text="Add your bank details once and they go on every invoice."
+            onPress={() => router.push({ pathname: '/yard-settings', params: { tab: 'Payments' } })}
+          />
+        )}
 
-        {!!result && (
-          <Card tone="moss" style={{ marginBottom: space.lg }}>
-            <Body>{result}</Body>
-            <Spacer h={space.sm} />
-            <Button small variant="secondary" label="Go to Billing" onPress={() => router.replace('/yard/billing')} />
+        {plan.length > 0 ? (
+          <Section title={`${name}’s invoices`} note="Tap one to see what’s on it. Untick anyone to leave out.">
+            <Card style={{ paddingVertical: 4 }}>{plan.map((p, i) => ownerRow(p, i === plan.length - 1))}</Card>
+            {billed.length > 0 && (
+              <Small style={{ marginTop: space.sm }}>
+                Already invoiced for {name}: {billed.map((o) => o.name).join(', ')}.
+              </Small>
+            )}
+          </Section>
+        ) : (
+          <Card style={{ marginBottom: space.xl }}>
+            {billed.length ? (
+              <Empty icon="check" title={`${name} is done`} text="Everyone’s been invoiced for this month." />
+            ) : (
+              <Empty
+                icon="users"
+                title="Nobody to invoice yet"
+                text="Once your horse owners have added their horses, their livery shows up here."
+                action={
+                  owners.length ? undefined : { label: 'Invite horse owners', icon: 'share', onPress: () => inviteOwners(db) }
+                }
+              />
+            )}
           </Card>
         )}
 
-        <Section title={`Invoices for ${monthName(month)}`}>
-          {plan.length === 0 && (
-            <Body muted>
-              {owners.some((o) => done.has(o.id)) ? 'Everyone has been invoiced for this month.' : 'No horses to invoice yet.'}
-            </Body>
-          )}
-          {plan.map((p) => {
-            const on = !skip.includes(p.owner.id);
-            const horses = db.horses.filter((h) => h.ownerId === p.owner.id);
-            return (
-              <Card key={p.owner.id} style={{ marginBottom: space.sm, opacity: on ? 1 : 0.6 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1 }}>
-                    <Checkbox
-                      label={p.owner.name}
-                      value={on}
-                      onChange={(v) => setSkip((s) => (v ? s.filter((x) => x !== p.owner.id) : [...s, p.owner.id]))}
-                    />
-                  </View>
-                  <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: colors.forest }}>{money(p.total)}</Text>
-                </Row>
-                {horses.map((h) => {
-                  const monthly = db.yard.liveryPrices[h.livery];
-                  const n = dayCounts[h.id];
-                  return (
-                    <Row key={h.id} style={{ alignItems: 'center', marginTop: space.xs }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink }}>
-                          {h.name} · {h.livery} livery
-                        </Text>
-                        <Small>
-                          {n === undefined
-                            ? `Whole month · ${money(monthly)}`
-                            : n === 0
-                              ? 'Not charged this month'
-                              : dailyRates[h.id]
-                                ? `${n} days at ${money(dailyRates[h.id])} a day · ${money(n * dailyRates[h.id])}`
-                                : `${n} of ${all} days · ${money(partMonth(monthly, n, month))}`}
-                        </Small>
-                      </View>
-                      <View style={{ width: 92 }}>
-                        <Field
-                          label="Days"
-                          accessibilityLabel={`Days for ${h.name}`}
-                          keyboardType="number-pad"
-                          value={days[h.id] ?? ''}
-                          placeholder={String(all)}
-                          onChangeText={(v) => setDays((d) => ({ ...d, [h.id]: v }))}
-                        />
-                      </View>
-                      {!!n && (
-                        <View style={{ width: 92, marginLeft: space.sm }}>
-                          <Field
-                            label="£ a day"
-                            accessibilityLabel={`Daily charge for ${h.name}`}
-                            keyboardType="decimal-pad"
-                            value={rates[h.id] ?? ''}
-                            placeholder={dailyRate(monthly, month).toFixed(2)}
-                            onChangeText={(v) => setRates((r) => ({ ...r, [h.id]: v }))}
-                          />
-                        </View>
-                      )}
-                    </Row>
-                  );
-                })}
-                {(() => {
-                  const extrasN = p.lines.length - horses.filter((h) => dayCounts[h.id] !== 0).length;
-                  return extrasN > 0 ? (
-                    <Small style={{ marginTop: space.xs }}>
-                      + {extrasN} extra{extrasN === 1 ? '' : 's'} not yet billed
-                    </Small>
-                  ) : null;
-                })()}
-              </Card>
-            );
-          })}
-          {owners.filter((o) => done.has(o.id)).length > 0 && (
-            <Small style={{ marginTop: space.sm }}>
-              Already invoiced for {monthName(month)}:{' '}
-              {owners
-                .filter((o) => done.has(o.id))
-                .map((o) => o.name)
-                .join(', ')}
-              .
-            </Small>
-          )}
-        </Section>
-
-        {chosen.length > 0 && (
-          <>
-            <Row style={{ justifyContent: 'space-between', marginBottom: space.md }}>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>
-                {chosen.length} invoice{chosen.length === 1 ? '' : 's'}
-              </Text>
-              <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.forest }}>{money(total)}</Text>
-            </Row>
-            <Button
-              icon="send"
-              label={`Send ${chosen.length} invoice${chosen.length === 1 ? '' : 's'}`}
-              onPress={() => go(true)}
-            />
-            <Spacer h={space.sm} />
-            <Button variant="secondary" label="Save as drafts to check first" onPress={() => go(false)} />
-            <Spacer h={space.sm} />
-            <Small style={{ textAlign: 'center' }}>Owners get a notification when their invoice is sent.</Small>
-          </>
+        {leftOff.length > 0 && (
+          <Card style={{ paddingVertical: 4, marginBottom: space.xl }}>
+            {leftOff.map((h, i) => (
+              <ListItem
+                key={h.id}
+                last={i === leftOff.length - 1}
+                title={h.name}
+                subtitle={`Not charged for ${name}`}
+                side={<LinkText label="Change" onPress={() => setPartFor(h.id)} />}
+              />
+            ))}
+          </Card>
         )}
-        <Spacer h={space.xl} />
-        <AutoSettings />
+
+        {plan.length > 0 && (
+          <Section title="Options">
+            <View style={wide ? { flexDirection: 'row', gap: space.lg } : undefined}>
+              <View style={wide && { flex: 1 }}>
+                <DateField label="Invoice date" value={issued} onChange={setIssued} />
+              </View>
+              <View style={wide && { flex: 1 }}>
+                <DateField label="To be paid by" value={due} onChange={setDueDate} />
+              </View>
+            </View>
+            <Toggle
+              label="Add extras and lessons"
+              hint="Anything done that isn’t on an invoice yet."
+              value={extras}
+              onChange={setExtras}
+            />
+          </Section>
+        )}
+        <Card style={{ paddingVertical: 4 }}>
+          <ListItem
+            last
+            title="Automatic monthly invoices"
+            subtitle={
+              db.yard.autoInvoice?.on ? 'On. Change the day or how they’re sent.' : 'Let the app do this for you every month.'
+            }
+            left={<IconBadge name="repeat" tone={db.yard.autoInvoice?.on ? 'moss' : 'oat'} size={40} />}
+            onPress={() => router.push('/invoice/auto')}
+          />
+        </Card>
       </Screen>
-    </>
-  );
-}
-
-/** The automatic monthly run: on or off, which day, when payment is due, and whether to send or hold as drafts. */
-function AutoSettings() {
-  const { db, mutate } = useStore();
-  const t = today();
-  const a: AutoInvoice = db.yard.autoInvoice ?? { on: false, day: 1, dueDays: 14, send: false, extras: true };
-  const [dayText, setDayText] = useState(String(a.day));
-  const set = (patch: Partial<AutoInvoice>) =>
-    mutate((d) => {
-      const next = { ...a, ...patch };
-      // Switching it on, or moving the day, starts it from this month if the day is still to come, otherwise next month.
-      if (patch.on || patch.day !== undefined) {
-        next.startFrom = Number(t.slice(8, 10)) < next.day ? monthOf(t) : nextMonth(monthOf(t));
-      }
-      d.yard.autoInvoice = next;
-    });
-  const thisMonth = monthOf(t);
-  const nextRunMonth =
-    a.lastRun === thisMonth || Number(t.slice(8, 10)) >= a.day || (a.startFrom && a.startFrom > thisMonth)
-      ? nextMonth(thisMonth)
-      : thisMonth;
-  const nextRun = `${nextRunMonth}-${String(a.day).padStart(2, '0')}`;
-
-  return (
-    <Section title="Automatic monthly invoices">
-      <Card>
-        <Toggle
-          label="Make invoices every month"
-          value={a.on}
-          onChange={(v) => set({ on: v })}
-          hint="Each month on the day you choose, everyone's livery invoice is made for you."
+      {part && (
+        <PartMonth
+          key={part.id}
+          horse={part}
+          month={month}
+          value={parts[part.id]}
+          canSkip
+          onClose={() => setPartFor(undefined)}
+          onSave={(p) => {
+            setParts((s) => {
+              const next = { ...s };
+              if (p) next[part.id] = p;
+              else delete next[part.id];
+              return next;
+            });
+            if (p) toast(p.days ? `${part.name}: ${partWords(p, month)}` : `${part.name} left off for ${name}`);
+          }}
         />
-        {a.on && (
-          <>
-            <Field
-              label="Day of the month"
-              hint="1 to 28, so it happens every month."
-              keyboardType="number-pad"
-              value={dayText}
-              onChangeText={(v) => {
-                setDayText(v);
-                const n = Math.floor(Number(v));
-                if (n >= 1 && n <= 28) set({ day: n });
-              }}
-            />
-            <Chips
-              label="Payment due"
-              options={DUE_OPTIONS}
-              value={`${a.dueDays} days` as (typeof DUE_OPTIONS)[number]}
-              onChange={(v) => set({ dueDays: Number(v.split(' ')[0]) })}
-            />
-            <Chips
-              label="When they're made"
-              options={['Send to owners straight away', 'Save as drafts for me to check'] as const}
-              value={a.send ? 'Send to owners straight away' : 'Save as drafts for me to check'}
-              onChange={(v) => set({ send: v.startsWith('Send') })}
-            />
-            <Toggle label="Add extras and lessons not yet billed" value={a.extras} onChange={(v) => set({ extras: v })} />
-            <Body>
-              Next: {formatDate(nextRun, { year: true })}, due {formatDate(addDays(nextRun, a.dueDays))}.{' '}
-              {a.send ? 'Owners are notified when theirs arrives.' : "You'll get a notification to check and send them."}
-            </Body>
-          </>
-        )}
-      </Card>
-    </Section>
+      )}
+    </>
   );
 }
 

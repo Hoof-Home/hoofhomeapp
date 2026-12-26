@@ -135,7 +135,7 @@ export function BottomBar() {
                 eased,
               ]}
             >
-              <Feather name={t.icon} size={20} color={color} />
+              <Feather aria-hidden name={t.icon} size={20} color={color} />
               <CountBadge count={t.badge ?? 0} style={{ position: 'absolute', top: -3, right: 3 }} />
             </View>
             <Text

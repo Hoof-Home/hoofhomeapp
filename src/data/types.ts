@@ -298,7 +298,16 @@ export type ServiceRequest = {
   invoiced: boolean;
 };
 
-export type InvoiceLine = { id: string; description: string; qty: number; unitPrice: number };
+/** What an invoice line came from, so taking it off lets it be billed another time and nothing is billed twice. */
+export type LineSource = {
+  service?: string; // an extra service the owner asked for
+  lesson?: string;
+  livery?: { horseId: string; month: string }; // month: YYYY-MM
+  setupFee?: boolean;
+  price?: string; // something on the price list, added by hand
+};
+
+export type InvoiceLine = { id: string; description: string; qty: number; unitPrice: number; from?: LineSource };
 
 export type Invoice = {
   id: string;
@@ -313,7 +322,7 @@ export type Invoice = {
   paidClaim?: { at: string; method: string };
   /** The month (YYYY-MM) this is the livery invoice for, when made by the monthly run. */
   period?: string;
-  /** The requested services and lessons it billed, so deleting a draft frees them up again. */
+  /** The extras and lessons it billed, so deleting a draft frees them up again. */
   sources?: { services: string[]; lessons: string[]; setupFee?: boolean };
   /** When the yard owner last changed it after sending (YYYY-MM-DD). */
   edited?: string;

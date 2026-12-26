@@ -116,7 +116,7 @@ function Item({
         pressed && { opacity: 0.7 },
       ]}
     >
-      <Feather name={icon} size={19} color={active ? colors.forest : colors.muted} />
+      <Feather aria-hidden name={icon} size={19} color={active ? colors.forest : colors.muted} />
       <Text
         style={{
           flex: 1,

@@ -1,6 +1,6 @@
 import { on } from './features';
-import { LIVERY_FEE, setupFeeLines } from './plan';
-import type { DB, Horse, Invoice, InvoiceLine, ServiceRequest, User } from './types';
+import { LIVERY_FEE, LIVERY_FEE_LINE, setupFeeLines } from './plan';
+import type { DB, Horse, Invoice, InvoiceLine, Lesson, LineSource, ServiceRequest, User } from './types';
 import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
 
 /**
@@ -37,6 +37,12 @@ export function nextMonth(month: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/** The month before: "2027-01" → "2026-12". */
+export function lastMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /** A share of a monthly fee for some of the month's days, to the penny. */
 export function partMonth(monthly: number, days: number, month: string): number {
   const all = daysInMonth(month);
@@ -56,12 +62,14 @@ export function liveryLine(db: DB, h: Horse, month: string, days?: number, daily
   const monthly = db.yard.liveryPrices[h.livery];
   const all = daysInMonth(month);
   const part = days !== undefined && days < all;
+  const from = { livery: { horseId: h.id, month } };
   if (part && daily !== undefined && daily > 0) {
     return {
       id: uid('l'),
       description: `${h.livery} livery — ${h.name} (${days} days at ${money(daily)} a day, ${monthName(month, true)})`,
       qty: days!,
       unitPrice: daily,
+      from,
     };
   }
   return {
@@ -71,7 +79,96 @@ export function liveryLine(db: DB, h: Horse, month: string, days?: number, daily
       : `${h.livery} livery — ${h.name} (${monthName(month, true)})`,
     qty: 1,
     unitPrice: part ? partMonth(monthly, days!, month) : monthly,
+    from,
   };
+}
+
+/** The line for an extra service: what it was, whose horse and when. None if it's no longer on the price list, as there's no price. */
+export function serviceLine(db: DB, r: ServiceRequest): InvoiceLine | undefined {
+  const s = db.services.find((x) => x.id === r.serviceId);
+  if (!s) return undefined;
+  const h = db.horses.find((x) => x.id === r.horseId);
+  return {
+    id: uid('l'),
+    description: `${s.name} — ${h?.name ?? ''} (${formatDate(r.date, { weekday: false })})`,
+    qty: r.quantity ?? 1,
+    unitPrice: s.price,
+    from: { service: r.id },
+  };
+}
+
+/** The line for a lesson. */
+export function lessonLine(db: DB, l: Lesson): InvoiceLine {
+  const h = db.horses.find((x) => x.id === l.booking?.horseId);
+  return {
+    id: uid('l'),
+    description: `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`,
+    qty: 1,
+    unitPrice: lessonCost(db.yard, l.minutes),
+    from: { lesson: l.id },
+  };
+}
+
+/** The lines for an owner's one-off set-up fee: the fee, and any money off it. */
+export function feeLines(amount: number): InvoiceLine[] {
+  return setupFeeLines(amount).map((l) => ({ id: uid('l'), ...l, from: { setupFee: true } }));
+}
+
+const months = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return y * 12 + m;
+};
+
+/**
+ * The invoice a horse's livery for a month is already on, whether the monthly run made it or the yard owner did, so
+ * nobody is charged twice. Older invoices didn't note which horse a line was for, so those are matched by their words:
+ * "Full livery — Bramble (Dec)", on an invoice from around that time.
+ */
+export function liveryBilled(db: DB, h: Horse, month: string): Invoice | undefined {
+  const end = `${monthName(month, true)})`;
+  return db.invoices.find(
+    (i) =>
+      i.ownerId === h.ownerId &&
+      i.lines.some((l) =>
+        l.from
+          ? l.from.livery?.horseId === h.id && l.from.livery.month === month
+          : l.description.includes(` livery — ${h.name} (`) &&
+            l.description.endsWith(end) &&
+            Math.abs(months(monthOf(i.issued)) - months(month)) < 6,
+      ),
+  );
+}
+
+/** What each line on an invoice came from. Lines from before this was kept are matched by their words. */
+export function lineSources(db: DB, inv: Invoice): Map<string, LineSource> {
+  const found = new Map<string, LineSource>();
+  const used = new Set<string>();
+  const match = (words: string, ids: string[], line: (id: string) => InvoiceLine | undefined) => {
+    const id = ids.find((x) => !used.has(x) && line(x)?.description === words);
+    if (id) used.add(id);
+    return id;
+  };
+  for (const l of inv.lines) {
+    if (l.from) {
+      found.set(l.id, l.from);
+      continue;
+    }
+    const service = match(l.description, inv.sources?.services ?? [], (id) => {
+      const r = db.serviceRequests.find((x) => x.id === id);
+      return r && serviceLine(db, r);
+    });
+    if (service) {
+      found.set(l.id, { service });
+      continue;
+    }
+    const lesson = match(l.description, inv.sources?.lessons ?? [], (id) => {
+      const x = db.lessons.find((y) => y.id === id);
+      return x && lessonLine(db, x);
+    });
+    if (lesson) found.set(l.id, { lesson });
+    else if (l.description.startsWith(LIVERY_FEE_LINE)) found.set(l.id, { setupFee: true });
+  }
+  return found;
 }
 
 /** Owners who already have a livery invoice for this month (from a monthly run). */
@@ -98,57 +195,122 @@ export function billableRequest(r: ServiceRequest): boolean {
   return r.status === 'Confirmed' || r.status === 'Done';
 }
 
+/** The extras and lessons someone has had that aren't on an invoice yet. A lesson counts once its day has come. */
+export function waitingToBill(db: DB, ownerId: string, upTo = today()): InvoiceLine[] {
+  return [
+    ...(on(db, 'services') ? db.serviceRequests : [])
+      .filter((r) => r.ownerId === ownerId && !r.invoiced && billableRequest(r))
+      .flatMap((r) => serviceLine(db, r) ?? []),
+    ...(on(db, 'lessons') ? db.lessons : [])
+      .filter((l) => l.booking?.ownerId === ownerId && !l.booking.invoiced && l.date <= upTo)
+      .map((l) => lessonLine(db, l)),
+  ];
+}
+
 /** What each owner's invoice would hold, before anything is saved. */
 export function planRun(db: DB, o: RunOptions) {
   const done = billedFor(db, o.month);
   const owners = db.users.filter((u) => u.role === 'owner' && !done.has(u.id) && (!o.ownerIds || o.ownerIds.includes(u.id)));
   return owners
     .map((u) => {
-      const horses = db.horses.filter((h) => h.ownerId === u.id);
-      const lines: InvoiceLine[] = horses
-        .filter((h) => (o.days?.[h.id] ?? 1) > 0)
+      const lines: InvoiceLine[] = db.horses
+        // A horse whose livery is already on an invoice made by hand isn't charged again.
+        .filter((h) => h.ownerId === u.id && (o.days?.[h.id] ?? 1) > 0 && !liveryBilled(db, h, o.month))
         .map((h) => liveryLine(db, h, o.month, o.days?.[h.id], o.daily?.[h.id]));
-      const services =
-        o.extras && on(db, 'services')
-          ? db.serviceRequests.filter((r) => r.ownerId === u.id && !r.invoiced && billableRequest(r))
-          : [];
-      for (const r of services) {
-        const s = db.services.find((x) => x.id === r.serviceId);
-        const h = db.horses.find((x) => x.id === r.horseId);
-        if (s)
-          lines.push({
-            id: uid('l'),
-            description: `${s.name} — ${h?.name ?? ''} (${formatDate(r.date, { weekday: false })})`,
-            qty: r.quantity ?? 1,
-            unitPrice: s.price,
-          });
-      }
-      const lessons =
-        o.extras && on(db, 'lessons')
-          ? db.lessons.filter((l) => l.booking?.ownerId === u.id && !l.booking.invoiced && l.date <= o.issued)
-          : [];
-      for (const l of lessons) {
-        const h = db.horses.find((x) => x.id === l.booking?.horseId);
-        lines.push({
-          id: uid('l'),
-          description: `Lesson${h ? ` — ${h.name}` : ''} (${formatDate(l.date, { weekday: false })}, ${lessonLabel(l.time, l.minutes)})`,
-          qty: 1,
-          unitPrice: lessonCost(db.yard, l.minutes),
-        });
-      }
+      if (o.extras) lines.push(...waitingToBill(db, u.id, o.issued));
+      // The set-up fee goes on their first invoice, but isn't a reason to send one by itself while it's free.
       const due = setupFeeDue(db, u);
-      const fee = !!due;
-      if (due) for (const l of setupFeeLines(due.amount)) lines.push({ id: uid('l'), ...l });
-      return {
-        owner: u,
-        lines,
-        setupFee: fee,
-        total: lines.reduce((s, l) => s + l.qty * l.unitPrice, 0),
-        serviceIds: services.map((r) => r.id),
-        lessonIds: lessons.map((l) => l.id),
-      };
+      const fee = due ? feeLines(due.amount) : [];
+      const total = sum([...lines, ...fee]);
+      return { owner: u, lines: lines.length || total > 0.005 ? [...lines, ...fee] : [], total };
     })
     .filter((p) => p.lines.length);
+}
+
+/** What some lines come to. */
+export const sum = (lines: { qty: number; unitPrice: number }[]) => lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+
+export type NewInvoice = {
+  /** Given when the page needs to open it straight afterwards. */
+  id?: string;
+  ownerId: string;
+  lines: InvoiceLine[];
+  issued: string;
+  due: string;
+  note?: string;
+  /** False keeps it as a draft, which only the yard owner sees. */
+  send: boolean;
+  /** Set by the monthly run: the month (YYYY-MM) it's the livery invoice for. */
+  period?: string;
+};
+
+/**
+ * Makes an invoice. The extras and lessons its lines came from are marked as billed, and only those: the list is worked
+ * out from the lines themselves, so nothing left off can be counted as charged.
+ */
+export function addInvoice(d: DB, v: NewInvoice, fromId?: string): Invoice {
+  const services = v.lines.flatMap((l) => l.from?.service ?? []);
+  const lessons = v.lines.flatMap((l) => l.from?.lesson ?? []);
+  const setupFee = v.lines.some((l) => l.from?.setupFee) || undefined;
+  const inv: Invoice = {
+    id: v.id ?? uid('i'),
+    number: nextNumber(d.invoices.map((i) => i.number)),
+    ownerId: v.ownerId,
+    issued: v.issued,
+    due: v.due,
+    lines: v.lines,
+    status: v.send ? 'Sent' : 'Draft',
+    note: v.note?.trim() || undefined,
+    period: v.period,
+    sources: { services, lessons, setupFee },
+  };
+  d.invoices.push(inv);
+  if (setupFee) billSetupFee(d, v.ownerId, inv.id);
+  for (const r of d.serviceRequests) if (services.includes(r.id)) r.invoiced = true;
+  for (const l of d.lessons) if (l.booking && lessons.includes(l.id)) l.booking.invoiced = true;
+  if (v.send) notifyInvoice(d, inv, fromId);
+  return inv;
+}
+
+/**
+ * Changes an invoice. Extras and lessons taken off it can go on another one (`billLater`), or aren't charged for at all.
+ * If it's already been sent, the owner is told what the total is now.
+ */
+export function changeInvoice(
+  d: DB,
+  id: string,
+  v: { lines: InvoiceLine[]; note?: string; due: string },
+  billLater: boolean,
+): void {
+  const inv = d.invoices.find((x) => x.id === id);
+  if (!inv) return;
+  const off = takenOff(d, inv, v.lines);
+  const services = off.flatMap((x) => x.from.service ?? []);
+  const lessons = off.flatMap((x) => x.from.lesson ?? []);
+  if (billLater) {
+    for (const r of d.serviceRequests) if (services.includes(r.id)) r.invoiced = false;
+    for (const l of d.lessons) if (l.booking && lessons.includes(l.id)) l.booking.invoiced = false;
+  }
+  if (inv.sources) {
+    inv.sources.services = inv.sources.services.filter((x) => !services.includes(x));
+    inv.sources.lessons = inv.sources.lessons.filter((x) => !lessons.includes(x));
+  }
+  inv.lines = v.lines;
+  inv.note = v.note?.trim() || undefined;
+  inv.due = v.due;
+  if (inv.status === 'Sent') {
+    inv.edited = today();
+    notifyInvoiceChanged(d, inv);
+  }
+}
+
+/** The extras and lessons on an invoice that aren't among its new lines. */
+export function takenOff(db: DB, inv: Invoice, lines: InvoiceLine[]): { line: InvoiceLine; from: LineSource }[] {
+  const from = lineSources(db, inv);
+  return inv.lines.flatMap((line) => {
+    const source = from.get(line.id);
+    return source && (source.service || source.lesson) && !lines.some((l) => l.id === line.id) ? [{ line, from: source }] : [];
+  });
 }
 
 /** Tells the owner their invoice is ready (in their inbox and as a push), and drops a note in their messages. */
@@ -184,6 +346,8 @@ export function notifyInvoice(d: DB, inv: Invoice, fromId?: string): void {
 
 /** The yard owner changed an invoice that was already sent: tell the owner, with the new total. */
 export function notifyInvoiceChanged(d: DB, inv: Invoice): void {
+  // Someone who has left the yard has no inbox here any more.
+  if (!d.users.some((u) => u.id === inv.ownerId)) return;
   const total = invoiceTotal(inv);
   d.notifications.push({
     id: uid('n'),
@@ -246,29 +410,12 @@ export function deleteDraft(d: DB, id: string): void {
 /** Makes the month's invoices. Returns how many were made and their total. */
 export function runInvoices(d: DB, o: RunOptions, fromId?: string): { count: number; total: number; ids: string[] } {
   const plan = planRun(d, o);
-  const ids: string[] = [];
-  let total = 0;
-  for (const p of plan) {
-    const inv: Invoice = {
-      id: uid('i'),
-      number: nextNumber(d.invoices.map((i) => i.number)),
-      ownerId: p.owner.id,
-      issued: o.issued,
-      due: o.due,
-      lines: p.lines,
-      status: o.send ? 'Sent' : 'Draft',
-      period: o.month,
-      sources: { services: p.serviceIds, lessons: p.lessonIds, setupFee: p.setupFee || undefined },
-    };
-    d.invoices.push(inv);
-    if (p.setupFee) billSetupFee(d, p.owner.id, inv.id);
-    for (const r of d.serviceRequests) if (p.serviceIds.includes(r.id)) r.invoiced = true;
-    for (const l of d.lessons) if (l.booking && p.lessonIds.includes(l.id)) l.booking.invoiced = true;
-    if (o.send) notifyInvoice(d, inv, fromId);
-    ids.push(inv.id);
-    total += p.total;
-  }
-  return { count: plan.length, total, ids };
+  const ids = plan.map(
+    (p) =>
+      addInvoice(d, { ownerId: p.owner.id, lines: p.lines, issued: o.issued, due: o.due, send: o.send, period: o.month }, fromId)
+        .id,
+  );
+  return { count: plan.length, total: plan.reduce((s, p) => s + p.total, 0), ids };
 }
 
 /**
