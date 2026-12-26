@@ -12,9 +12,10 @@ import {
 } from 'react-native';
 
 import { groupMembers, groupOf, markGroupRead, postToGroup } from '@/data/groups';
+import { postTo } from '@/data/messages';
 import { useMe, useStore } from '@/data/store';
-import type { Message, Thread } from '@/data/types';
-import { formatDate, relativeDay, toISODate, uid } from '@/data/util';
+import type { Message } from '@/data/types';
+import { formatDate, relativeDay, toISODate } from '@/data/util';
 import { colors, fonts, radius, shadow, space } from '@/theme';
 
 import { type Press, eased, noOutline, pressedStyle } from './press';
@@ -39,23 +40,10 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
 
   useFocusEffect(markRead);
 
-  const send = (body: string) => {
-    const now = new Date().toISOString();
-    mutate((d) => {
-      let t = d.threads.find((x) => x.ownerId === ownerId);
-      if (!t) {
-        t = { id: uid('th'), ownerId, messages: [], lastReadByOwner: now, lastReadByYard: now } as Thread;
-        d.threads.push(t);
-      }
-      t.messages.push({ id: uid('m'), fromId: me.id, body, at: now });
-      t[viewer] = now;
-    });
-  };
-
   return (
     <ChatView
       messages={thread?.messages ?? []}
-      onSend={send}
+      onSend={(body) => mutate((d) => postTo(d, ownerId, me.id, body))}
       top={
         // Which horses they're likely to be writing about, a tap away.
         horses.length > 0 && (

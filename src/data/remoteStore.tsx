@@ -7,6 +7,7 @@ import { AppState, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { passwordProblem } from './auth';
 import { setUploader } from './images';
+import { forgetPictureLinks } from './pictureLinks';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE } from './plan';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { signUpProblem } from './storeTypes';
@@ -299,6 +300,7 @@ export function useRemoteStore(): BaseStore {
       setAuthUser(session?.user ?? null);
       if (event === 'SIGNED_OUT') {
         booting.current = undefined;
+        forgetPictureLinks();
         setBootedFor(undefined);
         setMemberships([]);
         show(undefined, undefined, new Map());
@@ -338,7 +340,10 @@ export function useRemoteStore(): BaseStore {
         ? async (bytes, mime) => {
             const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
             const path = `${yardId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
-            const { error } = await sb().storage.from('yard-files').upload(path, bytes, { contentType: mime });
+            // Every picture has its own name and never changes, so phones can keep it.
+            const { error } = await sb()
+              .storage.from('yard-files')
+              .upload(path, bytes, { contentType: mime, cacheControl: '31536000' });
             if (error) throw new Error(say(error.message));
             return path;
           }

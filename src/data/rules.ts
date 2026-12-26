@@ -54,17 +54,20 @@ export function farrierNotices(d: DB, now = today()): boolean {
     if (v.kind !== 'Farrier' || v.done || v.date < now) continue;
     const horse = d.horses.find((h) => h.id === v.horseId);
     if (!horse) continue;
+    // They've already heard that it's moved to this day.
+    const moved = d.notifications.some((n) => n.key.startsWith('visit-moved:') && n.key.includes(`${v.id}:${v.date}`));
     const when = `${formatDate(v.date)}${v.time ? ` at ${v.time}` : ''}`;
     const pay = 'You pay the farrier direct. Once you have, upload a screenshot so the yard can see.';
-    added =
-      add(d, {
-        userId: horse.ownerId,
-        kind: 'farrier',
-        key: `farrier:${v.id}:${v.date}`,
-        title: `${horse.name}: farrier booked`,
-        body: `${v.practitioner || 'The farrier'} is booked for ${horse.name} on ${when}. ${pay}`,
-        href: `/visit?id=${v.id}`,
-      }) || added;
+    if (!moved)
+      added =
+        add(d, {
+          userId: horse.ownerId,
+          kind: 'farrier',
+          key: `farrier:${v.id}:${v.date}`,
+          title: `${horse.name}: farrier booked`,
+          body: `${v.practitioner || 'The farrier'} is booked for ${horse.name} on ${when}. ${pay}`,
+          href: `/visit?id=${v.id}`,
+        }) || added;
     if (daysUntil(v.date, now) <= 1)
       added =
         add(d, {

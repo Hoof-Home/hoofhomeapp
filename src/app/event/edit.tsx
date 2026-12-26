@@ -6,17 +6,19 @@ import { Sheet } from '@/components/Sheet';
 import { toast } from '@/components/Toast';
 import { Button, Columns, DateField, Field, LinkText, NameList, Screen, Select, TimeField, Toggle } from '@/components/ui';
 import { on } from '@/data/features';
+import { eventMoved, saveEvent } from '@/data/events';
 import { goBack } from '@/data/nav';
-import { useStore } from '@/data/store';
+import { useMe, useStore } from '@/data/store';
 import { DEFAULT_EVENT_KINDS, type YardEvent } from '@/data/types';
-import { addDays, eventTime, formatDate, today, uid } from '@/data/util';
+import { addDays, today, uid } from '@/data/util';
 
 const NO_ARENA = 'No arena';
 
 /** Puts something in the yard diary, or changes it. The yard can tell everyone at the same time. */
 function EditEvent() {
   const { id, date } = useLocalSearchParams<{ id?: string; date?: string }>();
-  const { db, mutate, me } = useStore();
+  const { db, mutate } = useStore();
+  const me = useMe();
   const existing = db.events.find((e) => e.id === id);
   const kinds = db.yard.eventKinds?.length ? db.yard.eventKinds : [...DEFAULT_EVENT_KINDS];
   const [e, setE] = useState<YardEvent>(
@@ -31,7 +33,7 @@ function EditEvent() {
         description: '',
       },
   );
-  const [announce, setAnnounce] = useState(!existing);
+  const [announce, setAnnounce] = useState(true);
   const [editingTypes, setEditingTypes] = useState(false);
   const set = <K extends keyof YardEvent>(k: K, v: YardEvent[K]) => setE((p) => ({ ...p, [k]: v }));
   const endOk = !e.endTime || !e.time || e.endTime.padStart(5, '0') > e.time.padStart(5, '0');
@@ -41,44 +43,21 @@ function EditEvent() {
   const board = on(db, 'noticeboard');
   const chat = on(db, 'messages');
 
+  // A new event is worth telling people about, and so is one that has moved.
+  const news = (board || chat) && !existing ? 'new' : chat && existing && eventMoved(existing, e) ? 'moved' : undefined;
+
   const save = () => {
     if (!canSave) return;
-    const now = new Date().toISOString();
     const clean: YardEvent = {
       ...e,
       title: e.title.trim(),
       location: e.location?.trim() || undefined,
       description: e.description?.trim() || undefined,
     };
-    const tell = announce && (board || chat);
-    mutate((d) => {
-      const i = d.events.findIndex((x) => x.id === clean.id);
-      if (i >= 0) d.events[i] = clean;
-      else d.events.push(clean);
-      if (!tell || !me) return;
-      const when = eventTime(clean);
-      if (board)
-        d.updates.push({
-          id: uid('up'),
-          title: clean.title,
-          body: `${clean.kind} on ${formatDate(clean.date, { year: true })}${when ? `, ${when}` : ''}${clean.arena ? ` in the ${clean.arena.toLowerCase()}` : ''}. ${clean.description ?? ''}`.trim(),
-          date: today(),
-          pinned: false,
-        });
-      if (chat)
-        for (const t of d.threads) {
-          t.messages.push({
-            id: uid('m'),
-            fromId: me.id,
-            body: `New in the yard diary: ${clean.title}, ${formatDate(clean.date)}${when ? `, ${when}` : ''}`,
-            at: now,
-            broadcast: true,
-          });
-          t.lastReadByYard = now;
-        }
-    });
-    goBack();
-    toast(existing ? 'Saved' : tell ? 'In the diary, and everyone’s been told' : 'In the diary');
+    const tell = !!news && announce;
+    mutate((d) => saveEvent(d, clean, tell ? me.id : undefined));
+    goBack(existing ? `/event/${existing.id}` : '/yard/diary');
+    toast(`${existing ? 'Saved' : 'In the diary'}${tell ? ', and everyone’s been told' : ''}`);
   };
 
   return (
@@ -131,17 +110,17 @@ function EditEvent() {
           onChangeText={(v) => set('description', v)}
           placeholder="Classes, prices, what to bring…"
         />
-        {!existing && (board || chat) && (
+        {news && (
           <Toggle
-            label="Tell everyone"
+            label={news === 'new' ? 'Tell everyone' : 'Tell everyone it’s changed'}
             value={announce}
             onChange={setAnnounce}
             hint={
-              board && chat
-                ? 'Goes on the noticeboard, and to each horse owner as a message.'
-                : board
-                  ? 'Goes on the noticeboard.'
-                  : 'Goes to each horse owner as a message.'
+              news === 'new' && board
+                ? chat
+                  ? 'Goes on the noticeboard, and to each horse owner as a message.'
+                  : 'Goes on the noticeboard.'
+                : 'Goes to each horse owner as a message.'
             }
           />
         )}

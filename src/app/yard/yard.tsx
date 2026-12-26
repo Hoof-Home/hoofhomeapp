@@ -369,7 +369,9 @@ function Turnout({ q }: { q: string }) {
         right={<Pill tone={t === 'Kept in' ? 'saddle' : t ? 'moss' : 'oat'} label={t ?? 'Not set'} />}
         onPress={() => router.push(`/horse/${h.id}`)}
         side={
-          yardOwner && <IconButton name="move" size={17} color={colors.muted} label={`Move ${h.name}`} onPress={() => setMoving(h.id)} />
+          yardOwner && (
+            <IconButton name="move" size={17} color={colors.muted} label={`Move ${h.name}`} onPress={() => setMoving(h.id)} />
+          )
         }
       />
     );

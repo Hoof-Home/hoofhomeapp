@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { goBack } from '@/data/nav';
+import { notifyVisits, visitBackOn } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
 import { addDays, formatDate, horseWhere, isYardSide, visitDone } from '@/data/util';
 import { colors, radius, space } from '@/theme';
@@ -82,11 +83,19 @@ export default function VisitScreen() {
     confirm(
       v.yardVisitId ? `Take ${horse.name} off this ${kind.toLowerCase()}?` : `Delete ${horse.name}’s ${kind.toLowerCase()}?`,
       () => {
+        const told = !isOwner && !been && owner ? `. ${owner.name.split(' ')[0]} has been told` : '';
         mutate((d) => {
+          notifyVisits(d, [v], 'off', me.id);
           d.visits = d.visits.filter((x) => x.id !== v.id);
         });
-        goBack();
-        toast(v.yardVisitId ? `${horse.name} taken off` : 'Visit deleted', { undo: () => mutate((d) => void d.visits.push(v)) });
+        goBack(`/horse/${horse.id}`);
+        toast(`${v.yardVisitId ? `${horse.name} taken off` : 'Visit deleted'}${told}`, {
+          undo: () =>
+            mutate((d) => {
+              d.visits.push(v);
+              visitBackOn(d, [v]);
+            }),
+        });
       },
       v.yardVisitId ? 'Remove' : 'Delete',
     );

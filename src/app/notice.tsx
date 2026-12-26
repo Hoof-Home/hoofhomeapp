@@ -30,7 +30,7 @@ function Notice() {
         d.updates.push({ id: uid('up'), title: title.trim(), body: body.trim(), date: today(), pinned });
       }
     });
-    goBack();
+    goBack('/noticeboard');
     toast(existing ? 'Saved' : 'On the noticeboard');
   };
 

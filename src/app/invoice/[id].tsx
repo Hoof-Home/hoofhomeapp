@@ -95,7 +95,7 @@ function ForYard({ inv }: { inv: Invoice }) {
                       `Delete draft ${inv.number}? ${first} hasn’t seen it, and any extras or lessons on it can be billed again.`,
                       () => {
                         mutate((d) => deleteDraft(d, inv.id));
-                        goBack();
+                        goBack('/yard/billing');
                         toast('Draft deleted');
                       },
                     ),

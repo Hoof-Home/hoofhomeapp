@@ -56,7 +56,7 @@ export function FrontDoor({
             <Row gap={2} style={{ minHeight: 42, marginBottom: note ? 6 : 20 }}>
               {back && (
                 <View style={{ marginLeft: -12 }}>
-                  <IconButton name="chevron-left" size={26} label="Back" onPress={goBack} />
+                  <IconButton name="chevron-left" size={26} label="Back" onPress={() => goBack()} />
                 </View>
               )}
               <Text

@@ -26,9 +26,9 @@ import {
   dateInWords,
 } from '@/components/ui';
 import { goBack } from '@/data/nav';
-import { notifyYardVisit } from '@/data/notify';
+import { notifyVisits, notifyYardVisit, visitBackOn } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
-import type { DB, Horse, VisitKind, YardVisit } from '@/data/types';
+import type { DB, Horse, Visit, VisitKind, YardVisit } from '@/data/types';
 import { addDays, isYardSide, today, uid } from '@/data/util';
 
 const VISIT_KINDS = ['Vet', 'Farrier', 'Physio', 'Dentist', 'Saddle fitter', 'Other'] as const;
@@ -37,6 +37,7 @@ const VISIT_KINDS = ['Vet', 'Farrier', 'Physio', 'Dentist', 'Saddle fitter', 'Ot
 function linkedVisits(d: DB, id: string) {
   return d.visits.filter((v) => v.yardVisitId === id);
 }
+const horseOf = (d: DB, v: Visit) => d.horses.find((h) => h.id === v.horseId);
 
 /**
  * A vet, farrier or other visit the yard has booked. The yard owner puts it in the diary without any
@@ -60,7 +61,7 @@ function YardVisitScreen() {
 /* ---------- Adding or changing a visit (yard owner) ---------- */
 
 function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
-  const { mutate } = useStore();
+  const { db, mutate } = useStore();
   const me = useMe();
   const [kind, setKind] = useState<VisitKind>(existing?.kind ?? 'Farrier');
   const [practitioner, setPractitioner] = useState(
@@ -80,6 +81,8 @@ function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
 
   const save = () => {
     const fields = { kind, date, time, practitioner: practitioner.trim() || kind, notes: notes.trim() || undefined };
+    const moved = !!existing && (existing.date !== date || existing.time !== time);
+    const someoneOn = !!existing && linkedVisits(db, existing.id).some((v) => !v.done && horseOf(db, v)?.ownerId !== me.id);
     mutate((d) => {
       d.yardVisits ??= [];
       if (existing) {
@@ -87,16 +90,23 @@ function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
         if (!x) return;
         Object.assign(x, fields);
         // Keep the horses already added in step with the new day and time.
-        for (const v of linkedVisits(d, x.id))
-          if (!v.done) Object.assign(v, { kind, date, time: fields.time, practitioner: fields.practitioner });
+        const coming = linkedVisits(d, x.id).filter((v) => !v.done);
+        for (const v of coming) Object.assign(v, { kind, date, time: fields.time, practitioner: fields.practitioner });
+        if (moved) notifyVisits(d, coming, 'moved', me.id);
       } else {
         const yv: YardVisit = { id: uid('yv'), ...fields };
         d.yardVisits.push(yv);
         notifyYardVisit(d, yv);
       }
     });
-    goBack();
-    toast(existing ? 'Saved' : 'In the diary. Your horse owners have been told.');
+    goBack('/yard/diary');
+    toast(
+      !existing
+        ? 'In the diary. Your horse owners have been told'
+        : moved && someoneOn
+          ? 'Saved. The owners with horses on it have been told'
+          : 'Saved',
+    );
   };
 
   return (
@@ -138,6 +148,8 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
   const past = yv.date < today();
   const who = yv.kind === 'Other' ? 'visit' : yv.kind.toLowerCase();
   const waiting = myHorses.filter((h) => !linked.some((v) => v.horseId === h.id));
+  // Whether anyone else has a horse on it, so needs telling if it's called off.
+  const tell = !past && linked.some((v) => !v.done && horseOf(db, v)?.ownerId !== me.id);
 
   const addHorse = (horse: Horse) => {
     mutate((d) => {
@@ -157,25 +169,46 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
     setNote('');
     toast(`${horse.name} added`);
   };
-  const removeHorse = (visitId: string, name: string) => {
-    const was = db.visits.find((v) => v.id === visitId);
-    mutate((d) => void (d.visits = d.visits.filter((v) => v.id !== visitId)));
-    toast(`${name} taken off`, was && { undo: () => mutate((d) => void d.visits.push(was)) });
+  const removeHorse = (was: Visit, horse?: Horse) => {
+    const owner = horse && horse.ownerId !== me.id ? db.users.find((u) => u.id === horse.ownerId) : undefined;
+    mutate((d) => {
+      notifyVisits(d, [was], 'off', me.id);
+      d.visits = d.visits.filter((v) => v.id !== was.id);
+    });
+    toast(`${horse?.name ?? 'Horse'} taken off${owner ? `. ${owner.name.split(' ')[0]} has been told` : ''}`, {
+      undo: () =>
+        mutate((d) => {
+          d.visits.push(was);
+          visitBackOn(d, [was]);
+        }),
+    });
   };
   const deleteVisit = () =>
     confirm(
       linked.length
-        ? `Delete this visit? The ${linked.length === 1 ? 'horse' : `${linked.length} horses`} added to it ${linked.length === 1 ? 'comes' : 'come'} off too.`
+        ? `Delete this visit? The ${linked.length === 1 ? 'horse' : `${linked.length} horses`} added to it ${linked.length === 1 ? 'comes' : 'come'} off too${tell ? ', and their owners are told' : ''}.`
         : 'Delete this visit?',
       () => {
         mutate((d) => {
+          notifyVisits(d, linkedVisits(d, yv.id), 'off', me.id);
           d.yardVisits = (d.yardVisits ?? []).filter((x) => x.id !== yv.id);
           // Visits that have happened stay on the horse's record; the rest go.
           d.visits = d.visits.filter((v) => v.yardVisitId !== yv.id || v.done);
           for (const v of d.visits) if (v.yardVisitId === yv.id) v.yardVisitId = undefined;
         });
-        goBack();
-        toast('Visit deleted');
+        goBack('/yard/diary');
+        toast(tell ? 'Visit deleted. The owners have been told' : 'Visit deleted', {
+          undo: () =>
+            mutate((d) => {
+              (d.yardVisits ??= []).push(yv);
+              for (const was of linked) {
+                const v = d.visits.find((x) => x.id === was.id);
+                if (v) v.yardVisitId = yv.id;
+                else d.visits.push(was);
+              }
+              visitBackOn(d, linked);
+            }),
+        });
       },
     );
 
@@ -245,7 +278,7 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                     onPress={v ? () => router.push({ pathname: '/visit', params: { id: v.id } }) : undefined}
                     side={
                       past ? undefined : v ? (
-                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, h.name)} />
+                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v, h)} />
                       ) : (
                         <Button small icon="plus" label="Add" onPress={() => addHorse(h)} />
                       )
@@ -267,7 +300,7 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                 />
               )}
               {linked.map((v, i) => {
-                const horse = db.horses.find((h) => h.id === v.horseId);
+                const horse = horseOf(db, v);
                 const owner = db.users.find((u) => u.id === horse?.ownerId);
                 return (
                   <ListItem
@@ -279,7 +312,7 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                     onPress={() => router.push({ pathname: '/visit', params: { id: v.id } })}
                     side={
                       me.role === 'yard' && !past && horse?.ownerId !== me.id ? (
-                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, horse?.name ?? 'Horse')} />
+                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v, horse)} />
                       ) : undefined
                     }
                   />

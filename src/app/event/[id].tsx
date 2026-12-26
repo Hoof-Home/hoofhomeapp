@@ -1,7 +1,9 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { MoreMenu } from '@/components/MoreMenu';
+import { Sheet } from '@/components/Sheet';
 import { toast } from '@/components/Toast';
 import {
   Body,
@@ -16,12 +18,14 @@ import {
   Small,
   Strong,
   Title,
+  Toggle,
   confirm,
 } from '@/components/ui';
+import { deleteEvent, noticeFor } from '@/data/events';
 import { on } from '@/data/features';
-import { goBack } from '@/data/nav';
+import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
-import { eventTime, formatDate, relativeDay } from '@/data/util';
+import { eventTime, formatDate, relativeDay, today } from '@/data/util';
 import { colors, space } from '@/theme';
 
 /** Something on at the yard: when, where and what to know. */
@@ -29,6 +33,8 @@ export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
   const me = useMe();
+  const [asking, setAsking] = useState(false);
+  const [tell, setTell] = useState(true);
   const e = db.events.find((x) => x.id === id);
   if (!e)
     return (
@@ -49,14 +55,22 @@ export default function EventDetail() {
       ? [{ icon: 'map-pin' as const, text: e.location || e.arena!, note: e.location ? e.arena : undefined }]
       : []),
   ];
-  const remove = () =>
-    confirm(`Delete “${e.title}”?`, () => {
-      mutate((d) => {
-        d.events = d.events.filter((x) => x.id !== e.id);
+  // Something still to come may be in people's plans, so they can be told it's off.
+  const canTell = on(db, 'messages') && e.date >= today();
+  const remove = (tell: boolean) => {
+    const up = noticeFor(db, e);
+    mutate((d) => deleteEvent(d, e.id, tell ? me.id : undefined));
+    goBack(upFrom('event', me.role));
+    if (tell) toast('Event deleted, and everyone’s been told');
+    else
+      toast('Event deleted', {
+        undo: () =>
+          mutate((d) => {
+            d.events.push(e);
+            if (up) d.updates.push(up);
+          }),
       });
-      goBack();
-      toast('Event deleted', { undo: () => mutate((d) => void d.events.push(e)) });
-    });
+  };
 
   return (
     <>
@@ -71,7 +85,12 @@ export default function EventDetail() {
                     label="More for this event"
                     items={[
                       { icon: 'edit-2', label: 'Change this event', onPress: () => router.push(`/event/edit?id=${e.id}`) },
-                      { icon: 'trash-2', label: 'Delete this event', danger: true, onPress: remove },
+                      {
+                        icon: 'trash-2',
+                        label: 'Delete this event',
+                        danger: true,
+                        onPress: () => (canTell ? setAsking(true) : confirm(`Delete “${e.title}”?`, () => remove(false))),
+                      },
                     ]}
                   />
                 )
@@ -103,6 +122,25 @@ export default function EventDetail() {
           />
         )}
       </Screen>
+      {asking && (
+        <Sheet
+          onClose={() => setAsking(false)}
+          title="Delete this event?"
+          note={`${e.title}, ${formatDate(e.date)}`}
+          footer={
+            <Button
+              variant="dangerSolid"
+              label="Delete event"
+              onPress={() => {
+                setAsking(false);
+                remove(tell);
+              }}
+            />
+          }
+        >
+          <Toggle label="Tell everyone it’s off" hint="Goes to each horse owner as a message." value={tell} onChange={setTell} />
+        </Sheet>
+      )}
     </>
   );
 }

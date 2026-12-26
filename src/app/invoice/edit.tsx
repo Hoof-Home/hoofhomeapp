@@ -36,7 +36,7 @@ function EditInvoice() {
   const save = (billLater: boolean) => {
     setAsking(false);
     mutate((d) => changeInvoice(d, inv.id, { lines, note, due }, billLater));
-    goBack();
+    goBack(`/invoice/${inv.id}`);
     toast(sent ? `Saved. ${first} has been told` : 'Saved');
   };
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { pickImage } from '@/data/images';
+import { LOGO, pickImage } from '@/data/images';
 import { useStore } from '@/data/store';
 import { BRAND_COLOURS, colors, fonts, space } from '@/theme';
 
@@ -25,7 +25,7 @@ export function Branding() {
 
   const upload = async () => {
     setProblem('');
-    const uri = await pickImage('library');
+    const uri = await pickImage('library', LOGO);
     if (!uri) return;
     if (uri.length > 1_500_000) return setProblem('That picture is too big. Try a smaller logo file (under about 1 MB).');
     setBrand({ logo: uri });

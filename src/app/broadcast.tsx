@@ -20,6 +20,7 @@ import {
 } from '@/components/ui';
 import { on } from '@/data/features';
 import { barnOwners } from '@/data/groups';
+import { postTo } from '@/data/messages';
 import { goBack } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import { barnsOf, horseNames, today, uid } from '@/data/util';
@@ -47,20 +48,11 @@ function Broadcast() {
   const send = () => {
     if (!canSend) return;
     const text = body.trim();
-    const now = new Date().toISOString();
     mutate((d) => {
-      for (const ownerId of to) {
-        let t = d.threads.find((x) => x.ownerId === ownerId);
-        if (!t) {
-          t = { id: uid('th'), ownerId, messages: [], lastReadByOwner: '', lastReadByYard: now };
-          d.threads.push(t);
-        }
-        t.messages.push({ id: uid('m'), fromId: me.id, body: text, at: now, broadcast: to.length > 1 });
-        t.lastReadByYard = now;
-      }
+      for (const ownerId of to) postTo(d, ownerId, me.id, text, to.length > 1);
       if (post) d.updates.push({ id: uid('up'), title: 'From the yard', body: text, date: today(), pinned: true });
     });
-    goBack();
+    goBack('/yard/messages');
     toast(`Sent to ${people(to.length)}`);
   };
 

@@ -84,7 +84,7 @@ function EditHorse() {
         if (JSON.stringify(next[k]) !== JSON.stringify(start[k])) (x as Record<keyof Horse, unknown>)[k] = next[k];
     });
     if (existing) {
-      goBack();
+      goBack(`/horse/${existing.id}`);
       toast('Saved');
     } else {
       router.replace(`/horse/${h.id}`);

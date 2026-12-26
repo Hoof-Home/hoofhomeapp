@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { pickImage } from '@/data/images';
-import { VACCINES } from '@/data/setup';
+import { SMALL, pickImage } from '@/data/images';
 import { useMe, useStore } from '@/data/store';
 import {
   BEDDINGS,
@@ -60,7 +59,7 @@ export function PhotoField({ h, setH }: HorseForm) {
   const pick = async () => {
     setBusy(true);
     try {
-      const uri = await pickImage();
+      const uri = await pickImage('library', SMALL);
       if (uri) setH((p) => ({ ...p, photo: uri }));
     } finally {
       setBusy(false);
@@ -565,5 +564,3 @@ export function VetCareFields({ h, ...form }: HorseForm) {
     </>
   );
 }
-
-export { VACCINES };

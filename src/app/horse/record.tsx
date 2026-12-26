@@ -27,9 +27,10 @@ import {
 } from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { goBack } from '@/data/nav';
+import { notifyVisits } from '@/data/notify';
 import { VACCINES } from '@/data/setup';
 import { useMe, useStore } from '@/data/store';
-import type { DocKind, Horse, VisitKind } from '@/data/types';
+import type { DocKind, Horse, Visit, VisitKind } from '@/data/types';
 import { addDays, tidyVaccinations, today, uid } from '@/data/util';
 import { radius, space } from '@/theme';
 
@@ -115,6 +116,9 @@ function AddRecord() {
           ? Number(minutes) > 0
           : true;
 
+  const moved = !!visit && (visit.date !== date || visit.time !== time || visit.horseId !== horse.id);
+  const theirs = horse.ownerId === me.id ? undefined : db.users.find((u) => u.id === horse.ownerId);
+
   const save = () => {
     if (!canSave) return;
     const note = notes.trim() || undefined;
@@ -133,8 +137,10 @@ function AddRecord() {
           done: date < today() || (date === today() && done),
         };
         const x = d.visits.find((v) => v.id === visit?.id);
-        if (x) Object.assign(x, fields);
-        else d.visits.push({ id: uid('vis'), ...fields });
+        const v: Visit = x ? Object.assign(x, fields) : { id: uid('vis'), ...fields };
+        if (!x) d.visits.push(v);
+        // Someone else's horse: its owner hears about it.
+        if (!visit || moved) notifyVisits(d, [v], visit ? 'moved' : 'booked', me.id);
       } else if (type === 'vaccination') {
         const fields = {
           type: vaccine,
@@ -166,8 +172,9 @@ function AddRecord() {
         else h.documents.push({ id: uid('doc'), ...fields });
       }
     });
-    goBack();
-    toast(old ? 'Saved' : words.done);
+    goBack(`/horse/${horse.id}`);
+    const told = type === 'visit' && theirs && date >= today() && !done && (!visit || moved);
+    toast(`${old ? 'Saved' : words.done}${told ? `. ${theirs.name.split(' ')[0]} has been told` : ''}`);
   };
 
   // Visits are taken out of the diary from their own page.
@@ -185,7 +192,7 @@ function AddRecord() {
           h.training = h.training.filter((x) => x.id !== session?.id);
           h.documents = h.documents.filter((x) => x.id !== doc?.id);
         });
-        goBack();
+        goBack(`/horse/${horse.id}`);
         toast(`${words.it[0].toUpperCase()}${words.it.slice(1)} removed`, {
           undo: () =>
             edit((h) => {

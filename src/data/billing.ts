@@ -1,4 +1,5 @@
 import { on } from './features';
+import { postTo } from './messages';
 import { LIVERY_FEE, LIVERY_FEE_LINE, setupFeeLines } from './plan';
 import type { DB, Horse, Invoice, InvoiceLine, Lesson, LineSource, ServiceRequest, User } from './types';
 import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
@@ -336,18 +337,14 @@ export function notifyInvoice(d: DB, inv: Invoice, fromId?: string): void {
       delivered: false,
     });
   }
-  const t = d.threads.find((x) => x.ownerId === inv.ownerId);
   const from = fromId ?? d.users.find((u) => u.role === 'yard')?.id;
-  if (t && from) {
-    const now = new Date().toISOString();
-    t.messages.push({
-      id: uid('m'),
-      fromId: from,
-      body: `New invoice ${inv.number} for ${money(total)}, due ${formatDate(inv.due)}. You'll find it under Account.`,
-      at: now,
-    });
-    t.lastReadByYard = now;
-  }
+  if (from)
+    postTo(
+      d,
+      inv.ownerId,
+      from,
+      `New invoice ${inv.number} for ${money(total)}, due ${formatDate(inv.due)}. You'll find it under Account.`,
+    );
 }
 
 /** The yard owner changed an invoice that was already sent: tell the owner, with the new total. */

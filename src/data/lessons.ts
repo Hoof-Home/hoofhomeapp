@@ -1,3 +1,4 @@
+import { postTo } from './messages';
 import { notifyLessonsAdded } from './notify';
 import { tell } from './requests';
 import type { DB, Lesson, LessonStyle } from './types';
@@ -74,19 +75,6 @@ export function repeatLessons(d: DB, date: string, weeks: number) {
   notifyLessonsAdded(d, [...days]);
 }
 
-/** Posts a note into an owner's conversation with the yard. */
-function post(d: DB, ownerId: string, fromId: string, body: string) {
-  const now = new Date().toISOString();
-  let t = d.threads.find((x) => x.ownerId === ownerId);
-  if (!t) {
-    t = { id: uid('th'), ownerId, messages: [], lastReadByOwner: '', lastReadByYard: '' };
-    d.threads.push(t);
-  }
-  t.messages.push({ id: uid('m'), fromId, body, at: now });
-  if (fromId === ownerId) t.lastReadByOwner = now;
-  else t.lastReadByYard = now;
-}
-
 /** Books a lesson for a horse owner, either by them or by the yard for them. The other side gets a message. */
 export function bookLesson(
   d: DB,
@@ -100,9 +88,9 @@ export function bookLesson(
   l.booking = { ...v, notes, bookedAt: new Date().toISOString(), invoiced: false };
   const horse = d.horses.find((h) => h.id === v.horseId)?.name;
   const what = `${v.style.toLowerCase()} lesson${horse ? ` with ${horse}` : ''}`;
-  if (byId === v.ownerId) post(d, v.ownerId, byId, `I’ve booked a ${what}: ${lessonWhen(l)}.${notes ? ` ${notes}` : ''}`);
+  if (byId === v.ownerId) postTo(d, v.ownerId, byId, `I’ve booked a ${what}: ${lessonWhen(l)}.${notes ? ` ${notes}` : ''}`);
   else {
-    post(d, v.ownerId, byId, `You’re booked in for a ${what}: ${lessonWhen(l)}.${notes ? ` ${notes}` : ''}`);
+    postTo(d, v.ownerId, byId, `You’re booked in for a ${what}: ${lessonWhen(l)}.${notes ? ` ${notes}` : ''}`);
     tell(d, v.ownerId, `lesson-in:${id}`, 'You’re booked in for a lesson', `${lessonWhen(l)}, ${what}.`, '/lessons', 'lessons');
   }
 }
@@ -113,9 +101,9 @@ export function cancelLesson(d: DB, id: string, byId: string) {
   if (!l?.booking) return;
   const { ownerId } = l.booking;
   l.booking = undefined;
-  if (byId === ownerId) post(d, ownerId, byId, `I’ve cancelled my lesson on ${lessonWhen(l)}.`);
+  if (byId === ownerId) postTo(d, ownerId, byId, `I’ve cancelled my lesson on ${lessonWhen(l)}.`);
   else {
-    post(d, ownerId, byId, `Sorry, your lesson on ${lessonWhen(l)} has been cancelled. Please pick another time.`);
+    postTo(d, ownerId, byId, `Sorry, your lesson on ${lessonWhen(l)} has been cancelled. Please pick another time.`);
     tell(
       d,
       ownerId,

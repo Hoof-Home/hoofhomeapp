@@ -1,4 +1,4 @@
-import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, YardVisit } from './types';
+import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, Visit, YardVisit } from './types';
 import { addDays, careLabel, formatDate, money, parseDate, today, uid, withQty } from './util';
 
 /**
@@ -223,11 +223,61 @@ export function notifyRequestOutcome(d: DB, r: CareRequest) {
   });
 }
 
-/* ---------- Yard visits ---------- */
+/* ---------- Vet, farrier and other visits ---------- */
+
+const visitWhen = (v: { date: string; time?: string }) => `${formatDate(v.date)}${v.time ? ` at ${v.time}` : ''}`;
+const visitWho = (v: Pick<Visit, 'kind' | 'practitioner'>) =>
+  v.practitioner && v.practitioner !== v.kind
+    ? v.practitioner
+    : v.kind === 'Other'
+      ? 'Your visitor'
+      : `The ${v.kind.toLowerCase()}`;
+
+/**
+ * The yard booked, moved or called off visits to people's horses: tell each owner once, however many of theirs were on
+ * it. (A farrier visit that's just been booked is told by farrierNotices in rules.ts, which says how to pay.)
+ */
+export function notifyVisits(d: DB, visits: Visit[], how: 'booked' | 'moved' | 'off', byId: string) {
+  const byOwner = new Map<string, { horse: Horse; v: Visit }[]>();
+  for (const v of visits) {
+    const horse = d.horses.find((h) => h.id === v.horseId);
+    if (!horse || horse.ownerId === byId || v.done || v.date < today()) continue;
+    if (how === 'booked' && v.kind === 'Farrier') continue;
+    byOwner.set(horse.ownerId, [...(byOwner.get(horse.ownerId) ?? []), { horse, v }]);
+  }
+  for (const [userId, theirs] of byOwner) {
+    if (!d.users.some((u) => u.id === userId)) continue;
+    const { v } = theirs[0];
+    const horses = theirs.map((x) => x.horse.name).join(' and ');
+    const what = v.kind === 'Other' ? 'visit' : v.kind.toLowerCase();
+    // The visits and their days are in the key: farrierNotices looks for them, and visitBackOn takes them back.
+    const ids = theirs.map((x) => `${x.v.id}:${x.v.date}`).join(',');
+    add(d, {
+      userId,
+      kind: 'farrier',
+      key: `visit-${how}:${ids}:${uid('k')}`,
+      title: `${horses}: ${what} ${how === 'off' ? 'cancelled' : how}`,
+      body:
+        how === 'booked'
+          ? `${visitWho(v)} is booked for ${horses} on ${visitWhen(v)}.`
+          : how === 'moved'
+            ? `${visitWho(v)} is now coming on ${visitWhen(v)}.`
+            : `${visitWho(v)} isn’t coming to ${horses} on ${visitWhen(v)} any more.`,
+      href: how === 'off' ? '/owner/diary' : `/visit?id=${v.id}`,
+    });
+  }
+}
+
+/** Undo for a visit that was called off: nobody needs telling after all. */
+export function visitBackOn(d: DB, visits: Visit[]) {
+  d.notifications = d.notifications.filter(
+    (n) => !(n.key.startsWith('visit-off:') && visits.some((v) => n.key.includes(`${v.id}:`))),
+  );
+}
 
 /** The yard has booked a vet, farrier or other visit: tell every horse owner so they can add their horse. */
 export function notifyYardVisit(d: DB, yv: YardVisit) {
-  const when = `${formatDate(yv.date)}${yv.time ? ` at ${yv.time}` : ''}`;
+  const when = visitWhen(yv);
   for (const owner of d.users.filter((u) => u.role === 'owner'))
     add(d, {
       userId: owner.id,
@@ -244,9 +294,7 @@ export function notifyRequestChanged(d: DB, r: CareRequest | ServiceRequest, how
   const horse = d.horses.find((h) => h.id === r.horseId);
   const owner = d.users.find((u) => u.id === r.ownerId);
   const what =
-    'serviceId' in r
-      ? withQty(d.services.find((x) => x.id === r.serviceId)?.name ?? 'Extra service', r.quantity)
-      : careLabel(r);
+    'serviceId' in r ? withQty(d.services.find((x) => x.id === r.serviceId)?.name ?? 'Extra service', r.quantity) : careLabel(r);
   const tag = uid('k');
   for (const u of d.users.filter((x) => x.role === 'yard' || x.role === 'staff'))
     add(d, {

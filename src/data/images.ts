@@ -9,6 +9,9 @@ import { toast } from '@/components/Toast';
  * With the server, the picture is uploaded to the yard's private folder and the record keeps a reference to it,
  * written `hh-file:<path>`; <StoredImage> turns that back into something to show. In the demo, the picture stays on
  * the device: on the web as a data URI (so it survives a reload), in the apps as the file's path.
+ *
+ * A photo straight off a phone is several megabytes, and everyone who opens the horse list would download it. So it's
+ * made smaller first: the apps' picker does it with `quality`, and on the web it's redrawn here.
  */
 
 export const FILE_PREFIX = 'hh-file:';
@@ -40,12 +43,51 @@ export function decodeBase64(b64: string): Uint8Array {
   return out.subarray(0, n);
 }
 
-export async function pickImage(source: 'library' | 'camera' = 'library'): Promise<string | undefined> {
+type Kept = {
+  /** The most pixels to keep along the longest side. */
+  longest?: number;
+  /** Keep see-through parts see-through (a logo). */
+  clear?: boolean;
+};
+/** Sharp enough to read a passport page. */
+const READABLE = 1600;
+/** A horse's photo, which is only ever shown small. */
+export const SMALL: Kept = { longest: 800 };
+export const LOGO: Kept = { longest: 512, clear: true };
+
+/** Web only: redraws a picture no bigger than it needs to be. Undefined if the browser can't open that kind of file. */
+function shrink(uri: string, { longest = READABLE, clear }: Kept): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const img = document.createElement('img');
+    img.onerror = () => resolve(undefined);
+    img.onload = () => {
+      // Some drawings (SVG) don't say how big they are.
+      const w = img.naturalWidth || longest;
+      const h = img.naturalHeight || longest;
+      const scale = Math.min(1, longest / Math.max(w, h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const pen = canvas.getContext('2d');
+      if (!pen) return resolve(undefined);
+      pen.imageSmoothingQuality = 'high';
+      if (!clear) {
+        pen.fillStyle = '#fff';
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      pen.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(clear ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.src = uri;
+  });
+}
+
+export async function pickImage(source: 'library' | 'camera' = 'library', keep: Kept = {}): Promise<string | undefined> {
   const upload = uploader;
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: 0.6,
-    base64: !!upload || Platform.OS === 'web',
+    base64: !!upload && Platform.OS !== 'web',
   };
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -55,10 +97,22 @@ export async function pickImage(source: 'library' | 'camera' = 'library'): Promi
     source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled || !result.assets?.length) return undefined;
   const asset = result.assets[0];
-  const mime = asset.mimeType ?? 'image/jpeg';
-  if (upload && asset.base64) {
+  let mime = asset.mimeType ?? 'image/jpeg';
+  let base64 = asset.base64;
+  if (Platform.OS === 'web') {
+    const small = await shrink(asset.uri, keep);
+    URL.revokeObjectURL(asset.uri);
+    if (!small) {
+      toast('That picture couldn’t be opened. Try a JPG or PNG.', { icon: 'alert-circle' });
+      return undefined;
+    }
+    if (!upload) return small;
+    mime = keep.clear ? 'image/png' : 'image/jpeg';
+    base64 = small.slice(small.indexOf(',') + 1);
+  }
+  if (upload && base64) {
     try {
-      return FILE_PREFIX + (await upload(decodeBase64(asset.base64), mime));
+      return FILE_PREFIX + (await upload(decodeBase64(base64), mime));
     } catch (e) {
       toast(`The picture couldn’t be uploaded. ${e instanceof Error ? e.message : 'Please try again.'}`, {
         icon: 'alert-circle',
@@ -66,6 +120,5 @@ export async function pickImage(source: 'library' | 'camera' = 'library'): Promi
       return undefined;
     }
   }
-  if (Platform.OS === 'web' && asset.base64) return `data:${mime};base64,${asset.base64}`;
   return asset.uri;
 }

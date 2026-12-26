@@ -28,7 +28,6 @@ import {
   removeFromYard,
   seedWorld,
   joinTarget,
-  makeStaffCode,
   yardsOf,
 } from './yards';
 
@@ -265,7 +264,10 @@ export function useLocalStore(keep = true): BaseStore {
             const u = y.users.find((x) => x.id === userId);
             if (y.yard.id === yardId || !u || (u.name === name && u.email === email && u.phone === phone)) return y;
             const copy = structuredClone(y);
-            Object.assign(copy.users.find((x) => x.id === userId)!, { name, email, phone });
+            Object.assign(
+              copy.users.find((x) => x.id === userId)!,
+              { name, email, phone },
+            );
             return copy;
           }),
         };

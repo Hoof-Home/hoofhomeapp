@@ -12,7 +12,6 @@ import { Body, Button, Field, NameList, Notice, Screen, Section, Small } from '@
 import { on } from '@/data/features';
 import { goBack } from '@/data/nav';
 import { useStore } from '@/data/store';
-import { space } from '@/theme';
 
 /** The checklist on Today (components/GettingStarted.tsx) opens these by number. */
 const STEPS = [

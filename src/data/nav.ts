@@ -3,10 +3,13 @@ import { type Href, router } from 'expo-router';
 import type { Role } from './types';
 import { homeFor } from './util';
 
-/** Close the current screen; if it was opened directly (e.g. a web link), go home instead. */
-export function goBack() {
+/**
+ * Close the current screen. If there's nothing behind it (it was opened from a link, or the phone reloaded the page
+ * while they were in another app), go to the page it belongs to instead.
+ */
+export function goBack(otherwise: Href = '/') {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace(otherwise);
 }
 
 /** Which tab each page belongs under, so the menu shows where you are and Back always has somewhere sensible to go. */

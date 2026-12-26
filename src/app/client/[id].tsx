@@ -66,7 +66,7 @@ function Client() {
                       icon: 'user-x',
                       label: `Remove ${first} from the yard`,
                       danger: true,
-                      onPress: () => confirmRemove(db, owner, mutate, goBack),
+                      onPress: () => confirmRemove(db, owner, mutate, () => goBack('/yard/yard')),
                     },
                   ]}
                 />

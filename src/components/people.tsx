@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import { Button, Card, Checkbox, Row, Small, Spacer, confirm } from '@/components/ui';
+import { Checkbox, Small, confirm } from '@/components/ui';
 import type { DB, User } from '@/data/types';
 import { balance, formatDate, money } from '@/data/util';
 import { removeFromYard } from '@/data/yards';

@@ -35,8 +35,8 @@ import {
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
 import { on } from '@/data/features';
-import { pickImage } from '@/data/images';
-import { goBack } from '@/data/nav';
+import { SMALL, pickImage } from '@/data/images';
+import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import type { ContactKind, DB, DocKind, Horse, HorseDoc, Visit } from '@/data/types';
 import { PAPERWORK, addDays, ageFrom, formatDate, horseBarn, relativeDay, today, visitDone } from '@/data/util';
@@ -111,7 +111,7 @@ export default function HorseProfile() {
   const editLink = (part: string) => (canEdit ? { label: 'Edit', onPress: () => edit(part) } : undefined);
 
   const setPhoto = async () => {
-    const uri = await pickImage();
+    const uri = await pickImage('library', SMALL);
     if (uri) change((h) => void (h.photo = uri));
   };
   const clearVet = () => {
@@ -137,7 +137,7 @@ export default function HorseProfile() {
           d.visits = d.visits.filter((v) => v.horseId !== horse.id);
           d.bookings = d.bookings.filter((b) => b.horseId !== horse.id);
         });
-        goBack();
+        goBack(upFrom('horse', me.role));
         toast(`${horse.name} removed`);
       },
       'Remove',
