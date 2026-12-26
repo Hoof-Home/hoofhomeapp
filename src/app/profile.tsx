@@ -1,42 +1,46 @@
 import { Stack, router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
+import { QuietHours } from '@/components/QuietHours';
+import { SavingField } from '@/components/SavingField';
+import { Sheet } from '@/components/Sheet';
+import { toast } from '@/components/Toast';
 import {
   Body,
   Button,
   Card,
+  Columns,
   Field,
+  IconBadge,
+  type IconName,
   ListItem,
+  Notice,
   PersonAvatar,
   Pill,
   Row,
   Screen,
   Section,
   Small,
-  Spacer,
+  Strong,
   confirm,
 } from '@/components/ui';
-import { DownloadMyData } from '@/components/YardData';
+import { saveCsv } from '@/data/accounts';
 import { amIAdmin } from '@/data/admin';
-import { useMe, useStore } from '@/data/store';
+import { dataFileName, ownerDataRows } from '@/data/export';
 import { goBack } from '@/data/nav';
-import type { Role } from '@/data/types';
-import { homeFor } from '@/data/util';
+import { useMe, useStore } from '@/data/store';
+import type { Role, User } from '@/data/types';
+import { homeFor, today } from '@/data/util';
 import { colors, space } from '@/theme';
 
+const ROLE_LABEL: Record<Role, string> = { yard: 'Yard owner', staff: 'Yard team', owner: 'Horse owner' };
+
+/** Settings for the person signed in, from the cog on every page: their details, their yards and their account. */
 export default function Profile() {
-  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, deleteAccount, backend } = useStore();
+  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, deleteAccount, backend, tour, account } = useStore();
   const me = useMe();
-  const [form, setForm] = useState({
-    name: me.name,
-    email: me.email,
-    phone: me.phone,
-  });
-  const [emergency, setEmergency] = useState({
-    name: me.emergency?.name ?? '',
-    phone: me.emergency?.phone ?? '',
-    relation: me.emergency?.relation ?? '',
-  });
+  const [sheet, setSheet] = useState<'password' | 'delete' | 'switch' | undefined>();
   // Only the people who run Hoof & Home see the Admin button; the server decides who they are.
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
@@ -46,101 +50,161 @@ export default function Profile() {
       live = false;
     };
   }, []);
-  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  const save = () => {
+  const change = (f: (u: User) => void) =>
     mutate((d) => {
       const u = d.users.find((x) => x.id === me.id);
-      if (u) {
-        Object.assign(u, form);
-        if (u.role === 'owner') {
-          const e = {
-            name: emergency.name.trim(),
-            phone: emergency.phone.trim(),
-            relation: emergency.relation.trim() || undefined,
-          };
-          u.emergency = e.name || e.phone ? e : undefined;
-          u.emergencyContact = undefined;
-        }
-      }
+      if (u) f(u);
     });
-    goBack();
+  const kin = (patch: Partial<NonNullable<User['emergency']>>) =>
+    change((u) => {
+      const e = { name: '', phone: '', ...u.emergency, ...patch };
+      u.emergency = e.name || e.phone ? { ...e, relation: e.relation || undefined } : undefined;
+      u.emergencyContact = undefined;
+    });
+
+  const logOut = () => {
+    signOut();
+    router.replace('/');
   };
+  const leave = () => {
+    const horses = db.horses.filter((h) => h.ownerId === me.id).map((h) => h.name);
+    confirm(
+      [
+        `Leave ${db.yard.name}? You won’t see the yard any more, and the yard owner will be told.`,
+        horses.length ? `${horses.join(' and ')} will come off the yard’s list.` : '',
+        'Any invoices stay with the yard.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      async () => {
+        const next = await leaveYard();
+        router.replace(next ? homeFor(next.role) : '/join');
+      },
+      'Leave yard',
+    );
+  };
+
+  const row = (
+    icon: IconName,
+    title: string,
+    onPress: () => void,
+    more: { note?: string; last?: boolean; rose?: boolean } = {},
+  ) => (
+    <ListItem
+      key={title}
+      title={title}
+      subtitle={more.note}
+      left={<IconBadge name={icon} tone={more.rose ? 'rose' : 'moss'} size={36} />}
+      onPress={onPress}
+      last={more.last}
+    />
+  );
 
   return (
     <>
-      <Stack.Screen options={{ title: 'My profile' }} />
+      <Stack.Screen options={{ title: 'Settings' }} />
       <Screen>
-        <Section title="About you">
-          <Field label="Name" value={form.name} onChangeText={set('name')} />
-          <Field
-            label="Email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={form.email}
-            onChangeText={set('email')}
-          />
-          <Field label="Mobile" keyboardType="phone-pad" value={form.phone} onChangeText={set('phone')} />
-        </Section>
-        {me.role === 'owner' && (
-          <Section title="Your next of kin">
-            <Small style={{ marginBottom: space.md }}>
-              You're the emergency contact for your horses. If the yard can't reach you, they'll call your next of kin.
+        <Row gap={space.lg} style={{ marginBottom: space.xl }}>
+          <PersonAvatar name={me.name} size={60} />
+          <View style={{ flex: 1 }}>
+            <Strong style={{ fontSize: 18, lineHeight: 25 }}>{me.name}</Strong>
+            <Small>
+              {ROLE_LABEL[me.role]} · {db.yard.name}
             </Small>
-            <Field label="Name" value={emergency.name} onChangeText={(v) => setEmergency({ ...emergency, name: v })} />
-            <Field
-              label="Phone"
-              keyboardType="phone-pad"
-              value={emergency.phone}
-              onChangeText={(v) => setEmergency({ ...emergency, phone: v })}
-            />
-            <Field
-              label="Relationship"
-              value={emergency.relation}
-              onChangeText={(v) => setEmergency({ ...emergency, relation: v })}
-              placeholder="e.g. Partner, Mum, Friend"
-            />
+          </View>
+        </Row>
+
+        {me.role === 'yard' && (
+          <Section title="Your yard">
+            <Card style={{ paddingVertical: 4 }}>
+              {row('home', 'Yard settings', () => router.push('/yard-settings'), {
+                note: 'Details, branding, barns, payments and subscription',
+              })}
+              {row('users', 'People and access', () => router.push('/yard-settings?tab=Users'), {
+                note: 'Your joining code, horse owners and staff',
+              })}
+              {row('tag', 'Prices', () => router.push('/pricing'), { note: 'Livery, lessons and extras' })}
+              {row('sliders', 'Features', () => router.push('/features'), { note: 'Switch off anything you don’t use' })}
+              {row('bar-chart-2', 'Reports', () => router.push('/reports'), { last: true })}
+            </Card>
           </Section>
         )}
-        <Button label="Save" onPress={save} />
-        <Spacer h={space.xl} />
-        <PasswordSection />
-        {me.role === 'yard' && (
-          <>
-            <Button variant="secondary" icon="settings" label="Yard settings" onPress={() => router.push('/yard-settings')} />
-            <Spacer h={space.md} />
-            <Button
-              variant="secondary"
-              icon="users"
-              label="Users & access"
-              onPress={() => router.push('/yard-settings?tab=Users')}
+
+        <Section title="Your details" note="These save by themselves.">
+          <SavingField
+            label="Name"
+            value={me.name}
+            required
+            autoComplete="name"
+            autoCapitalize="words"
+            onSave={(name) => change((u) => void (u.name = name))}
+          />
+          <Columns min={220}>
+            <SavingField
+              label="Mobile"
+              value={me.phone}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              onSave={(phone) => change((u) => void (u.phone = phone))}
             />
-            <Spacer h={space.md} />
-            <Button variant="secondary" icon="bar-chart-2" label="Reports" onPress={() => router.push('/reports')} />
-            <Spacer h={space.md} />
-            <Button variant="secondary" icon="tag" label="Pricing" onPress={() => router.push('/pricing')} />
-            <Spacer h={space.md} />
-            <Button variant="secondary" icon="sliders" label="Features" onPress={() => router.push('/features')} />
-            <Spacer h={space.md} />
-          </>
+            <SavingField
+              label="Email"
+              value={me.email}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              // On the server the log-in email is kept apart from the one the yard sees.
+              hint={
+                backend === 'server' && account && account.email !== me.email
+                  ? `The one the yard sees. You log in with ${account.email}.`
+                  : undefined
+              }
+              check={(v) => (/^\S+@\S+\.\S+$/.test(v) ? undefined : 'Needs to look like name@example.com.')}
+              onSave={(email) => change((u) => void (u.email = email))}
+            />
+          </Columns>
+        </Section>
+
+        {me.role === 'owner' && (
+          <Section
+            title="Your next of kin"
+            note="You’re the emergency contact for your horses. If the yard can’t reach you, this is who they’ll call."
+          >
+            <SavingField
+              label="Their name"
+              value={me.emergency?.name ?? ''}
+              autoCapitalize="words"
+              onSave={(name) => kin({ name })}
+            />
+            <Columns min={220}>
+              <SavingField
+                label="Their phone"
+                value={me.emergency?.phone ?? ''}
+                keyboardType="phone-pad"
+                onSave={(phone) => kin({ phone })}
+              />
+              <SavingField
+                label="They’re your…"
+                value={me.emergency?.relation ?? ''}
+                placeholder="e.g. Partner, Mum, Friend"
+                onSave={(relation) => kin({ relation })}
+              />
+            </Columns>
+          </Section>
         )}
-        <Button variant="secondary" icon="help-circle" label="Help & support" onPress={() => router.push('/help')} />
-        <Spacer h={space.md} />
-        {admin && (
-          <>
-            <Button variant="secondary" icon="shield" label="Admin" onPress={() => router.push('/admin')} />
-            <Spacer h={space.md} />
-          </>
-        )}
+
+        <QuietHours />
+
         <Section title="Your yards">
-          <Card style={{ paddingVertical: 0, marginBottom: space.md }}>
-            {myYards.map((y, i) => (
+          <Card style={{ paddingVertical: 4 }}>
+            {myYards.map((y) => (
               <ListItem
                 key={y.id}
-                last={i === myYards.length - 1}
                 title={y.name}
-                subtitle={y.role === 'yard' ? 'Yard owner' : y.role === 'staff' ? 'Staff' : 'Horse owner'}
-                right={y.id === db.yard.id ? <Pill tone="moss" label="Signed in" /> : undefined}
+                subtitle={ROLE_LABEL[y.role]}
+                left={<IconBadge name="home" tone={y.id === db.yard.id ? 'forest' : 'moss'} size={36} />}
+                right={y.id === db.yard.id ? <Pill tone="moss" label="You’re here" /> : undefined}
                 onPress={
                   y.id === db.yard.id
                     ? undefined
@@ -151,75 +215,36 @@ export default function Profile() {
                 }
               />
             ))}
+            {row('plus', 'Join another yard', () => router.push('/join'), { last: me.role === 'yard' })}
+            {me.role !== 'yard' && row('user-minus', `Leave ${db.yard.name}`, leave, { last: true, rose: true })}
           </Card>
-          <Button variant="secondary" icon="plus" label="Join another yard" onPress={() => router.push('/join')} />
-          {me.role !== 'yard' && (
-            <>
-              <Spacer h={space.md} />
-              <Button
-                variant="ghost"
-                icon="log-out"
-                label={`Leave ${db.yard.name}`}
-                onPress={() => {
-                  const horses = db.horses.filter((h) => h.ownerId === me.id).map((h) => h.name);
-                  confirm(
-                    [
-                      `Leave ${db.yard.name}? You won't see the yard any more, and the yard owner will be told.`,
-                      horses.length ? `${horses.join(' & ')} will come off the yard's list.` : '',
-                      'Any invoices stay with the yard.',
-                    ]
-                      .filter(Boolean)
-                      .join(' '),
-                    async () => {
-                      const next = await leaveYard();
-                      router.replace(next ? homeFor(next.role) : '/join');
-                    },
-                    'Leave yard',
-                  );
-                }}
-              />
-            </>
-          )}
         </Section>
-        <Section title="Your data">
-          <Small style={{ marginBottom: space.sm }}>
-            {me.role === 'owner'
-              ? "Your details, your horses, their health and care records (vaccinations, farrier, vet and other visits), your service requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren't included."
-              : "Your details, any horses of your own, their health and care records, requests, invoices and payments, in one CSV file that opens in Excel or Google Sheets. Messages aren't included."}
-          </Small>
-          <Row>
-            <DownloadMyData />
-          </Row>
+
+        <Section title="Your account">
+          <Card style={{ paddingVertical: 4 }}>
+            {row('help-circle', 'Help and support', () => router.push('/help'))}
+            {row('lock', 'Change your password', () => setSheet('password'))}
+            {row('download', 'Download your data', () => saveCsv(dataFileName(me.name, today()), ownerDataRows(db, me)), {
+              note: 'Your details, horses, care records, requests and invoices, in a file that opens in Excel or Google Sheets. Messages aren’t in it.',
+            })}
+            {admin && row('shield', 'Admin', () => router.push('/admin'))}
+            {backend === 'demo' &&
+              row('users', 'Switch account', () => setSheet('switch'), { note: 'See the app as someone else' })}
+            {row('log-out', tour.on ? 'Leave the sample yard' : 'Log out', logOut, { last: true })}
+          </Card>
         </Section>
-        {backend === 'demo' && <SwitchAccount />}
-        <Spacer h={space.md} />
-        <Button
-          variant="secondary"
-          icon="log-out"
-          label="Log out"
-          onPress={() => {
-            signOut();
-            router.replace('/');
-          }}
-        />
-        <Spacer h={space.xl} />
-        <DeleteAccount
-          runsYard={myYards.filter((y) => y.role === 'yard').map((y) => y.name)}
-          onDelete={async () => {
-            const problem = await deleteAccount();
-            if (!problem) router.replace('/');
-            return problem;
-          }}
-        />
-        {backend === 'demo' && (
-          <>
-            <Spacer h={space.md} />
+
+        <Row gap={space.md} style={{ flexWrap: 'wrap' }}>
+          <Button small variant="danger" icon="trash-2" label="Delete my account" onPress={() => setSheet('delete')} />
+          {backend === 'demo' && (
             <Button
-              variant="danger"
-              label="Reset demo data"
+              small
+              variant="ghost"
+              icon="rotate-ccw"
+              label="Reset the sample yard"
               onPress={() =>
                 confirm(
-                  'Reset every change back to the sample yard?',
+                  'Put everything back to how the sample yard started?',
                   () => {
                     resetDemo();
                     goBack();
@@ -228,136 +253,160 @@ export default function Profile() {
                 )
               }
             />
-            <Spacer h={space.sm} />
-            <Small style={{ textAlign: 'center' }}>Demo mode — data is saved on this device only.</Small>
-          </>
+          )}
+        </Row>
+        {backend === 'demo' && !tour.on && (
+          <Small style={{ marginTop: space.md }}>This is a demo: what you add is only saved on this device.</Small>
         )}
       </Screen>
+
+      {sheet === 'password' && <PasswordSheet onClose={() => setSheet(undefined)} />}
+      {sheet === 'switch' && <SwitchAccount onClose={() => setSheet(undefined)} />}
+      {sheet === 'delete' && (
+        <DeleteAccount
+          onClose={() => setSheet(undefined)}
+          runsYard={myYards.filter((y) => y.role === 'yard').map((y) => y.name)}
+          onDelete={async () => {
+            const problem = await deleteAccount();
+            if (!problem) router.replace('/');
+            return problem;
+          }}
+        />
+      )}
     </>
   );
 }
 
-/** Change your password: type the current one, then the new one twice. */
-function PasswordSection() {
+/** Change your password: type the current one, then the new one. */
+function PasswordSheet({ onClose }: { onClose: () => void }) {
   const { changePassword } = useStore();
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ current: '', next: '', again: '' });
+  const [f, setF] = useState({ current: '', next: '' });
   const [problem, setProblem] = useState('');
-  const [done, setDone] = useState(false);
-  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    setProblem('');
+  };
   const save = async () => {
-    const p = f.next !== f.again ? "The new passwords don't match." : await changePassword(f.current, f.next);
-    setProblem(p ?? '');
-    if (p) return;
-    setDone(true);
-    setOpen(false);
-    setF({ current: '', next: '', again: '' });
+    if (busy || !f.current || !f.next) return;
+    setBusy(true);
+    const p = await changePassword(f.current, f.next);
+    setBusy(false);
+    if (p) return setProblem(p);
+    onClose();
+    toast('Your password has been changed');
   };
   return (
-    <Section title="Password">
-      {done && !open && (
-        <Card tone="moss" style={{ marginBottom: space.md }}>
-          <Body>Your password has been changed.</Body>
-        </Card>
-      )}
-      {open ? (
-        <>
-          <Field label="Current password" secureTextEntry autoCapitalize="none" value={f.current} onChangeText={set('current')} />
-          <Field
-            label="New password"
-            hint="At least 8 characters."
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="new-password"
-            value={f.next}
-            onChangeText={set('next')}
-          />
-          <Field label="New password again" secureTextEntry autoCapitalize="none" value={f.again} onChangeText={set('again')} />
-          {!!problem && (
-            <Card tone="rose" style={{ marginBottom: space.md }}>
-              <Body style={{ color: colors.rose }}>{problem}</Body>
-            </Card>
-          )}
-          <Button label="Change password" onPress={save} />
-          <Spacer h={space.sm} />
-          <Button variant="ghost" label="Cancel" onPress={() => (setOpen(false), setProblem(''))} />
-        </>
-      ) : (
-        <Button variant="secondary" icon="lock" label="Reset password" onPress={() => (setOpen(true), setDone(false))} />
-      )}
-      <Spacer h={space.md} />
-    </Section>
+    <Sheet
+      onClose={onClose}
+      title="Change your password"
+      footer={<Button label="Change password" busy={busy} disabled={!f.current || !f.next} onPress={save} />}
+    >
+      <Field
+        label="Current password"
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="current-password"
+        value={f.current}
+        onChangeText={set('current')}
+      />
+      <Field
+        label="New password"
+        hint="At least 8 characters. Tap the eye to check what you’ve typed."
+        problem={problem || undefined}
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="new-password"
+        value={f.next}
+        onChangeText={set('next')}
+        onSubmitEditing={save}
+      />
+    </Sheet>
   );
 }
 
-const ROLE_LABEL: Record<Role, string> = { yard: 'Yard owner', staff: 'Staff', owner: 'Horse owner' };
 const ROLE_ORDER: Record<Role, number> = { yard: 0, staff: 1, owner: 2 };
 
 /** Demo: jump straight to anyone else's account, without logging out and back in. */
-function SwitchAccount() {
+function SwitchAccount({ onClose }: { onClose: () => void }) {
   const { yards, signIn } = useStore();
   const me = useMe();
-  const [open, setOpen] = useState(false);
-  if (!open) return <Button variant="secondary" icon="users" label="Switch account" onPress={() => setOpen(true)} />;
   return (
-    <Section title="Switch account">
+    <Sheet onClose={onClose} title="Switch account" note="See the app the way someone else does.">
       {yards.map((y) => {
         const people = y.users.filter((u) => u.id !== me.id).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
-        if (!people.length) return null;
-        return (
-          <Card key={y.yard.id} style={{ paddingVertical: 0, marginBottom: space.md }}>
-            {people.map((u, i) => (
-              <ListItem
-                key={u.id}
-                last={i === people.length - 1}
-                title={u.name}
-                subtitle={`${ROLE_LABEL[u.role]} · ${y.yard.name}`}
-                left={<PersonAvatar name={u.name} />}
-                onPress={() => {
-                  signIn(u.id, y.yard.id);
-                  router.replace(homeFor(u.role));
-                }}
-              />
-            ))}
-          </Card>
-        );
+        return people.map((u, i) => (
+          <ListItem
+            key={`${y.yard.id}${u.id}`}
+            last={i === people.length - 1}
+            title={u.name}
+            subtitle={`${ROLE_LABEL[u.role]} · ${y.yard.name}`}
+            left={<PersonAvatar name={u.name} />}
+            onPress={() => {
+              onClose();
+              signIn(u.id, y.yard.id);
+              router.replace(homeFor(u.role));
+            }}
+          />
+        ));
       })}
-      <Button variant="ghost" label="Cancel" onPress={() => setOpen(false)} />
-    </Section>
+    </Sheet>
   );
 }
 
 /** Delete my account: explains what happens, then asks them to type DELETE before the button works. */
-function DeleteAccount({ runsYard, onDelete }: { runsYard: string[]; onDelete: () => Promise<string | undefined> }) {
-  const [open, setOpen] = useState(false);
+function DeleteAccount({
+  runsYard,
+  onDelete,
+  onClose,
+}: {
+  runsYard: string[];
+  onDelete: () => Promise<string | undefined>;
+  onClose: () => void;
+}) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const sure = typed.trim().toUpperCase() === 'DELETE';
-
-  if (!open) {
-    return <Button variant="ghost" icon="trash-2" label="Delete my account" onPress={() => setOpen(true)} />;
-  }
   return (
-    <Card>
-      <Body style={{ fontWeight: '600', color: colors.rose }}>Delete your account?</Body>
-      <Spacer h={space.sm} />
-      <Body>This can&apos;t be undone. You&apos;ll leave every yard you belong to and won&apos;t be able to log in again.</Body>
-      <Spacer h={space.sm} />
-      <Small>
-        Your horses, their records and your requests are deleted, and any lessons you&apos;ve booked are cancelled. The yard owner
-        is told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to download your
-        data first, under Your data above.
-      </Small>
+    <Sheet
+      onClose={onClose}
+      title="Delete your account?"
+      footer={
+        <Row gap={10}>
+          <Button variant="ghost" label="Keep it" onPress={onClose} style={{ flex: 1 }} />
+          <Button
+            variant="dangerSolid"
+            label="Delete for good"
+            busy={busy}
+            disabled={!sure}
+            style={{ flex: 1 }}
+            onPress={async () => {
+              setBusy(true);
+              const p = await onDelete();
+              setBusy(false);
+              setProblem(p);
+            }}
+          />
+        </Row>
+      }
+    >
       {runsYard.length > 0 && (
-        <>
-          <Spacer h={space.sm} />
-          <Small style={{ color: colors.rose }}>
-            You run {runsYard.join(' and ')}. Remove the yard first, in Yard settings under Your data.
-          </Small>
-        </>
+        <Notice
+          icon="alert-circle"
+          tone="rose"
+          title={`You run ${runsYard.join(' and ')}`}
+          text="Remove the yard first, in Yard settings under Your data."
+        />
       )}
-      <Spacer h={space.md} />
+      <Body style={{ marginBottom: space.sm }}>
+        You’ll leave every yard you belong to and won’t be able to log in again. This can’t be undone.
+      </Body>
+      <Small style={{ marginBottom: space.lg }}>
+        Your horses, their records and your requests are deleted, and any lessons you’ve booked are cancelled. The yard owner is
+        told. Invoices and payments stay with the yard, as it has to keep them for its accounts. You may want to download your
+        data first.
+      </Small>
       <Field
         label="To confirm, type DELETE"
         value={typed}
@@ -365,31 +414,11 @@ function DeleteAccount({ runsYard, onDelete }: { runsYard: string[]; onDelete: (
           setTyped(v);
           setProblem(undefined);
         }}
+        problem={problem}
         autoCapitalize="characters"
         autoCorrect={false}
+        style={{ color: colors.rose }}
       />
-      {!!problem && <Small style={{ color: colors.rose, marginBottom: space.sm }}>{problem}</Small>}
-      <Button
-        variant="danger"
-        label={busy ? 'Deleting…' : 'Delete my account for good'}
-        disabled={!sure || busy}
-        onPress={async () => {
-          setBusy(true);
-          const p = await onDelete();
-          setBusy(false);
-          setProblem(p);
-        }}
-      />
-      <Spacer h={space.sm} />
-      <Button
-        variant="ghost"
-        label="Keep my account"
-        onPress={() => {
-          setOpen(false);
-          setTyped('');
-          setProblem(undefined);
-        }}
-      />
-    </Card>
+    </Sheet>
   );
 }

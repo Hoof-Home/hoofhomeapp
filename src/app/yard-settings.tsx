@@ -89,7 +89,13 @@ function YardSettings() {
       {tab === 'Support' && (
         <>
           <Support />
-          <Button variant="secondary" icon="help-circle" label="How to use & FAQs" onPress={() => router.push('/help')} />
+          <Button
+            variant="secondary"
+            icon="help-circle"
+            label="How to use & FAQs"
+            onPress={() => router.push('/help')}
+            style={{ marginTop: space.lg }}
+          />
         </>
       )}
       {tab === 'Your data' && <RemoveYard />}

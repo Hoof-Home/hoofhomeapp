@@ -1,10 +1,10 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Linking } from 'react-native';
 
-import { ThreadView } from '@/components/ThreadView';
-import { IconButton } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
-import { horseNames } from '@/data/util';
 import { only } from '@/components/guards';
+import { ThreadView } from '@/components/ThreadView';
+import { IconButton, Row } from '@/components/ui';
+import { useMe, useStore } from '@/data/store';
 
 /** A conversation, keyed by the horse owner's id. */
 function ThreadScreen() {
@@ -12,16 +12,25 @@ function ThreadScreen() {
   const { db } = useStore();
   const me = useMe();
   const owner = db.users.find((u) => u.id === id);
-  const title =
-    me.role === 'yard' ? (owner ? [owner.name, horseNames(db, owner.id)].filter(Boolean).join(' · ') : 'Message') : 'Yard team';
   return (
     <>
       <Stack.Screen
         options={{
-          title,
+          title: me.role === 'yard' ? (owner?.name ?? 'Message') : 'Yard team',
           headerRight:
             me.role === 'yard' && owner
-              ? () => <IconButton name="user" onPress={() => router.push(`/client/${owner.id}`)} />
+              ? () => (
+                  <Row gap={0}>
+                    {!!owner.phone && (
+                      <IconButton
+                        name="phone"
+                        label={`Call ${owner.name}`}
+                        onPress={() => Linking.openURL(`tel:${owner.phone.replace(/[^\d+]/g, '')}`)}
+                      />
+                    )}
+                    <IconButton name="user" label={`Open ${owner.name}`} onPress={() => router.push(`/client/${owner.id}`)} />
+                  </Row>
+                )
               : undefined,
         }}
       />

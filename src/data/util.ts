@@ -388,6 +388,11 @@ export function tidyVaccinations(h: {
   });
 }
 
+/** Whether a visit has happened: ticked as done, or its day has gone by. */
+export function visitDone(v: { done: boolean; date: string }): boolean {
+  return v.done || v.date < today();
+}
+
 /** An event's time: "10:00", or "10:00–13:00" with an end time. */
 export function eventTime(e: { time?: string; endTime?: string }): string {
   if (!e.time) return e.endTime ? `until ${e.endTime}` : '';

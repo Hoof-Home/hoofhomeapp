@@ -9,6 +9,8 @@ export function SavingField({
   value,
   onSave,
   required,
+  check,
+  hint,
   ...props
 }: Omit<TextInputProps, 'value' | 'onChangeText'> & {
   label: string;
@@ -18,12 +20,18 @@ export function SavingField({
   onSave: (v: string) => void;
   /** Can't be left empty: it goes back to what it was. */
   required?: boolean;
+  /** What's wrong with what's been typed, if anything. It isn't saved until it's right. */
+  check?: (v: string) => string | undefined;
 }) {
   const [text, setText] = useState(value);
+  const [problem, setProblem] = useState<string | undefined>();
   const commit = () => {
     const next = text.trim();
     if (next === value.trim()) return;
     if (required && !next) return setText(value);
+    const wrong = check?.(next);
+    setProblem(wrong);
+    if (wrong) return;
     onSave(next);
     toast('Saved');
   };
@@ -33,5 +41,17 @@ export function SavingField({
     leaving.current = commit;
   });
   useEffect(() => () => leaving.current(), []);
-  return <Field {...props} value={text} onChangeText={setText} onBlur={commit} />;
+  return (
+    <Field
+      {...props}
+      value={text}
+      hint={hint}
+      problem={problem}
+      onChangeText={(v) => {
+        setText(v);
+        setProblem(undefined);
+      }}
+      onBlur={commit}
+    />
+  );
 }

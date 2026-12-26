@@ -29,12 +29,12 @@ export type Faq = { q: string; a: string; for?: Role[] };
 export const YARD_FAQS: Faq[] = [
   {
     q: 'How do I invite horse owners?',
-    a: 'Share your yard code from Settings → Users. Owners enter it when they sign up and only ever see your yard and their own horses.',
+    a: 'Yard settings → Users → “Invite horse owners” sends them your yard code and a link. They sign up with it, and only ever see your yard and their own horses.',
     for: ['yard'],
   },
   {
     q: 'How do I add staff? Do they cost anything?',
-    a: 'Settings → Users → “Invite staff” shares a staff invite code. Staff enter it when they sign up and join as staff. Staff accounts are always free.',
+    a: 'Yard settings → Users → “Invite staff” sends them a staff code. They sign up with it and join as staff. Staff accounts are always free.',
   },
   {
     q: 'Can I put my invoices into Xero or QuickBooks?',
@@ -43,11 +43,11 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What can staff see?',
-    a: 'Every horse’s care, turnout, livery contacts, owner requests and Needs attention. Not passports, vaccinations, billing or messages.',
+    a: 'Every horse’s care, turnout, livery contacts, owner requests, the barn group chats and Needs attention. Not passports, vaccinations, billing or your private chats.',
   },
   {
-    q: 'How do I accept, finish or cancel a request?',
-    a: 'Open it from Today or Requests. Tap Accept, then Done when it’s finished. If you can’t do it, tap Cancel and give a one-line reason: the owner is told.',
+    q: 'How do I accept, finish or turn down a request?',
+    a: 'From Today or Requests. Tap Accept, then Done when it’s finished. If you can’t do it, tap “Can’t do it” and give a one-line reason: the owner is told.',
   },
   {
     q: 'Can I invoice everyone at once?',
@@ -61,51 +61,50 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: 'Setting up your yard is free for now. Each new livery has a small set-up fee, which goes on that owner’s first invoice, so it costs your yard nothing. Staff are free. See Settings → Subscription.',
+    a: 'Setting up your yard is free for now. Each new livery has a small set-up fee, which goes on that owner’s first invoice, so it costs your yard nothing. Staff are free. See Yard settings → Subscription.',
     for: ['yard'],
   },
   {
     q: 'Where do I enter a promo code?',
-    a: 'Settings → Subscription → Promo code. It also takes the referral code of a yard that told you about us.',
+    a: 'Yard settings → Subscription → Promo code. It also takes the referral code of a yard that told you about us.',
     for: ['yard'],
   },
   {
     q: 'How do I get free months?',
-    a: 'Settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free.',
+    a: 'Yard settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free.',
     for: ['yard'],
   },
   {
     q: 'How do I download my yard’s data?',
-    a: 'Settings → Your data → Download yard data (CSV). One file with everything: people, horses, health records, requests, invoices, payments, lessons, events and messages.',
+    a: 'Yard settings → Your data → Download yard data (CSV). One file with everything: people, horses, health records, requests, invoices, payments, lessons, events and messages.',
     for: ['yard'],
   },
   {
     q: 'How do I remove my yard from Hoof & Home?',
-    a: 'Settings → Your data → Remove yard from app, then confirm. Everyone at the yard is told and horse owners are offered their data as a CSV file. The data stays for 7 days only, then it is deleted permanently. Until then you can keep the yard from the same page.',
+    a: 'Yard settings → Your data → Remove yard from app, then confirm. Everyone at the yard is told and horse owners are offered their data as a CSV file. The data stays for 7 days only, then it is deleted permanently. Until then you can keep the yard from the same page.',
     for: ['yard'],
   },
   {
     q: 'Can I download my data?',
-    a: 'Yes. Tap the settings button at the top to open your profile, then Your data → Download my data (CSV): your details, your horses, their health and care records, requests, invoices and payments. Messages aren\'t included.',
+    a: 'Yes. Tap the settings button, then “Download your data”: your details, your horses, their health and care records, requests, invoices and payments. Messages aren’t in it.',
     for: ['owner'],
   },
   {
     q: 'How do I delete my account?',
-    a: 'Tap the settings button at the top to open your profile, then Delete my account at the bottom. Type DELETE to confirm. You leave every yard, your horses and requests are deleted, and you can\'t log in again. Invoices and payments stay with the yard. If you run a yard, remove the yard first (Yard settings → Your data).',
+    a: 'Tap the settings button, then “Delete my account” at the bottom. Type DELETE to confirm. You leave every yard, your horses and requests are deleted, and you can’t log in again. Invoices and payments stay with the yard. If you run a yard, remove the yard first (Yard settings → Your data).',
   },
   {
     q: 'Can I add my logo and colours?',
-    a: 'Yes. Settings → About → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
+    a: 'Yes. Yard settings → Branding. Upload your logo and pick a colour: everyone at your yard sees them in the app.',
     for: ['yard'],
   },
   {
     q: 'Can I stop notifications at night?',
-    a: 'Yes. Settings → Notifications → Quiet hours. Pick the times and nothing pops up or buzzes in between. Notifications still wait in your inbox.',
-    for: ['yard'],
+    a: 'Yes. Tap the settings button, then turn on Quiet hours. Pick the times and nothing pops up or buzzes in between. It all still waits in your notifications.',
   },
   {
     q: 'How do I change my password or log out?',
-    a: 'Tap your picture to open My profile. “Reset password” is under Password, and “Log out” is near the bottom.',
+    a: 'Tap the settings button. Both are under “Your account”, near the bottom.',
   },
   {
     q: 'I forgot my password.',
@@ -113,7 +112,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'How do I turn the tips back on?',
-    a: 'Profile → Help & support → “Show the tips again”.',
+    a: 'Settings → Help and support → “Show these as I go”.',
   },
 ];
 
@@ -121,11 +120,11 @@ export const YARD_FAQS: Faq[] = [
 export const OWNER_FAQS: Faq[] = [
   {
     q: 'How do I join my yard?',
-    a: 'Ask your yard owner for the yard code. Enter it when you create your account, or later from your profile with “Join another yard”.',
+    a: 'Ask your yard owner for the yard code or an invite link. Use it when you create your account, or later from Settings with “Join another yard”.',
   },
   {
     q: 'Can I be at more than one yard?',
-    a: 'Yes. Join each one with its code, then switch between them from your profile under “Your yards”.',
+    a: 'Yes. Join each one with its code, then switch between them in Settings, under “Your yards”.',
   },
   {
     q: 'Who can see my horse’s details?',
@@ -133,7 +132,7 @@ export const OWNER_FAQS: Faq[] = [
   },
   {
     q: 'Why does my request say Pending?',
-    a: 'Requests stay pending until the yard owner or staff accept them. You get a notification when it’s accepted, and again when it’s done. If they can’t do it, they’ll cancel it and tell you why.',
+    a: 'Requests stay pending until the yard owner or staff accept them. You get a notification when it’s accepted, and again when it’s done. If they can’t do it, they’ll tell you why.',
   },
   {
     q: 'How do I pay my invoice?',
@@ -145,15 +144,15 @@ export const OWNER_FAQS: Faq[] = [
   },
   {
     q: 'How do I book a lesson?',
-    a: 'Go to Diary, then “Book a lesson”. Pick a day and a free time, tick flat or jumping, and book. It’s added to your next invoice.',
+    a: 'Tap “Book a lesson” on Home or in your Diary. Pick a day and a free time, choose flat or jumping, and book. It’s added to your next invoice.',
   },
   {
     q: 'Who is my horse’s emergency contact?',
-    a: 'You are. If the yard can’t reach you, they’ll call your next of kin: add them in My profile.',
+    a: 'You are. If the yard can’t reach you, they’ll call your next of kin: add them in Settings.',
   },
   {
     q: 'How do I change my password or log out?',
-    a: 'Tap your picture to open My profile. “Reset password” is under Password, and “Log out” is near the bottom.',
+    a: 'Tap the settings button. Both are under “Your account”, near the bottom.',
   },
   {
     q: 'I forgot my password.',
@@ -161,7 +160,7 @@ export const OWNER_FAQS: Faq[] = [
   },
   {
     q: 'How do I turn the tips back on?',
-    a: 'Profile → Help & support → “Show the tips again”.',
+    a: 'Settings → Help and support → “Show these as I go”.',
   },
 ];
 
@@ -176,7 +175,7 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
   home: {
     yard: {
       title: 'Welcome to Hoof & Home',
-      body: 'Today shows what needs doing: the numbers at the top open your horses, vet care and to-dos. Use the tabs at the bottom to get around, and tap your picture for settings and help.',
+      body: 'Today shows what needs doing: the numbers at the top open your horses, vet care and to-dos. Use the menu to get around, and the settings button for prices, people and help.',
     },
     staff: {
       title: 'Welcome to the team',
@@ -190,7 +189,7 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
   horses: {
     yard: {
       title: 'All your horses',
-      body: 'Search by horse or owner, or filter by barn or vet care. Tap a horse for its full profile.',
+      body: 'Search by horse or owner, or filter by barn or vet care. Tap a horse for its full profile, or add one yourself.',
     },
     staff: {
       title: 'Every horse on the yard',
@@ -204,22 +203,22 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
   horse: {
     yard: {
       title: 'A horse’s profile',
-      body: 'Everything about this horse. Tap Arrange sections at the bottom to put them in the order you like.',
+      body: 'Everything about this horse, with an Edit on each part. Tap Arrange sections at the bottom to put them in the order you like.',
     },
     staff: { title: 'A horse’s profile', body: 'Care details, last visits and contacts. Tap a phone number to call.' },
     owner: {
       title: 'Your horse’s profile',
-      body: 'Tap the pencil to edit. Add vaccinations and visits so reminders reach you in time.',
+      body: 'Tap Edit on any part to change just that. Add vaccinations and visits so reminders reach you in time.',
     },
   },
   diary: {
     yard: {
       title: 'The yard diary',
-      body: 'Tap the month name to see the whole month. Add events, plan lessons and block arena time from the buttons.',
+      body: 'Everything on at the yard, day by day. Tap Add for an event, a vet or farrier visit, lessons or arena time.',
     },
     staff: {
       title: 'The yard diary',
-      body: 'Visits, events, lessons and requests for each day. Tap the month name to see the whole month.',
+      body: 'Visits, events, lessons and requests for each day.',
     },
     owner: {
       title: 'Your diary',
@@ -229,14 +228,14 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
   yard: {
     yard: {
       title: 'Your yard',
-      body: 'Stables by barn, turnout fields and your liveries. Settings (from your profile) is where barns, prices and users live.',
+      body: 'Stables by barn, turnout fields and your horse owners. Tap a stable to see who’s in it, move them, or fill it.',
     },
     staff: { title: 'The yard', body: 'Stables, the turnout plan and livery contacts.' },
   },
   messages: {
     yard: {
       title: 'Messages',
-      body: 'A group chat for each barn, and a private conversation with each horse owner. “Message all” sends to everyone at once.',
+      body: 'A group chat for each barn, and a private conversation with each horse owner. “Message everyone” sends to them all at once.',
     },
     owner: {
       title: 'Messages',
@@ -261,7 +260,7 @@ export const TIPS: Record<string, Partial<Record<Role, Tip>>> = {
       title: 'Lessons',
       body: 'Choose the length and flat or jumping, then tap times to offer them. Owners are told when new times go up.',
     },
-    owner: { title: 'Book a lesson', body: 'Pick a day, then a free time. Tick flat or jumping and book.' },
+    owner: { title: 'Book a lesson', body: 'Pick a day, then a free time. Choose flat or jumping and book.' },
   },
 };
 

@@ -29,6 +29,9 @@ import { useRoomy, useWide } from './useWide';
 
 export type IconName = React.ComponentProps<typeof Feather>['name'];
 
+/** What scrolls a page, for moving it from outside. */
+export type Scroller = React.ComponentRef<typeof ScrollView>;
+
 export function Icon({ name, size = 18, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
   return <Feather name={name} size={size} color={color} />;
 }
@@ -48,6 +51,11 @@ export function Screen({
   edges = [],
   roomy,
   footer,
+  head,
+  bar,
+  scroller,
+  onScroll,
+  onLayout,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
@@ -57,6 +65,14 @@ export function Screen({
   roomy?: boolean;
   /** Stays in view at the bottom while the page scrolls: the Save button on a long form. */
   footer?: React.ReactNode;
+  /** With `bar`: what's above it, which scrolls away. */
+  head?: React.ReactNode;
+  /** Sticks to the top once the page has scrolled past `head`: the sections of a long page. */
+  bar?: React.ReactNode;
+  scroller?: React.Ref<Scroller>;
+  onScroll?: (y: number) => void;
+  /** Where the main part of the page starts, down from the top of what scrolls. */
+  onLayout?: (y: number) => void;
 }) {
   const wide = useWide();
   const column = useColumn(roomy);
@@ -68,8 +84,19 @@ export function Screen({
     <SafeAreaView style={styles.screen} edges={edges}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
-          <ScrollView contentContainerStyle={[inner, styles.scrollEnd]} keyboardShouldPersistTaps="handled">
-            <View style={column}>{children}</View>
+          <ScrollView
+            ref={scroller}
+            contentContainerStyle={[inner, styles.scrollEnd]}
+            keyboardShouldPersistTaps="handled"
+            stickyHeaderIndices={bar ? [1] : undefined}
+            onScroll={onScroll && ((e) => onScroll(e.nativeEvent.contentOffset.y))}
+            scrollEventThrottle={onScroll ? 32 : undefined}
+          >
+            {(!!head || !!bar) && <View style={column}>{head}</View>}
+            {!!bar && <View style={{ marginHorizontal: -side, backgroundColor: colors.linen }}>{bar}</View>}
+            <View style={column} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>
+              {children}
+            </View>
           </ScrollView>
         ) : (
           <View style={[{ flex: 1 }, inner]}>
@@ -429,13 +456,16 @@ export function KeyValue({ label, value, last }: { label: string; value?: string
 export function Facts({
   rows,
   onAdd,
+  blanks,
 }: {
   rows: readonly (readonly [label: string, value: string | undefined | null | false])[];
   onAdd?: () => void;
+  /** Says what's blank even with no link to add it, e.g. where the section already has an Edit. */
+  blanks?: boolean;
 }) {
   const filled = rows.filter(([, v]) => !!v && !!v.trim());
   const blank = rows.filter(([, v]) => !v || !v.trim()).map(([l]) => l.toLowerCase());
-  const more = blank.length > 0 && (!!onAdd || !filled.length);
+  const more = blank.length > 0 && (!!onAdd || !!blanks || !filled.length);
   return (
     <>
       {filled.map(([l, v], i) => (
@@ -773,6 +803,9 @@ export function FieldLabel({ children, optional }: { children: string; optional?
   );
 }
 
+/** Lets a long text box grow with what's typed on the web, as it does by itself in the apps. */
+const grow = Platform.OS === 'web' ? ({ fieldSizing: 'content', maxHeight: 420 } as object) : null;
+
 /** The ring round a box being typed in. */
 function ring(colour: string): ViewStyle {
   return { borderColor: colour, boxShadow: `0 0 0 3px ${colour}22` };
@@ -829,7 +862,13 @@ export function Field({
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[styles.inputText, noOutline, multiline && { minHeight: 92, textAlignVertical: 'top' }, style]}
+          style={[
+            styles.inputText,
+            noOutline,
+            multiline && { minHeight: 92, textAlignVertical: 'top' },
+            multiline && grow,
+            style,
+          ]}
           {...props}
         />
         {secureTextEntry && (
@@ -1347,7 +1386,23 @@ export function dateInWords(iso: string): string {
 }
 
 /** A date: the arrows step a day at a time; tapping the date opens a month to pick from, with jumps of a week or more. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  onClear,
+  empty = 'Not recorded',
+  hint,
+}: {
+  label: string;
+  value: string | undefined;
+  onChange: (v: string) => void;
+  /** For a date that may not be known yet: lets it be taken off again. */
+  onClear?: () => void;
+  /** What it says with no date. */
+  empty?: string;
+  hint?: string;
+}) {
   const [open, setOpen] = React.useState(false);
   const jump = (text: string, to: string) => <Chip key={text} label={text} active={to === value} onPress={() => onChange(to)} />;
   return (
@@ -1357,28 +1412,39 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`${label}: ${formatDate(value, { year: true })}. Choose from a month`}
+          accessibilityLabel={`${label}: ${value ? formatDate(value, { year: true }) : empty}. Choose from a month`}
           style={({ pressed }) => [
             { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingLeft: 10 },
             pressed && { opacity: 0.6 },
           ]}
         >
           <Icon name="calendar" size={17} color={colors.saddle} />
-          <Text style={[styles.inputText, { paddingVertical: 0 }]}>{dateInWords(value)}</Text>
+          <Text style={[styles.inputText, { paddingVertical: 0 }, !value && { color: colors.hint }]}>
+            {value ? dateInWords(value) : empty}
+          </Text>
         </Pressable>
-        <IconButton name="chevron-left" label="Day before" onPress={() => onChange(addDays(value, -1))} />
-        <IconButton name="chevron-right" label="Day after" onPress={() => onChange(addDays(value, 1))} />
+        {value && onClear ? (
+          <IconButton name="x" size={18} color={colors.muted} label={`Clear ${label.toLowerCase()}`} onPress={onClear} />
+        ) : (
+          value && (
+            <>
+              <IconButton name="chevron-left" label="Day before" onPress={() => onChange(addDays(value, -1))} />
+              <IconButton name="chevron-right" label="Day after" onPress={() => onChange(addDays(value, 1))} />
+            </>
+          )
+        )}
       </Row>
+      {!!hint && <Small style={{ marginTop: 5 }}>{hint}</Small>}
       <Sheet
         visible={open}
         onClose={() => setOpen(false)}
         title={label}
-        note={dateInWords(value)}
+        note={value ? dateInWords(value) : 'Pick a day'}
         footer={<Button label="Done" onPress={() => setOpen(false)} />}
       >
         <MonthCalendar
           plain
-          selected={value}
+          selected={value ?? ''}
           onSelect={(d) => {
             onChange(d);
             setOpen(false);
@@ -1386,9 +1452,128 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         />
         <View style={[styles.chipWrap, { marginTop: space.md }]}>
           {jump('Today', today())}
-          {jump('− 1 week', addDays(value, -7))}
-          {jump('+ 1 week', addDays(value, 7))}
-          {jump('+ 6 weeks', addDays(value, 42))}
+          {value && jump('− 1 week', addDays(value, -7))}
+          {value && jump('+ 1 week', addDays(value, 7))}
+          {value && jump('+ 6 weeks', addDays(value, 42))}
+        </View>
+      </Sheet>
+    </View>
+  );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** A time of day, picked by tapping the hour and then the minutes, so nobody has to type 09:30 on a phone. */
+export function TimeField({
+  label,
+  value,
+  onChange,
+  empty = 'No set time',
+  problem,
+  from = 6,
+  to = 21,
+}: {
+  label: string;
+  /** HH:MM, or nothing. */
+  value: string | undefined;
+  onChange: (v: string | undefined) => void;
+  empty?: string;
+  problem?: string;
+  /** The first and last hours offered. */
+  from?: number;
+  to?: number;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [, h, m] = value?.match(/^(\d{1,2}):(\d{2})/) ?? [];
+  const hour = h === undefined ? undefined : Number(h);
+  const cell = (key: string, text: string, on: boolean, onPress: () => void, name: string, across: number) => (
+    <View key={key} style={{ width: `${100 / across}%`, padding: 3 }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="radio"
+        aria-checked={on}
+        accessibilityLabel={name}
+        style={({ pressed, hovered }: Press) => [
+          {
+            height: 44,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: on ? colors.forest : hovered || pressed ? colors.oat : colors.linen,
+          },
+          eased,
+        ]}
+      >
+        <Text
+          style={[
+            { fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 15, color: on ? colors.cream : colors.ink },
+            tabular,
+          ]}
+        >
+          {text}
+        </Text>
+      </Pressable>
+    </View>
+  );
+  const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  // A time outside the usual hours still shows.
+  if (hour !== undefined && !hours.includes(hour)) hours.push(hour);
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <FieldLabel>{label}</FieldLabel>
+      <Row style={[styles.input, { paddingHorizontal: 4 }, !!problem && ring(colors.rose)]} gap={0}>
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${value || empty}. Choose a time`}
+          style={({ pressed }) => [
+            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingLeft: 10 },
+            pressed && { opacity: 0.6 },
+          ]}
+        >
+          <Icon name="clock" size={17} color={colors.saddle} />
+          <Text style={[styles.inputText, { paddingVertical: 0 }, !value && { color: colors.hint }]}>{value || empty}</Text>
+        </Pressable>
+        {!!value && (
+          <IconButton
+            name="x"
+            size={18}
+            color={colors.muted}
+            label={`Clear ${label.toLowerCase()}`}
+            onPress={() => onChange(undefined)}
+          />
+        )}
+      </Row>
+      {!!problem && <Small style={{ marginTop: 5, color: colors.rose }}>{problem}</Small>}
+      <Sheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label}
+        note={value || 'Pick the hour, then the minutes'}
+        footer={<Button label="Done" onPress={() => setOpen(false)} />}
+      >
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Hour"
+          style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -3 }}
+        >
+          {hours.map((n) => cell(`h${n}`, pad2(n), n === hour, () => onChange(`${pad2(n)}:${m ?? '00'}`), `${n} o’clock`, 4))}
+        </View>
+        <View style={{ height: 1, backgroundColor: colors.oat, marginVertical: space.lg }} />
+        <View accessibilityRole="radiogroup" accessibilityLabel="Minutes" style={{ flexDirection: 'row', margin: -3 }}>
+          {['00', '15', '30', '45'].map((x) =>
+            cell(
+              `m${x}`,
+              `:${x}`,
+              hour !== undefined && x === m,
+              () => {
+                onChange(`${pad2(hour ?? 9)}:${x}`);
+                setOpen(false);
+              },
+              `${x} minutes past`,
+              4,
+            ),
+          )}
         </View>
       </Sheet>
     </View>
@@ -1408,13 +1593,14 @@ export function MonthCalendar({
   /** Without the card round it, for a pop-up that's already one. */
   plain?: boolean;
 }) {
+  // With nothing chosen yet it opens on this month.
   const [cursor, setCursor] = React.useState(() => {
-    const d = parseDate(selected);
+    const d = parseDate(selected || today());
     return { y: d.getFullYear(), m: d.getMonth() };
   });
   // Follow the chosen day when it's changed some other way (the week jumps, say).
   React.useEffect(() => {
-    const d = parseDate(selected);
+    const d = parseDate(selected || today());
     setCursor({ y: d.getFullYear(), m: d.getMonth() });
   }, [selected]);
   const cells = React.useMemo(() => {
@@ -1637,7 +1823,7 @@ export const styles = StyleSheet.create({
   listDivider: { borderBottomWidth: 1, borderBottomColor: colors.oat },
   listTitle: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
   kv: { flexDirection: 'row', paddingVertical: 10, gap: space.md },
-  kvLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, width: 118 },
+  kvLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, width: 124 },
   kvValue: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: colors.ink, flex: 1 },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 28, paddingHorizontal: space.lg },
   emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

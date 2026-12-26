@@ -1,5 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
+
+import { toast } from '@/components/Toast';
 
 /**
  * Lets the person take a photo or choose one (passport pages, vaccination cards, the horse itself).
@@ -58,9 +60,9 @@ export async function pickImage(source: 'library' | 'camera' = 'library'): Promi
     try {
       return FILE_PREFIX + (await upload(decodeBase64(asset.base64), mime));
     } catch (e) {
-      const msg = `The picture couldn't be uploaded. ${e instanceof Error ? e.message : ''}`.trim();
-      if (Platform.OS === 'web') globalThis.alert?.(msg);
-      else Alert.alert('Not uploaded', msg);
+      toast(`The picture couldn’t be uploaded. ${e instanceof Error ? e.message : 'Please try again.'}`, {
+        icon: 'alert-circle',
+      });
       return undefined;
     }
   }

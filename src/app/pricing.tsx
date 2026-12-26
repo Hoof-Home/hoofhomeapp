@@ -3,7 +3,7 @@ import React from 'react';
 
 import { only } from '@/components/guards';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
-import { Icon, Row, Screen, Small } from '@/components/ui';
+import { Body, Icon, Row, Screen, Small } from '@/components/ui';
 import { on } from '@/data/features';
 import { useStore } from '@/data/store';
 import { colors, space } from '@/theme';
@@ -16,21 +16,20 @@ function Pricing() {
   const { db } = useStore();
   return (
     <>
-      <Stack.Screen options={{ title: 'Pricing' }} />
+      <Stack.Screen options={{ title: 'Prices' }} />
       <Screen>
-        <Small style={{ marginBottom: space.lg }}>
-          Set your prices once. They fill in invoices with one tap, and the items marked “owners can request” appear when a horse
-          owner requests a service. Changes save as you type.
-        </Small>
+        <Body muted style={{ marginBottom: space.xl }}>
+          Set these once and your invoices fill themselves in. Changes save by themselves.
+        </Body>
 
         <LiveryPrices />
 
         {on(db, 'lessons') && <LessonPrice />}
 
         <ServicePrices />
-        <Row style={{ justifyContent: 'center' }} gap={6}>
-          <Icon name="info" size={14} color={colors.faint} />
-          <Small>Prices on invoices you've already sent don't change.</Small>
+        <Row gap={8}>
+          <Icon name="info" size={14} color={colors.muted} />
+          <Small style={{ flex: 1 }}>Invoices you’ve already sent keep the prices they were sent with.</Small>
         </Row>
       </Screen>
     </>

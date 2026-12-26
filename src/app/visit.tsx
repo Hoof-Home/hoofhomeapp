@@ -1,14 +1,34 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Body, Button, Card, Empty, Eyebrow, KeyValue, Pill, Row, Screen, Small, Spacer, confirm } from '@/components/ui';
+import { MoreMenu } from '@/components/MoreMenu';
+import { PictureViewer } from '@/components/PictureViewer';
+import { StoredImage } from '@/components/StoredImage';
+import { toast } from '@/components/Toast';
+import {
+  Body,
+  Button,
+  Card,
+  Empty,
+  Facts,
+  HorseAvatar,
+  Icon,
+  IconBadge,
+  Pill,
+  Row,
+  Screen,
+  Section,
+  Small,
+  Strong,
+  confirm,
+  dateInWords,
+} from '@/components/ui';
 import { pickImage } from '@/data/images';
 import { goBack } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
-import { addDays, formatDate, isYardSide, relativeDay } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
-import { StoredImage } from '@/components/StoredImage';
+import { addDays, formatDate, horseWhere, isYardSide, visitDone } from '@/data/util';
+import { colors, radius, space } from '@/theme';
 
 /** One vet, farrier or physio visit. For the farrier, horse owners upload proof they've paid. */
 export default function VisitScreen() {
@@ -24,15 +44,15 @@ export default function VisitScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Visit' }} />
-        <Empty icon="calendar" text="This visit isn't in the diary any more." />
+        <Empty icon="calendar" text="This visit isn’t in the diary any more." />
       </Screen>
     );
 
   const isOwner = horse.ownerId === me.id;
   const owner = db.users.find((u) => u.id === horse.ownerId);
-  const farrier = v.kind === 'Farrier';
   const proof = v.paymentProof;
-  const deleteOn = addDays(v.date, 4);
+  const been = visitDone(v);
+  const kind = v.kind === 'Other' ? 'Visit' : `${v.kind} visit`;
 
   const upload = async () => {
     setBusy(true);
@@ -43,145 +63,151 @@ export default function VisitScreen() {
         const x = d.visits.find((y) => y.id === v.id);
         if (x) x.paymentProof = { image, at: new Date().toISOString(), by: me.id };
       });
+      toast(`${db.yard.name} can see it’s paid`);
     } finally {
       setBusy(false);
     }
   };
+  const takeOffProof = () =>
+    confirm(
+      'Remove this payment screenshot?',
+      () =>
+        mutate((d) => {
+          const x = d.visits.find((y) => y.id === v.id);
+          if (x) x.paymentProof = undefined;
+        }),
+      'Remove',
+    );
   const remove = () =>
-    confirm('Remove this payment screenshot?', () =>
-      mutate((d) => {
-        const x = d.visits.find((y) => y.id === v.id);
-        if (x) x.paymentProof = undefined;
-      }),
+    confirm(
+      v.yardVisitId ? `Take ${horse.name} off this ${kind.toLowerCase()}?` : `Delete ${horse.name}’s ${kind.toLowerCase()}?`,
+      () => {
+        mutate((d) => {
+          d.visits = d.visits.filter((x) => x.id !== v.id);
+        });
+        goBack();
+        toast(v.yardVisitId ? `${horse.name} taken off` : 'Visit deleted', { undo: () => mutate((d) => void d.visits.push(v)) });
+      },
+      v.yardVisitId ? 'Remove' : 'Delete',
     );
 
   return (
     <>
-      <Stack.Screen options={{ title: `${v.kind} visit` }} />
+      <Stack.Screen
+        options={{
+          title: kind,
+          headerRight:
+            isOwner || me.role === 'yard'
+              ? () => (
+                  <MoreMenu
+                    title={kind}
+                    label="More for this visit"
+                    items={[
+                      !v.yardVisitId && {
+                        icon: 'edit-2',
+                        label: 'Change this visit',
+                        hint: 'The day, the time or who’s coming',
+                        onPress: () => router.push({ pathname: '/horse/record', params: { type: 'visit', visit: v.id } }),
+                      },
+                      {
+                        icon: 'trash-2',
+                        label: v.yardVisitId ? `Take ${horse.name} off this visit` : 'Delete this visit',
+                        danger: true,
+                        onPress: remove,
+                      },
+                    ]}
+                  />
+                )
+              : undefined,
+        }}
+      />
       <Screen>
-        <Card>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <Card onPress={() => router.push(`/horse/${horse.id}`)} label={`Open ${horse.name}`} style={{ marginBottom: space.md }}>
+          <Row gap={14}>
+            <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={50} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.ink }}>
-                {v.kind} · {horse.name}
-              </Text>
-              <Small>
-                {relativeDay(v.date)}
-                {v.time ? ` at ${v.time}` : ''}
-              </Small>
+              <Strong style={{ fontSize: 17, lineHeight: 23 }}>{horse.name}</Strong>
+              <Small>{[horseWhere(db, horse.id), !isOwner && owner?.name].filter(Boolean).join(' · ')}</Small>
             </View>
-            <Pill tone={v.done ? 'moss' : 'saddle'} label={v.done ? 'Done' : 'Booked'} />
+            <Icon name="chevron-right" color={colors.faint} />
           </Row>
-          <Spacer h={space.md} />
-          <KeyValue label="Date" value={formatDate(v.date, { year: true })} />
-          {!!v.practitioner && <KeyValue label={v.kind} value={v.practitioner} />}
-          {!isOwner && <KeyValue label="Owner" value={owner?.name} />}
-          {!!v.notes && <KeyValue label="Notes" value={v.notes} last />}
         </Card>
-        <Spacer h={space.lg} />
 
-        {farrier && (
-          <>
-            <Eyebrow style={{ marginBottom: space.sm }}>Paying the farrier</Eyebrow>
+        <Card style={{ paddingVertical: 6, marginBottom: 28 }}>
+          <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
+            <Strong>{dateInWords(v.date)}</Strong>
+            <Pill tone={been ? 'moss' : 'saddle'} label={been ? 'Done' : 'Booked'} />
+          </Row>
+          <Facts
+            rows={
+              [
+                ['Time', v.time],
+                [v.kind === 'Other' ? 'Who' : v.kind, v.practitioner !== v.kind && v.practitioner],
+                ['Notes', v.notes],
+              ].filter(([, x]) => x) as [string, string][]
+            }
+          />
+        </Card>
+
+        {v.kind === 'Farrier' && (
+          <Section title="Paying the farrier">
             <Card>
-              {isOwner && (
-                <Body muted>
-                  You pay the farrier direct. Upload a screenshot of your payment so the yard can see it's been paid.
-                </Body>
-              )}
-              {!isOwner && !proof && (
-                <Body muted>{owner?.name.split(' ')[0] ?? 'The owner'} hasn't uploaded proof of payment yet.</Body>
-              )}
-              {proof && (
+              {proof ? (
                 <>
-                  <Row style={{ justifyContent: 'space-between', marginTop: isOwner ? space.md : 0 }}>
-                    <Pill tone="moss" icon="check" label="Paid" />
-                    <Small>Uploaded {formatDate(proof.at.slice(0, 10))}</Small>
+                  <Row gap={space.md} style={{ marginBottom: space.md }}>
+                    <IconBadge name="check" size={38} />
+                    <View style={{ flex: 1 }}>
+                      <Strong>Paid</Strong>
+                      <Small>
+                        {isOwner ? 'You' : (owner?.name.split(' ')[0] ?? 'The owner')} uploaded this on{' '}
+                        {formatDate(proof.at.slice(0, 10))}
+                      </Small>
+                    </View>
                   </Row>
                   <Pressable onPress={() => setBig(true)} accessibilityLabel="Payment screenshot" accessibilityRole="imagebutton">
                     <StoredImage
                       uri={proof.image}
                       resizeMode="contain"
-                      style={{
-                        width: '100%',
-                        height: 260,
-                        marginTop: space.md,
-                        borderRadius: radius.md,
-                        backgroundColor: colors.oat,
-                      }}
+                      style={{ width: '100%', height: 260, borderRadius: radius.sm, backgroundColor: colors.oat }}
                     />
                   </Pressable>
                 </>
+              ) : (
+                <Body muted>
+                  {isOwner
+                    ? `You pay the farrier directly. Upload a screenshot once you have, so ${db.yard.name} knows it’s sorted.`
+                    : `${owner?.name.split(' ')[0] ?? 'The owner'} hasn’t uploaded proof of payment yet.`}
+                </Body>
               )}
               {isOwner && (
                 <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
                   <Button
                     small
                     icon="upload"
+                    busy={busy}
                     variant={proof ? 'secondary' : 'primary'}
-                    label={busy ? 'Opening…' : proof ? 'Replace screenshot' : 'Upload payment screenshot'}
+                    label={proof ? 'Replace it' : 'Upload payment screenshot'}
                     onPress={upload}
                   />
-                  {proof && <Button small variant="ghost" label="Remove" onPress={remove} />}
+                  {proof && <Button small variant="ghost" label="Remove" onPress={takeOffProof} />}
                 </Row>
               )}
-              <Small style={{ marginTop: space.md }}>
-                Screenshots are deleted automatically on {formatDate(deleteOn)}, 4 days after the appointment. Only the horse's
-                owner, the yard owner and staff can see it.
-              </Small>
+              {(isOwner || proof) && (
+                <Small style={{ marginTop: space.md }}>
+                  Only {isOwner ? 'you' : 'the owner'} and the yard team can see it, and it’s deleted by itself on{' '}
+                  {formatDate(addDays(v.date, 4))}.
+                </Small>
+              )}
             </Card>
-            <Spacer h={space.lg} />
-          </>
-        )}
-
-        <Button variant="secondary" icon="heart" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
-        {(isOwner || me.role === 'yard') && (
-          <>
-            {!v.yardVisitId && (
-              <>
-                <Spacer h={space.md} />
-                <Button
-                  variant="secondary"
-                  icon="edit-2"
-                  label="Change this visit"
-                  onPress={() => router.push({ pathname: '/horse/record', params: { type: 'visit', visit: v.id } })}
-                />
-              </>
-            )}
-            <Spacer h={space.md} />
-            <Button
-              variant="danger"
-              icon="trash-2"
-              label={v.yardVisitId ? `Take ${horse.name} off this visit` : 'Delete this visit'}
-              onPress={() =>
-                confirm(
-                  v.yardVisitId ? `Take ${horse.name} off this ${v.kind.toLowerCase()} visit?` : `Delete ${horse.name}'s ${v.kind.toLowerCase()} visit?`,
-                  () => {
-                    mutate((d) => void (d.visits = d.visits.filter((x) => x.id !== v.id)));
-                    goBack();
-                  },
-                  v.yardVisitId ? 'Remove' : 'Delete',
-                )
-              }
-            />
-          </>
+          </Section>
         )}
       </Screen>
-
-      <Modal visible={big && !!proof} transparent animationType="fade" onRequestClose={() => setBig(false)}>
-        <Pressable
-          onPress={() => setBig(false)}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.85)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: space.lg,
-          }}
-        >
-          {proof && <StoredImage uri={proof.image} resizeMode="contain" style={{ width: '100%', height: '90%' }} />}
-        </Pressable>
-      </Modal>
+      <PictureViewer
+        uri={big ? proof?.image : undefined}
+        title="Farrier payment"
+        note={proof && `Uploaded ${formatDate(proof.at.slice(0, 10))}`}
+        onClose={() => setBig(false)}
+      />
     </>
   );
 }

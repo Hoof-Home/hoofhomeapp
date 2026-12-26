@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import React from 'react';
 
 import { only } from '@/components/guards';
-import { Card, Screen, Small, Toggle } from '@/components/ui';
+import { Body, Card, Screen, Toggle } from '@/components/ui';
 import { FEATURES, on } from '@/data/features';
 import { useStore } from '@/data/store';
 import { space } from '@/theme';
@@ -14,14 +14,13 @@ function Features() {
     <>
       <Stack.Screen options={{ title: 'Features' }} />
       <Screen>
-        <Small style={{ marginBottom: space.lg }}>
-          Choose what {db.yard.name} uses. Anything switched off disappears for you, your staff and your liveries. Nothing is
-          deleted: switch it back on and everything is where you left it.
-        </Small>
-        <Card>
-          {FEATURES.map((f) => (
+        <Body muted style={{ marginBottom: space.lg }}>
+          Switch off what {db.yard.name} doesn’t use and it disappears for everyone. Nothing’s deleted: switch it back on and it’s
+          all where you left it.
+        </Body>
+        {FEATURES.map((f) => (
+          <Card key={f.key} style={{ marginBottom: 10, paddingTop: 14, paddingBottom: 0 }}>
             <Toggle
-              key={f.key}
               label={f.title}
               hint={f.about}
               value={on(db, f.key)}
@@ -31,8 +30,8 @@ function Features() {
                 })
               }
             />
-          ))}
-        </Card>
+          </Card>
+        ))}
       </Screen>
     </>
   );

@@ -1,13 +1,16 @@
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { ISSUE_TYPES, TIPS, faqsFor, tipsFor } from '@/data/help';
 import { sendSupportMessage } from '@/data/support';
 import { useMe, useStore } from '@/data/store';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, space, tabular } from '@/theme';
 
-import { Body, Button, Card, Field, Icon, Row, Select, Small, Spacer } from './ui';
+import { type Press, eased } from './press';
+import { Sheet } from './Sheet';
+import { toast } from './Toast';
+import { Body, Button, Card, Field, Icon, IconBadge, ListItem, Notice, Row, Section, Select, Small, Strong } from './ui';
 
 const ROLE_NAMES = { yard: 'Yard owner', staff: 'Staff', owner: 'Horse owner' } as const;
 
@@ -36,43 +39,19 @@ export function Tip({ screen }: { screen: string }) {
       u.tips = { on: !all, seen: seen.includes(screen) ? seen : [...seen, screen] };
     });
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={() => close(false)}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(27,53,38,0.45)',
-          justifyContent: 'flex-end',
-          padding: space.lg,
-          paddingBottom: 90,
-        }}
-      >
-        <View
-          accessibilityRole="alert"
-          style={{
-            backgroundColor: colors.paper,
-            borderRadius: radius.lg,
-            padding: space.lg,
-            maxWidth: 440,
-            width: '100%',
-            alignSelf: 'center',
-          }}
-        >
-          <Row gap={8} style={{ marginBottom: space.sm }}>
-            <Icon name="info" size={18} color={colors.saddle} />
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 1.5, color: colors.saddle }}>TIP</Text>
-          </Row>
-          <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: colors.ink, marginBottom: 6 }}>{tip.title}</Text>
-          <Body>{tip.body}</Body>
-          <Spacer h={space.lg} />
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Pressable onPress={() => close(true)} accessibilityRole="button" hitSlop={8}>
-              <Small style={{ color: colors.muted, fontFamily: fonts.sansMedium }}>Turn tips off</Small>
-            </Pressable>
-            <Button small label="Got it" onPress={() => close(false)} />
-          </Row>
-        </View>
-      </View>
-    </Modal>
+    <Sheet
+      onClose={() => close(false)}
+      title={tip.title}
+      maxWidth={420}
+      footer={
+        <Row gap={10}>
+          <Button variant="ghost" label="Turn tips off" onPress={() => close(true)} style={{ flex: 1, paddingHorizontal: 12 }} />
+          <Button label="Got it" onPress={() => close(false)} style={{ flex: 1, paddingHorizontal: 12 }} />
+        </Row>
+      }
+    >
+      <Body>{tip.body}</Body>
+    </Sheet>
   );
 }
 
@@ -84,43 +63,44 @@ export function HowTo() {
   const on = !!me.tips?.on && (me.tips.seen.length ?? 0) === 0;
   return (
     <>
-      <Small style={{ marginBottom: space.md }}>How to use Hoof & Home as a {ROLE_NAMES[me.role].toLowerCase()}.</Small>
-      {tips.map((t, i) => (
-        <Card key={t.screen} style={{ marginBottom: space.sm }}>
-          <Row style={{ alignItems: 'flex-start' }} gap={space.md}>
-            <View
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor: colors.moss,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.forest }}>{i + 1}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{t.title}</Text>
-              <Small style={{ marginTop: 2 }}>{t.body}</Small>
-            </View>
-          </Row>
-        </Card>
-      ))}
-      <Spacer h={space.sm} />
+      <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+        {tips.map((t, i) => (
+          <ListItem
+            key={t.screen}
+            last={i === tips.length - 1}
+            title={t.title}
+            subtitle={t.body}
+            left={
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: colors.moss,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={[{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.forest }, tabular]}>{i + 1}</Text>
+              </View>
+            }
+          />
+        ))}
+      </Card>
       <Button
         variant="secondary"
         icon="refresh-cw"
-        label={on ? 'Tips are on' : 'Show the tips again'}
+        label={on ? 'Tips are on' : 'Show these as I go'}
         disabled={on}
-        onPress={() =>
+        onPress={() => {
           mutate((d) => {
             const u = d.users.find((x) => x.id === me.id);
             if (u) u.tips = { on: true, seen: [] };
-          })
-        }
+          });
+          toast('Tips are on');
+        }}
       />
-      <Small style={{ marginTop: 6, textAlign: 'center' }}>Each tip pops up the next time you open that screen.</Small>
+      <Small style={{ marginTop: 8, textAlign: 'center' }}>Each one pops up the next time you open that page.</Small>
     </>
   );
 }
@@ -131,23 +111,27 @@ export function Faqs() {
   const [open, setOpen] = useState<number | undefined>(0);
   const faqs = faqsFor(me.role);
   return (
-    <Card style={{ paddingVertical: 0 }}>
+    <Card style={{ paddingVertical: 4 }}>
       {faqs.map((f, i) => {
         const isOpen = open === i;
         return (
-          <View key={f.q} style={{ borderBottomWidth: i === faqs.length - 1 ? 0 : 0.5, borderBottomColor: colors.stone }}>
+          <View key={f.q} style={{ borderBottomWidth: i === faqs.length - 1 ? 0 : 1, borderBottomColor: colors.oat }}>
             <Pressable
               onPress={() => setOpen(isOpen ? undefined : i)}
               accessibilityRole="button"
-              accessibilityState={{ expanded: isOpen }}
-              style={({ pressed }) => [{ paddingVertical: 14 }, pressed && { opacity: 0.6 }]}
+              aria-expanded={isOpen}
+              style={({ pressed }: Press) => [{ paddingVertical: 15 }, eased, pressed && { opacity: 0.6 }]}
             >
-              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }} gap={space.sm}>
-                <Text style={{ flex: 1, fontFamily: fonts.sansBold, fontSize: 15, color: colors.ink }}>{f.q}</Text>
-                <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+              <Row style={{ justifyContent: 'space-between' }} gap={space.md}>
+                <Strong style={{ flex: 1 }}>{f.q}</Strong>
+                <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
               </Row>
             </Pressable>
-            {isOpen && <Body style={{ paddingBottom: 14 }}>{f.a}</Body>}
+            {isOpen && (
+              <Body muted style={{ marginTop: -6, paddingBottom: 16 }}>
+                {f.a}
+              </Body>
+            )}
           </View>
         );
       })}
@@ -157,49 +141,62 @@ export function Faqs() {
 
 /** Contact Hoof & Home: the type of issue, the person's email from their profile, and a message. Sent from the app. */
 export function Support() {
-  const { db } = useStore();
+  const { db, tour } = useStore();
   const me = useMe();
   const [type, setType] = useState<string | undefined>();
-  const [email, setEmail] = useState(me.email);
+  // Someone looking round the sample yard has a made-up email there, so they put in their own.
+  const [email, setEmail] = useState(tour.on ? '' : me.email);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const [problem, setProblem] = useState('');
-  const ok = !!type && /^\S+@\S+\.\S+$/.test(email.trim()) && !!message.trim() && !busy;
+  const ok = !!type && /^\S+@\S+\.\S+$/.test(email.trim()) && !!message.trim();
 
   const send = async () => {
-    if (!ok) return;
+    if (!ok || busy) return;
     setBusy(true);
     setProblem('');
     const r = await sendSupportMessage({
-      subject: `[${type}] ${db.yard.name}`,
+      subject: `[${type}] ${tour.on ? 'Looking round the sample yard' : db.yard.name}`,
       message: message.trim(),
       email: email.trim(),
-      name: me.name,
-      details: { type: type!, role: ROLE_NAMES[me.role], yard: db.yard.name, app: Platform.OS },
+      name: tour.on ? email.trim() : me.name,
+      details: {
+        type: type!,
+        role: ROLE_NAMES[me.role],
+        yard: tour.on ? 'Sample yard' : db.yard.name,
+        app: Platform.OS,
+      },
     });
     setBusy(false);
     if ('problem' in r) return setProblem(r.problem);
-    setSent(true);
+    setSentTo(email.trim());
     setMessage('');
     setType(undefined);
   };
 
+  if (sentTo)
+    return (
+      <Card style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxl }}>
+        <IconBadge name="check" size={56} />
+        <Strong style={{ marginTop: space.sm }}>Thanks, that’s on its way</Strong>
+        <Body muted style={{ textAlign: 'center', maxWidth: 340 }}>
+          We’ll reply to {sentTo}.
+        </Body>
+        <Button small variant="ghost" label="Send another message" onPress={() => setSentTo('')} />
+      </Card>
+    );
+
   return (
-    <Card>
-      <Row gap={8} style={{ marginBottom: space.sm }}>
-        <Icon name="life-buoy" size={18} color={colors.forest} />
-        <Text style={{ fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink }}>Contact Hoof & Home</Text>
-      </Row>
-      <Small style={{ marginBottom: space.md }}>
-        Questions about the app, something not working, or an idea? Tell us and we’ll reply by email.
-      </Small>
-      <Select label="Type of issue" value={type} options={ISSUE_TYPES} onChange={setType} placeholder="Choose one…" />
+    <Section title="Contact Hoof & Home" note="A question, something not working, or an idea: tell us and we’ll reply by email.">
+      <Select label="What’s it about?" value={type} options={ISSUE_TYPES} onChange={setType} placeholder="Choose one…" />
       <Field
         label="Your email"
-        hint="From your profile. Change it here if you’d like a reply somewhere else."
+        hint={tour.on ? undefined : 'Change it here if you’d like the reply somewhere else.'}
         keyboardType="email-address"
         autoCapitalize="none"
+        autoComplete="email"
+        placeholder="name@example.com"
         value={email}
         onChangeText={setEmail}
       />
@@ -209,18 +206,12 @@ export function Support() {
         value={message}
         onChangeText={(v) => {
           setMessage(v);
-          setSent(false);
           setProblem('');
         }}
         placeholder="What happened, and what you expected"
       />
-      <Button icon="send" label={busy ? 'Sending…' : 'Send to Hoof & Home'} onPress={send} disabled={!ok} />
-      {!!problem && <Small style={{ marginTop: 6, textAlign: 'center', color: colors.rose }}>{problem}</Small>}
-      {sent && (
-        <Small style={{ marginTop: 6, textAlign: 'center', color: colors.forest }}>
-          Thanks, your message has been sent. We’ll reply to {email.trim()}.
-        </Small>
-      )}
-    </Card>
+      {!!problem && <Notice icon="alert-circle" tone="rose" title="That didn’t send" text={problem} />}
+      <Button icon="send" label="Send to Hoof & Home" busy={busy} onPress={send} disabled={!ok} />
+    </Section>
   );
 }

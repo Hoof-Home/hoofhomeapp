@@ -1,33 +1,35 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
 
 import { only } from '@/components/guards';
+import { MoreMenu } from '@/components/MoreMenu';
+import { toast } from '@/components/Toast';
 import {
   Body,
   Button,
   Card,
   Chips,
+  Columns,
   DateField,
   Empty,
-  Eyebrow,
+  Facts,
   Field,
-  KeyValue,
+  HorseAvatar,
   ListItem,
   Pill,
   Row,
   Screen,
   Section,
-  Small,
-  Spacer,
+  Strong,
+  TimeField,
   confirm,
+  dateInWords,
 } from '@/components/ui';
 import { goBack } from '@/data/nav';
 import { notifyYardVisit } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
-import type { DB, VisitKind, YardVisit } from '@/data/types';
-import { addDays, formatDate, relativeDay, today, uid } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
+import type { DB, Horse, VisitKind, YardVisit } from '@/data/types';
+import { addDays, isYardSide, today, uid } from '@/data/util';
 
 const VISIT_KINDS = ['Vet', 'Farrier', 'Physio', 'Dentist', 'Saddle fitter', 'Other'] as const;
 
@@ -48,7 +50,7 @@ function YardVisitScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Visit' }} />
-        <Empty icon="calendar" text="This visit isn't in the diary any more." />
+        <Empty icon="calendar" text="This visit isn’t in the diary any more." />
       </Screen>
     );
   if (!yv || edit) return <VisitForm existing={yv} day={date} />;
@@ -61,9 +63,11 @@ function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
   const { mutate } = useStore();
   const me = useMe();
   const [kind, setKind] = useState<VisitKind>(existing?.kind ?? 'Farrier');
-  const [practitioner, setPractitioner] = useState(existing?.practitioner === existing?.kind ? '' : (existing?.practitioner ?? ''));
+  const [practitioner, setPractitioner] = useState(
+    existing?.practitioner === existing?.kind ? '' : (existing?.practitioner ?? ''),
+  );
   const [date, setDate] = useState(existing?.date ?? day ?? addDays(today(), 1));
-  const [time, setTime] = useState(existing?.time ?? '');
+  const [time, setTime] = useState(existing?.time);
   const [notes, setNotes] = useState(existing?.notes ?? '');
 
   if (me.role !== 'yard')
@@ -75,13 +79,7 @@ function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
     );
 
   const save = () => {
-    const fields = {
-      kind,
-      date,
-      time: time.trim() || undefined,
-      practitioner: practitioner.trim() || kind,
-      notes: notes.trim() || undefined,
-    };
+    const fields = { kind, date, time, practitioner: practitioner.trim() || kind, notes: notes.trim() || undefined };
     mutate((d) => {
       d.yardVisits ??= [];
       if (existing) {
@@ -98,26 +96,32 @@ function VisitForm({ existing, day }: { existing?: YardVisit; day?: string }) {
       }
     });
     goBack();
+    toast(existing ? 'Saved' : 'In the diary. Your horse owners have been told.');
   };
 
   return (
     <>
       <Stack.Screen options={{ title: existing ? 'Change visit' : 'Add a visit' }} />
-      <Screen>
-        <Section title="Who's coming to the yard">
-          <Chips label="Visit" options={VISIT_KINDS} value={kind} onChange={setKind} />
-          <Field label="Name or practice" value={practitioner} onChangeText={setPractitioner} placeholder="e.g. Dan Hughes" />
-          <DateField label="Date" value={date} onChange={setDate} />
-          <Field label="Time" value={time} onChangeText={setTime} placeholder="e.g. 09:30" />
-          <Field label="Notes" multiline value={notes} onChangeText={setNotes} placeholder="e.g. Can do up to 8 horses" />
-        </Section>
+      <Screen footer={<Button label={existing ? 'Save changes' : 'Add to the diary'} onPress={save} />}>
         {!existing && (
-          <Small style={{ marginBottom: space.lg }}>
-            This goes in the yard diary. Horse owners get a message and can add their own horses. You can add yours
-            once it&apos;s saved.
-          </Small>
+          <Body muted style={{ marginBottom: 18 }}>
+            This goes in everyone’s diary. Horse owners get a message, and add their own horses if they need seeing.
+          </Body>
         )}
-        <Button label={existing ? 'Save changes' : 'Add to diary'} onPress={save} />
+        <Chips label="Who’s coming?" options={VISIT_KINDS} value={kind} onChange={setKind} />
+        <Field
+          label="Name or practice"
+          optional
+          value={practitioner}
+          onChangeText={setPractitioner}
+          placeholder="e.g. Dan Hughes"
+          autoCapitalize="words"
+        />
+        <Columns min={220}>
+          <DateField label="Date" value={date} onChange={setDate} />
+          <TimeField label="Time" value={time} onChange={setTime} />
+        </Columns>
+        <Field label="Notes" optional multiline value={notes} onChangeText={setNotes} placeholder="e.g. Can do up to 8 horses" />
       </Screen>
     </>
   );
@@ -129,17 +133,18 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
   const { db, mutate } = useStore();
   const me = useMe();
   const [note, setNote] = useState('');
-  const yardSide = me.role === 'yard' || me.role === 'staff';
   const linked = linkedVisits(db, yv.id);
   const myHorses = db.horses.filter((h) => h.ownerId === me.id);
   const past = yv.date < today();
+  const who = yv.kind === 'Other' ? 'visit' : yv.kind.toLowerCase();
+  const waiting = myHorses.filter((h) => !linked.some((v) => v.horseId === h.id));
 
-  const addHorse = (horseId: string) =>
+  const addHorse = (horse: Horse) => {
     mutate((d) => {
-      if (linkedVisits(d, yv.id).some((v) => v.horseId === horseId)) return;
+      if (linkedVisits(d, yv.id).some((v) => v.horseId === horse.id)) return;
       d.visits.push({
         id: uid('vis'),
-        horseId,
+        horseId: horse.id,
         kind: yv.kind,
         date: yv.date,
         time: yv.time,
@@ -149,11 +154,19 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
         yardVisitId: yv.id,
       });
     });
-  const removeHorse = (visitId: string, name: string) =>
-    confirm(`Take ${name} off this visit?`, () => mutate((d) => void (d.visits = d.visits.filter((v) => v.id !== visitId))), 'Remove');
+    setNote('');
+    toast(`${horse.name} added`);
+  };
+  const removeHorse = (visitId: string, name: string) => {
+    const was = db.visits.find((v) => v.id === visitId);
+    mutate((d) => void (d.visits = d.visits.filter((v) => v.id !== visitId)));
+    toast(`${name} taken off`, was && { undo: () => mutate((d) => void d.visits.push(was)) });
+  };
   const deleteVisit = () =>
     confirm(
-      linked.length ? `Delete this visit? The ${linked.length} horse${linked.length === 1 ? '' : 's'} added come off it too.` : 'Delete this visit?',
+      linked.length
+        ? `Delete this visit? The ${linked.length === 1 ? 'horse' : `${linked.length} horses`} added to it ${linked.length === 1 ? 'comes' : 'come'} off too.`
+        : 'Delete this visit?',
       () => {
         mutate((d) => {
           d.yardVisits = (d.yardVisits ?? []).filter((x) => x.id !== yv.id);
@@ -162,47 +175,64 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
           for (const v of d.visits) if (v.yardVisitId === yv.id) v.yardVisitId = undefined;
         });
         goBack();
+        toast('Visit deleted');
       },
     );
 
   return (
     <>
-      <Stack.Screen options={{ title: `${yv.kind} visit` }} />
+      <Stack.Screen
+        options={{
+          title: yv.kind === 'Other' ? 'Yard visit' : `${yv.kind} visit`,
+          headerRight:
+            me.role === 'yard'
+              ? () => (
+                  <MoreMenu
+                    title={yv.kind === 'Other' ? 'Yard visit' : `${yv.kind} visit`}
+                    label="More for this visit"
+                    items={[
+                      {
+                        icon: 'edit-2',
+                        label: 'Change this visit',
+                        hint: 'The horses added move with it',
+                        onPress: () => router.push({ pathname: '/yard-visit', params: { id: yv.id, edit: '1' } }),
+                      },
+                      { icon: 'trash-2', label: 'Delete this visit', danger: true, onPress: deleteVisit },
+                    ]}
+                  />
+                )
+              : undefined,
+        }}
+      />
       <Screen>
-        <Card>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.ink }}>{yv.kind} at the yard</Text>
-              <Small>
-                {relativeDay(yv.date)}
-                {yv.time ? ` at ${yv.time}` : ''}
-              </Small>
-            </View>
+        <Card style={{ paddingVertical: 6, marginBottom: 28 }}>
+          <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
+            <Strong>{dateInWords(yv.date)}</Strong>
             <Pill tone={past ? 'moss' : 'saddle'} label={past ? 'Been' : 'Booked'} />
           </Row>
-          <Spacer h={space.md} />
-          <KeyValue label="Date" value={formatDate(yv.date, { year: true })} />
-          {yv.practitioner !== yv.kind && <KeyValue label={yv.kind} value={yv.practitioner} />}
-          {!!yv.notes && <KeyValue label="Notes" value={yv.notes} last />}
+          <Facts
+            rows={
+              [
+                ['Time', yv.time],
+                [yv.kind === 'Other' ? 'Who' : yv.kind, yv.practitioner !== yv.kind && yv.practitioner],
+                ['Notes', yv.notes],
+              ].filter(([, x]) => x) as [string, string][]
+            }
+          />
         </Card>
-        <Spacer h={space.lg} />
 
         {myHorses.length > 0 && (
-          <>
-            <Eyebrow style={{ marginBottom: space.sm }}>{me.role === 'yard' ? 'Your own horses' : 'Your horses'}</Eyebrow>
-            <Card>
-              {!past && (
-                <>
-                  <Body muted>Add any of your horses that need seeing.</Body>
-                  <Spacer h={space.sm} />
-                  <Field
-                    label={`Note for the ${yv.kind.toLowerCase()} (optional)`}
-                    value={note}
-                    onChangeText={setNote}
-                    placeholder="e.g. Front shoes only"
-                  />
-                </>
-              )}
+          <Section title={me.role === 'yard' ? 'Your own horses' : 'Do yours need seeing?'}>
+            {!past && waiting.length > 0 && (
+              <Field
+                label={`Note for the ${who}`}
+                optional
+                value={note}
+                onChangeText={setNote}
+                placeholder="e.g. Front shoes only"
+              />
+            )}
+            <Card style={{ paddingVertical: 4 }}>
               {myHorses.map((h, i) => {
                 const v = linked.find((x) => x.horseId === h.id);
                 return (
@@ -210,30 +240,32 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                     key={h.id}
                     last={i === myHorses.length - 1}
                     title={h.name}
-                    subtitle={v ? (v.notes ? `Added · ${v.notes}` : 'Added') : past ? 'Not added' : undefined}
+                    subtitle={v ? ['Added', v.notes].filter(Boolean).join(' · ') : past ? 'Not seen' : undefined}
+                    left={<HorseAvatar name={h.name} colour={h.colour} photo={h.photo} size={40} />}
                     onPress={v ? () => router.push({ pathname: '/visit', params: { id: v.id } }) : undefined}
-                    right={
+                    side={
                       past ? undefined : v ? (
                         <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, h.name)} />
                       ) : (
-                        <Button small icon="plus" label="Add" onPress={() => addHorse(h.id)} />
+                        <Button small icon="plus" label="Add" onPress={() => addHorse(h)} />
                       )
                     }
                   />
                 );
               })}
             </Card>
-            <Spacer h={space.lg} />
-          </>
+          </Section>
         )}
 
-        {yardSide && (
-          <>
-            <Eyebrow style={{ marginBottom: space.sm }}>
-              {linked.length ? `Horses added (${linked.length})` : 'Horses added'}
-            </Eyebrow>
-            <Card>
-              {linked.length === 0 && <Body muted>No horses added yet. Owners add their own horses to this visit.</Body>}
+        {isYardSide(me.role) && (
+          <Section title={linked.length ? `Horses to see (${linked.length})` : 'Horses to see'}>
+            <Card style={{ paddingVertical: 4 }}>
+              {linked.length === 0 && (
+                <Empty
+                  icon="heart"
+                  text={past ? 'No horses were added.' : 'None yet. Owners add their own horses, and they show here.'}
+                />
+              )}
               {linked.map((v, i) => {
                 const horse = db.horses.find((h) => h.id === v.horseId);
                 const owner = db.users.find((u) => u.id === horse?.ownerId);
@@ -242,33 +274,19 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                     key={v.id}
                     last={i === linked.length - 1}
                     title={horse?.name ?? 'Horse'}
-                    subtitle={[owner?.name, v.notes, v.done ? 'Done' : undefined, v.paymentProof ? 'Paid ✓' : undefined]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    subtitle={[owner?.name, v.notes, v.paymentProof && 'Paid ✓'].filter(Boolean).join(' · ')}
+                    left={horse && <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={40} />}
                     onPress={() => router.push({ pathname: '/visit', params: { id: v.id } })}
-                    right={
-                      me.role === 'yard' ? (
-                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, horse?.name ?? 'this horse')} />
+                    side={
+                      me.role === 'yard' && !past && horse?.ownerId !== me.id ? (
+                        <Button small variant="ghost" label="Remove" onPress={() => removeHorse(v.id, horse?.name ?? 'Horse')} />
                       ) : undefined
                     }
                   />
                 );
               })}
             </Card>
-            <Spacer h={space.lg} />
-          </>
-        )}
-
-        {me.role === 'yard' && (
-          <Row style={{ flexWrap: 'wrap' }}>
-            <Button
-              variant="secondary"
-              icon="edit-2"
-              label="Change"
-              onPress={() => router.push({ pathname: '/yard-visit', params: { id: yv.id, edit: '1' } })}
-            />
-            <Button variant="danger" icon="trash-2" label="Delete visit" onPress={deleteVisit} />
-          </Row>
+          </Section>
         )}
       </Screen>
     </>

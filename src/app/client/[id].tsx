@@ -1,16 +1,35 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 
-import { BalanceCard, HorseCard, LedgerList } from '@/components/shared';
-import { Button, Card, Empty, KeyValue, Row, Screen, Section, Spacer } from '@/components/ui';
-import { useMe, useStore } from '@/data/store';
-import { OwnerChecklist, confirmRemove } from '@/components/people';
-import { balance, emergencyLabel } from '@/data/util';
-import { space } from '@/theme';
 import { only } from '@/components/guards';
+import { MoreMenu } from '@/components/MoreMenu';
+import { OwnerChecklist, confirmRemove } from '@/components/people';
+import { BalanceCard, HorseRow, LedgerList } from '@/components/shared';
+import {
+  Card,
+  Empty,
+  Facts,
+  IconBadge,
+  IconButton,
+  ListItem,
+  PersonAvatar,
+  Row,
+  Screen,
+  Section,
+  Small,
+  Spacer,
+  Strong,
+  Tiles,
+} from '@/components/ui';
 import { on } from '@/data/features';
+import { goBack } from '@/data/nav';
+import { useMe, useStore } from '@/data/store';
+import { balance, emergencyLabel, horseNames } from '@/data/util';
+import { colors, space } from '@/theme';
 
-/** One livery client: contact details and horses for the yard owner and staff; their account and checklist for the yard owner. */
+const call = (phone: string) => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`);
+
+/** One horse owner: how to reach them and their horses, for the yard owner and staff; their account and checklist for the yard owner. */
 function Client() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
@@ -21,82 +40,127 @@ function Client() {
   if (!owner)
     return (
       <Screen>
-        <Empty text="Client not found." />
+        <Stack.Screen options={{ title: 'Horse owner' }} />
+        <Empty icon="user" text="They’re not on the yard any more." />
       </Screen>
     );
   const horses = db.horses.filter((h) => h.ownerId === owner.id);
+  const first = owner.name.split(' ')[0];
+  const kin = owner.emergency;
+  const billing = !staff && on(db, 'billing');
+  const owed = balance(db, owner.id);
 
   return (
     <>
-      <Stack.Screen options={{ title: owner.name }} />
+      <Stack.Screen
+        options={{
+          title: owner.name,
+          headerRight: staff
+            ? undefined
+            : () => (
+                <MoreMenu
+                  title={owner.name}
+                  label={`More for ${owner.name}`}
+                  items={[
+                    {
+                      icon: 'user-x',
+                      label: `Remove ${first} from the yard`,
+                      danger: true,
+                      onPress: () => confirmRemove(db, owner, mutate, goBack),
+                    },
+                  ]}
+                />
+              ),
+        }}
+      />
       <Screen>
-        <Row style={{ marginBottom: space.xl, flexWrap: 'wrap' }}>
-          {!!owner.phone && (
-            <Button
-              small
-              icon="phone"
-              label="Call"
-              onPress={() => Linking.openURL(`tel:${owner.phone.replace(/[^\d+]/g, '')}`)}
-            />
-          )}
-          {!!owner.email && (
-            <Button
-              small
-              variant="secondary"
-              icon="mail"
-              label="Email"
-              onPress={() => Linking.openURL(`mailto:${owner.email}`)}
-            />
-          )}
-          {!staff && on(db, 'messages') && (
-            <Button small icon="message-circle" label="Message" onPress={() => router.push(`/thread/${owner.id}`)} />
-          )}
-          {!staff && on(db, 'billing') && (
-            <Button
-              small
-              variant="secondary"
-              icon="file-plus"
-              label="Invoice"
-              onPress={() => router.push(`/invoice/new?ownerId=${owner.id}`)}
-            />
-          )}
+        <Row gap={space.lg} style={{ marginBottom: space.lg }}>
+          <PersonAvatar name={owner.name} size={64} />
+          <View style={{ flex: 1 }}>
+            <Strong>{owner.role === 'owner' ? 'Horse owner' : owner.role === 'staff' ? 'Yard team' : 'Yard owner'}</Strong>
+            <Small>{horseNames(db, owner.id) || 'No horses yet'}</Small>
+          </View>
         </Row>
-        <Section title="Contact">
+        <View style={{ marginBottom: 28 }}>
+          <Tiles
+            items={[
+              !staff &&
+                on(db, 'messages') && {
+                  icon: 'message-circle',
+                  label: 'Message',
+                  onPress: () => router.push(`/thread/${owner.id}`),
+                },
+              !!owner.phone && { icon: 'phone', label: 'Call', onPress: () => call(owner.phone) },
+              !!owner.email && { icon: 'mail', label: 'Email', onPress: () => Linking.openURL(`mailto:${owner.email}`) },
+              billing && {
+                icon: 'file-plus',
+                label: 'New invoice',
+                onPress: () => router.push(`/invoice/new?ownerId=${owner.id}`),
+              },
+            ]}
+          />
+        </View>
+
+        <Section title="Horses">
           <Card style={{ paddingVertical: 4 }}>
-            <KeyValue label="Mobile" value={owner.phone} />
-            <KeyValue label="Email" value={owner.email} />
-            <KeyValue label="Next of kin" value={emergencyLabel(owner.emergency, owner.emergencyContact)} last />
+            {!horses.length && <Empty icon="heart" text={`${first} hasn’t added a horse yet.`} />}
+            {horses.map((h, i) => (
+              <HorseRow key={h.id} horse={h} db={db} last={i === horses.length - 1} />
+            ))}
           </Card>
         </Section>
-        {!staff && owner.role === 'owner' && (
-          <Section title="Checklist">
+
+        <Section title="Contact">
+          <Card style={{ paddingVertical: 4 }}>
+            <Facts
+              blanks
+              rows={[
+                ['Mobile', owner.phone],
+                ['Email', owner.email],
+                ...(kin?.name ? [] : ([['Next of kin', emergencyLabel(undefined, owner.emergencyContact)]] as const)),
+              ]}
+            />
+            {!!kin?.name && (
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.oat }}>
+                <ListItem
+                  last
+                  title={kin.name}
+                  subtitle={['Next of kin', kin.relation?.toLowerCase(), kin.phone].filter(Boolean).join(' · ')}
+                  left={<IconBadge name="users" tone="rose" size={38} />}
+                  side={
+                    kin.phone ? (
+                      <IconButton
+                        name="phone"
+                        size={18}
+                        color={colors.saddle}
+                        label={`Call ${kin.name}`}
+                        onPress={() => call(kin.phone)}
+                      />
+                    ) : undefined
+                  }
+                />
+              </View>
+            )}
+          </Card>
+        </Section>
+
+        {!staff && owner.role === 'owner' && (db.yard.checklist ?? []).length > 0 && (
+          <Section title="New owner checklist">
             <Card>
               <OwnerChecklist db={db} owner={owner} meId={me.id} mutate={mutate} />
             </Card>
           </Section>
         )}
-        <Section title="Horses">
-          {horses.length ? horses.map((h) => <HorseCard key={h.id} horse={h} db={db} />) : <Empty text="No horses yet." />}
-        </Section>
-        {!staff && on(db, 'billing') && (
+        {billing && (
           <Section title="Account">
-            <BalanceCard amount={balance(db, owner.id)} label="Running tally" />
+            <BalanceCard
+              amount={owed}
+              label={`${first}’s balance`}
+              note={owed > 0.005 ? 'Still to pay' : owed < -0.005 ? 'In credit' : 'All settled'}
+            />
             <Spacer h={space.md} />
             <LedgerList db={db} ownerId={owner.id} />
           </Section>
-        )}
-        {!staff && (
-          <>
-            <Spacer h={space.lg} />
-            <Button
-              variant="danger"
-              icon="user-x"
-              label={`Remove ${owner.name.split(' ')[0]} from the yard`}
-              onPress={() =>
-                confirmRemove(db, owner, mutate, () => (router.canGoBack() ? router.back() : router.replace('/yard/yard')))
-              }
-            />
-          </>
         )}
       </Screen>
     </>

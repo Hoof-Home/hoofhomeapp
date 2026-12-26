@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 
-import { Button, Field, Screen, Toggle } from '@/components/ui';
-import { useStore } from '@/data/store';
-import { goBack } from '@/data/nav';
-import { today, uid } from '@/data/util';
 import { only } from '@/components/guards';
+import { toast } from '@/components/Toast';
+import { Button, Field, Screen, Toggle } from '@/components/ui';
+import { goBack } from '@/data/nav';
+import { useStore } from '@/data/store';
+import { today, uid } from '@/data/util';
 
 /** Post an update to the yard noticeboard, or edit one (?id=). It shows on the noticeboard page and in the ticker on everyone's Today. */
 function Notice() {
@@ -30,16 +31,22 @@ function Notice() {
       }
     });
     goBack();
+    toast(existing ? 'Saved' : 'On the noticeboard');
   };
 
   return (
     <>
-      <Stack.Screen options={{ title: existing ? 'Edit notice' : 'Yard update' }} />
-      <Screen>
-        <Field label="Headline" value={title} onChangeText={setTitle} placeholder="e.g. Winter turnout" />
-        <Field label="Details" multiline value={body} onChangeText={setBody} />
-        <Toggle label="Pin to the top" value={pinned} onChange={setPinned} />
-        <Button label={existing ? 'Save changes' : 'Post update'} onPress={save} disabled={!title.trim()} />
+      <Stack.Screen options={{ title: existing ? 'Change notice' : 'Post a notice' }} />
+      <Screen footer={<Button label={existing ? 'Save changes' : 'Post it'} onPress={save} disabled={!title.trim()} />}>
+        <Field
+          label="Headline"
+          value={title}
+          onChangeText={setTitle}
+          placeholder="e.g. Winter turnout starts Monday"
+          autoFocus={!existing}
+        />
+        <Field label="Details" optional multiline value={body} onChangeText={setBody} placeholder="What everyone needs to know" />
+        <Toggle label="Pin to the top" value={pinned} onChange={setPinned} hint="Stays above the others until you unpin it." />
       </Screen>
     </>
   );

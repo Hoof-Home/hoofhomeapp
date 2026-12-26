@@ -14,6 +14,9 @@ import { Button, Card, Columns, Field, Row, Section, Select, Small, Toggle, conf
 
 const NEW_CATEGORY = 'New category…';
 
+/** 520 as "520", 52.5 as "52.50". */
+const inPounds = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
 /** A price you can type straight into. Saves as you type. */
 export function PriceInput({
   value,
@@ -24,11 +27,11 @@ export function PriceInput({
   onChange: (n: number) => void;
   label?: string;
 }) {
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState(() => inPounds(value));
   const [focused, setFocused] = useState(false);
   // Follow changes made elsewhere (e.g. a lesson price worked out from the 30-minute one), but not while typing.
   useEffect(() => {
-    if (!focused && Number(text) !== value) setText(String(value));
+    if (!focused) setText(inPounds(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, focused]);
   return (
@@ -134,7 +137,7 @@ export function LessonPrice() {
           <PriceRow
             key={m}
             title={`${m} minutes`}
-            sub={m !== 30 && db.yard.lessonPrices?.[m] === undefined ? 'Worked out from the 30-minute price' : undefined}
+            sub={m !== 30 && db.yard.lessonPrices?.[m] === undefined ? 'From the 30-minute price' : undefined}
             price={lessonCost(db.yard, m)}
             onPrice={(n) =>
               mutate((d) => {
