@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 import { Button, Empty, HorseAvatar, ListItem, SearchBox, Select, Small, matches } from '@/components/ui';
 import { useStore } from '@/data/store';
-import type { DB } from '@/data/types';
+import type { DB, Horse } from '@/data/types';
 import { barnsOf, horseBarn } from '@/data/util';
 import { colors, fonts } from '@/theme';
 
@@ -30,22 +30,16 @@ function place(d: DB, horseId: string, stableId: string | undefined, barn: strin
  * swaps the two horses over.
  */
 export function MoveHorse({ horseId, onClose }: { horseId?: string; onClose: () => void }) {
-  const { db, mutate } = useStore();
+  const { db } = useStore();
   const horse = db.horses.find((h) => h.id === horseId);
-  const [barn, setBarn] = useState<string | undefined>();
-  const [stableId, setStableId] = useState<string | undefined>();
-  const [paddockId, setPaddockId] = useState<string | undefined>();
+  return horse ? <MoveForm key={horse.id} horse={horse} onClose={onClose} /> : null;
+}
 
-  useEffect(() => {
-    if (!horse) return;
-    setBarn(horseBarn(db, horse));
-    setStableId(horse.stableId);
-    setPaddockId(horse.paddockId);
-    // Only when a different horse is opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [horseId]);
-
-  if (!horse) return null;
+function MoveForm({ horse, onClose }: { horse: Horse; onClose: () => void }) {
+  const { db, mutate } = useStore();
+  const [barn, setBarn] = useState(horseBarn(db, horse));
+  const [stableId, setStableId] = useState(horse.stableId);
+  const [paddockId, setPaddockId] = useState(horse.paddockId);
 
   const stables = db.stables.filter((s) => !barn || s.block === barn);
   const occupant = (id: string) => db.horses.find((h) => h.id !== horse.id && h.stableId === id);

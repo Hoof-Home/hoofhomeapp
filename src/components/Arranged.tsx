@@ -168,7 +168,8 @@ export function SectionsScreen({
   const places = useRef<Record<string, number>>({});
   const chipPlaces = useRef<Record<string, number>>({});
   const top = useRef(0); // where the sections start
-  const going = useRef(0); // until when to leave the bar alone, while it scrolls to a section that was tapped
+  // Set while it scrolls to a section that was tapped, to leave the bar alone until it gets there.
+  const going = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [at, setAt] = useState<string | undefined>();
   const body = <Arranged screen={screen} sections={sections} canArrange={canArrange} />;
   if (wide)
@@ -186,12 +187,13 @@ export function SectionsScreen({
     chips.current?.scrollTo({ x: Math.max(0, (chipPlaces.current[key] ?? 0) - 40), animated: true });
   };
   const goTo = (key: string) => {
-    going.current = Date.now() + 700;
+    clearTimeout(going.current);
+    going.current = setTimeout(() => (going.current = undefined), 700);
     mark(key);
     scroller.current?.scrollTo({ y: top.current + (places.current[key] ?? 0) - BAR - 8, animated: true });
   };
   const onScroll = (y: number) => {
-    if (Date.now() < going.current) return;
+    if (going.current) return;
     const line = y - top.current + BAR + 40;
     let now = shown[0]?.key;
     for (const s of shown) if ((places.current[s.key] ?? Infinity) <= line) now = s.key;

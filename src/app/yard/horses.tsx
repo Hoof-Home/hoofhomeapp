@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 import { Tip } from '@/components/help';
 import { HorseRow } from '@/components/shared';
@@ -22,9 +22,11 @@ export default function AllHorses() {
   const { filter: asked, at } = useLocalSearchParams<{ filter?: string; at?: string }>();
   const [filter, setFilter] = useState<string>(asked === 'vet' ? VET : ALL);
   // The tab stays mounted, so opening it again from the Vet care box has to reset the filter.
-  useEffect(() => {
+  const [opened, setOpened] = useState(at);
+  if (opened !== at) {
+    setOpened(at);
     if (asked === 'vet') setFilter(VET);
-  }, [asked, at]);
+  }
 
   const ownerName = (id: string) => db.users.find((u) => u.id === id)?.name ?? '';
   const inFilter = (key: string) =>

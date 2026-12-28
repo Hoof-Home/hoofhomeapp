@@ -62,11 +62,6 @@ export function SignalBar() {
   const { signal, syncProblem, clearSyncProblem, tryAgain } = useStore();
   const [trying, setTrying] = useState(false);
   const waited = useRef(false);
-  const lost = signal?.state === 'lost';
-
-  useEffect(() => {
-    if (!lost) setTrying(false);
-  }, [lost]);
 
   useEffect(() => {
     if (!signal) return;

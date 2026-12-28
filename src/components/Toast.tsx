@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
 import { useStore } from '@/data/store';
@@ -31,7 +31,7 @@ export function toast(text: string, opts: { undo?: () => void; icon?: ToastMessa
 /** Mount once, over the pages: it sits just above the bottom bar. */
 export function ToastHost() {
   const [t, setT] = useState<ToastMessage | undefined>();
-  const slide = useRef(new Animated.Value(0)).current;
+  const [slide] = useState(() => new Animated.Value(0));
   const lost = useStore().signal?.state === 'lost';
   const text = t && (lost ? later(t.text) : t.text);
 

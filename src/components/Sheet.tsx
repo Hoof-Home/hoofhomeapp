@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -44,7 +44,7 @@ export function Sheet({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const phone = width < 640;
-  const slide = useRef(new Animated.Value(0)).current;
+  const [slide] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!visible) return;

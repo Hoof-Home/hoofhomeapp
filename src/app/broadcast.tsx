@@ -67,7 +67,16 @@ function Broadcast() {
   return (
     <>
       <Stack.Screen options={{ title: 'Message everyone' }} />
-      <Screen footer={<Button icon="send" label={`Send to ${people(to.length)}`} onPress={send} disabled={!canSend} />}>
+      <Screen
+        footer={
+          <Button
+            icon="send"
+            label={to.length ? `Send to ${people(to.length)}` : 'Choose who to send it to'}
+            onPress={send}
+            disabled={!canSend}
+          />
+        }
+      >
         <Chips
           label="Who to?"
           options={[EVERYONE, ...(barns.length > 1 ? barns : []), ...(owners.length > 1 ? [CHOOSE] : [])]}

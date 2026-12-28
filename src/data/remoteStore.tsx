@@ -352,7 +352,14 @@ function connect(update: (patch: Partial<View>) => void) {
       window.addEventListener('online', tryAgain);
       window.addEventListener('offline', lost);
     }
+    // Makes way for a new connection, if the app has to be put back together after something went wrong: Supabase won't
+    // follow the same yard twice. Changes still to be sent are kept on the device, so the new one picks them up.
     return () => {
+      visit++;
+      entering = undefined;
+      clearTimeout(keeping);
+      keeper.close();
+      attach(undefined);
       sub.subscription.unsubscribe();
       app.remove();
       if (web) {

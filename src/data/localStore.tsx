@@ -171,12 +171,12 @@ const emailTaken = (world: World, email: string) =>
 export function useLocalStore(keep = true): BaseStore {
   const [world, setWorld] = useState<World>(() => seedWorld());
   const [session, setSession] = useState<Session | undefined>();
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!keep);
   const loaded = useRef(false);
 
   useEffect(() => {
     // Nothing is read from the device, and `loaded` stays false so nothing is saved to it either.
-    if (!keep) return setReady(true);
+    if (!keep) return;
     (async () => {
       let w: World | undefined;
       try {

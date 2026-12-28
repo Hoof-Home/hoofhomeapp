@@ -1604,10 +1604,12 @@ export function MonthCalendar({
     return { y: d.getFullYear(), m: d.getMonth() };
   });
   // Follow the chosen day when it's changed some other way (the week jumps, say).
-  React.useEffect(() => {
+  const [followed, setFollowed] = React.useState(selected);
+  if (followed !== selected) {
     const d = parseDate(selected || today());
+    setFollowed(selected);
     setCursor({ y: d.getFullYear(), m: d.getMonth() });
-  }, [selected]);
+  }
   const cells = React.useMemo(() => {
     const first = new Date(cursor.y, cursor.m, 1);
     const offset = (first.getDay() + 6) % 7; // Monday first

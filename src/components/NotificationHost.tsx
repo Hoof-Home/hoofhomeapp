@@ -67,10 +67,14 @@ export function NotificationHost() {
   const push = native && !tour.on;
   const [banner, setBanner] = useState<AppNotification | undefined>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The latest of each, for the work below that happens later on. This comes first, so it's up to date by then.
+  const at = usePathname();
+  const path = useRef(at);
   const dbRef = useRef(db);
-  dbRef.current = db;
-  const path = useRef('');
-  path.current = usePathname();
+  useEffect(() => {
+    path.current = at;
+    dbRef.current = db;
+  }, [at, db]);
 
   // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
   // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
