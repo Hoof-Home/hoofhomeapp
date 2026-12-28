@@ -19,7 +19,7 @@ import { formatDate, relativeDay, toISODate } from '@/data/util';
 import { colors, fonts, radius, shadow, space } from '@/theme';
 
 import { type Press, eased, noOutline, pressedStyle } from './press';
-import { Empty, HorseAvatar, Icon, Pill, Row, Small, useColumn } from './ui';
+import { Empty, Fixed, HorseAvatar, Icon, Pill, Row, Small, useColumn } from './ui';
 import { useWide } from './useWide';
 
 /** One conversation between the yard and a horse owner. */
@@ -305,7 +305,7 @@ function ChatView({
           })}
         </View>
       </ScrollView>
-      <View
+      <Fixed
         style={{
           paddingHorizontal: wide ? side : space.md,
           paddingVertical: 10,
@@ -372,7 +372,7 @@ function ChatView({
             <Icon name="arrow-up" size={21} color={ready ? colors.cream : colors.muted} />
           </Pressable>
         </View>
-      </View>
+      </Fixed>
     </KeyboardAvoidingView>
   );
 }

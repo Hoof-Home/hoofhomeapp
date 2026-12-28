@@ -5,6 +5,8 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } 
 import { useStore } from '@/data/store';
 import { colors, fonts, shadow, space } from '@/theme';
 
+import { useTakenUp } from './keepClear';
+
 type ToastMessage = { id: number; text: string; undo?: () => void; icon?: React.ComponentProps<typeof Feather>['name'] };
 
 let show: ((t: ToastMessage) => void) | undefined;
@@ -28,8 +30,9 @@ export function toast(text: string, opts: { undo?: () => void; icon?: ToastMessa
   show?.({ id: ++count, text, ...opts });
 }
 
-/** Mount once, over the pages: it sits just above the bottom bar. */
+/** Mount once, over the pages: it sits just above the bottom bar, and above a button fixed to the bottom of the page. */
 export function ToastHost() {
+  const takenUp = useTakenUp();
   const [t, setT] = useState<ToastMessage | undefined>();
   const [slide] = useState(() => new Animated.Value(0));
   const lost = useStore().signal?.state === 'lost';
@@ -69,7 +72,7 @@ export function ToastHost() {
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: space.lg,
+        bottom: takenUp + space.lg,
         alignItems: 'center',
         paddingHorizontal: space.lg,
         zIndex: 50,

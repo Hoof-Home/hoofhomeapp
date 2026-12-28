@@ -23,6 +23,7 @@ import { addDays, formatDate, MONTHS_LONG, parseDate, relativeDay, toISODate, to
 import { coatColour, colors, fonts, lining, radius, shadow, space, tabular } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
 
+import { useKeepClear } from './keepClear';
 import { type Press, eased, noOutline, pressedStyle } from './press';
 import { Sheet } from './Sheet';
 import { useRoomy, useWide } from './useWide';
@@ -105,12 +106,22 @@ export function Screen({
           </View>
         )}
         {footer && (
-          <View style={[styles.footer, { paddingHorizontal: side }]}>
+          <Fixed style={[styles.footer, { paddingHorizontal: side }]}>
             <View style={column}>{footer}</View>
-          </View>
+          </Fixed>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** The bottom of a page that stays put. Short messages keep clear of it. */
+export function Fixed({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const onLayout = useKeepClear();
+  return (
+    <View onLayout={onLayout} style={style}>
+      {children}
+    </View>
   );
 }
 
