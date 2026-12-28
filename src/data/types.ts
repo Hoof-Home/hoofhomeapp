@@ -41,6 +41,7 @@ export type AutoInvoice = {
   send: boolean; // false: saved as drafts for the yard owner to check and send
   extras: boolean; // include requested services and lessons not yet billed
   lastRun?: string; // YYYY-MM, the last month it made invoices
+  run?: string; // which run that was, so two devices noticing the day at once don't both do it
   startFrom?: string; // YYYY-MM, the first month it may run (set when it's switched on or the day changes)
 };
 

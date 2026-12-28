@@ -1,5 +1,5 @@
 import type { DB } from './types';
-import { uid } from './util';
+import { fixedId, uid } from './util';
 
 /**
  * Posts into a horse owner's own chat with the yard, starting the chat if they've never used it. `broadcast` marks one
@@ -11,7 +11,8 @@ export function postTo(d: DB, ownerId: string, fromId: string, body: string, bro
   const now = new Date().toISOString();
   let t = d.threads.find((x) => x.ownerId === ownerId);
   if (!t) {
-    t = { id: uid('th'), ownerId, messages: [], lastReadByOwner: '', lastReadByYard: '' };
+    // If both sides start it at the same moment, it's still the same chat.
+    t = { id: fixedId('th', ownerId), ownerId, messages: [], lastReadByOwner: '', lastReadByYard: '' };
     d.threads.push(t);
   }
   t.messages.push({ id: uid('m'), fromId, body, at: now, ...(broadcast ? { broadcast } : {}) });

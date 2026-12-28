@@ -433,6 +433,7 @@ export function autoInvoices(d: DB, now = today()): boolean {
   const issued = `${month}-${String(a.day).padStart(2, '0')}`;
   const r = runInvoices(d, { month, issued, due: addDays(issued, a.dueDays), send: a.send, extras: a.extras });
   a.lastRun = month;
+  a.run = uid('run');
   for (const u of d.users.filter((x) => x.role === 'yard')) {
     d.notifications.push({
       id: uid('n'),

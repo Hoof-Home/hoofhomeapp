@@ -113,6 +113,14 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * An id that comes out the same whichever device works it out, for things two devices might each make at the same
+ * moment: a reminder, or a chat that both sides start. Then there's one of it, not two.
+ */
+export function fixedId(prefix: string, key: string): string {
+  return `${prefix}_${key.replace(/[^A-Za-z0-9-]+/g, '_')}`;
+}
+
 function pad(n: number) {
   return n < 10 ? `0${n}` : `${n}`;
 }

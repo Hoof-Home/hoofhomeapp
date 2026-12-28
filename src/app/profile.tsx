@@ -39,7 +39,8 @@ const ROLE_LABEL: Record<Role, string> = { yard: 'Yard owner', staff: 'Yard team
 
 /** Settings for the person signed in, from the cog on every page: their details, their yards and their account. */
 export default function Profile() {
-  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, deleteAccount, backend, tour, account } = useStore();
+  const { db, mutate, signOut, resetDemo, myYards, switchYard, leaveYard, deleteAccount, backend, tour, account, settle } =
+    useStore();
   const me = useMe();
   const [sheet, setSheet] = useState<'password' | 'delete' | 'switch' | undefined>();
   // Only the people who run Hoof & Home see the Admin button; the server decides who they are.
@@ -65,9 +66,20 @@ export default function Profile() {
       u.emergencyContact = undefined;
     });
 
-  const logOut = () => {
-    signOut();
-    router.replace('/');
+  const logOut = async () => {
+    const go = () => {
+      signOut();
+      router.replace('/');
+    };
+    const unsaved = await settle();
+    if (!unsaved) return go();
+    confirm(
+      unsaved === 1
+        ? 'There’s no signal, so the last change you made hasn’t been saved yet. If you log out now, it will be lost.'
+        : `There’s no signal, so the last ${unsaved} changes you made haven’t been saved yet. If you log out now, they’ll be lost.`,
+      go,
+      'Log out anyway',
+    );
   };
   const leave = () => {
     const horses = db.horses.filter((h) => h.ownerId === me.id).map((h) => h.name);
@@ -80,7 +92,8 @@ export default function Profile() {
         .filter(Boolean)
         .join(' '),
       async () => {
-        const next = await leaveYard();
+        const { problem, next } = await leaveYard();
+        if (problem) return toast(problem, { icon: 'alert-circle' });
         router.replace(next ? homeFor(next.role) : '/join');
       },
       'Leave yard',

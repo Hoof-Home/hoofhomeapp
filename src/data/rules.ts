@@ -1,9 +1,9 @@
 import { autoInvoices } from './billing';
 import { gapsText, setupGaps } from './setup';
 import { on } from './features';
-import { daysUntil, vaccineReminders } from './notify';
-import type { AppNotification, DB, Role } from './types';
-import { addDays, formatDate, invoiceOutstanding, money, today, uid } from './util';
+import { daysUntil, remind, vaccineReminders } from './notify';
+import type { DB, Role } from './types';
+import { addDays, formatDate, invoiceOutstanding, money, today } from './util';
 
 /**
  * Rules that run by the calendar: polite reminders for overdue invoices, farrier visits for horse
@@ -13,13 +13,6 @@ import { addDays, formatDate, invoiceOutstanding, money, today, uid } from './ut
  * may change there: the yard owner's runs everything, a horse owner's runs the rules about their own horses, and
  * staff run none.
  */
-
-type New = Omit<AppNotification, 'id' | 'at' | 'read' | 'delivered'>;
-function add(d: DB, n: New): boolean {
-  if (d.notifications.some((x) => x.key === n.key)) return false;
-  d.notifications.push({ ...n, id: uid('n'), at: new Date().toISOString(), read: false, delivered: false });
-  return true;
-}
 
 /** Overdue invoices: a gentle note the day after the due date, then once a week while anything is left to pay. */
 export function invoiceReminders(d: DB, now = today()): boolean {
@@ -33,7 +26,7 @@ export function invoiceReminders(d: DB, now = today()): boolean {
     const week = Math.floor((late - 1) / 7);
     const first = week === 0;
     added =
-      add(d, {
+      remind(d, {
         userId: inv.ownerId,
         kind: 'payment',
         key: `inv-due:${inv.id}:${inv.due}:${week}`,
@@ -60,7 +53,7 @@ export function farrierNotices(d: DB, now = today()): boolean {
     const pay = 'You pay the farrier direct. Once you have, upload a screenshot so the yard can see.';
     if (!moved)
       added =
-        add(d, {
+        remind(d, {
           userId: horse.ownerId,
           kind: 'farrier',
           key: `farrier:${v.id}:${v.date}`,
@@ -70,7 +63,7 @@ export function farrierNotices(d: DB, now = today()): boolean {
         }) || added;
     if (daysUntil(v.date, now) <= 1)
       added =
-        add(d, {
+        remind(d, {
           userId: horse.ownerId,
           kind: 'farrier',
           key: `farrier-soon:${v.id}:${v.date}`,
@@ -107,7 +100,7 @@ export function setupReminders(d: DB, now = today()): boolean {
     const n = gaps.reduce((s, g) => s + g.missing.length, 0);
     const horse = gaps.find((g) => g.horseId)?.label;
     changed =
-      add(d, {
+      remind(d, {
         userId: u.id,
         kind: 'setup',
         key: `setup:${u.id}:${now}`,

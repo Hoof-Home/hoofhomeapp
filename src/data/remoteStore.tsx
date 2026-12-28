@@ -1,17 +1,35 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { User as AuthUser } from '@supabase/supabase-js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Linking from 'expo-linking';
+import type { RealtimeChannel, User as AuthUser } from '@supabase/supabase-js';
+import { useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { supabase } from '@/lib/supabase';
+import { signalBack } from '@/lib/supabase';
 import { passwordProblem } from './auth';
 import { setUploader } from './images';
+import { GOOD_SIGNAL, NoSignal, type Signal, makeKeeper } from './keeper';
+import { forgetLastSeen, forgetUnsent, keepLastSeen, keepUnsent, readLastSeen, readUnsent } from './lastSeen';
 import { forgetPictureLinks } from './pictureLinks';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE } from './plan';
+import {
+  type Membership,
+  type Seen,
+  accountOf,
+  claimInvites,
+  confirmedUrl,
+  loadYard,
+  isLater,
+  makeYard,
+  say,
+  sb,
+  sendChange,
+  signedIn,
+  syncProfile,
+  untimed,
+  why,
+  yardsOf,
+} from './server';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { signUpProblem } from './storeTypes';
-import { type Changes, type Positions, type Row, KINDS, diff, fromRows, isEmpty, settingsOf, toRows } from './sync';
 import type { Account, DB, Role } from './types';
 import { blankYard, normalizeCode, removeFromYard } from './yards';
 
@@ -19,16 +37,32 @@ import { blankYard, normalizeCode, removeFromYard } from './yards';
  * The app's data on the Hoof & Home server (Supabase). It works like the demo store, so screens don't need to know
  * which one they have: `db` is the yard the person is signed in to, and `mutate` changes it.
  *
- * A change shows straight away, then goes to the server as just the rows it touched (see sync.ts). The server checks
- * every change against the person's role (supabase/migrations); one it refuses, or one that can't be sent, is
- * undone by reloading the yard. When anyone else changes the yard, the server says so and the yard reloads.
+ * - The app opens on what it showed last time (lastSeen.ts) and catches up with the server behind it.
+ * - A change shows straight away, then goes to the server as just the rows it touched, or waits for signal (keeper.ts).
+ *   The server checks every change against the person's role (server.ts); one it refuses is taken back.
+ * - When anyone else changes the yard, the server says so and the yard loads again.
  */
 
 const YARD_KEY = 'hoofandhome:server-yard'; // the yard the person was last in, on this device
-const PAGE = 1000; // the server's most rows per request
+const TRY_AFTER = [3, 6, 12, 20, 30]; // seconds between tries to open the app with no signal and nothing to show
+const SETTLE = 5; // seconds to let the last changes go before doing something that would drop them
 
-type Membership = { id: string; name: string; role: Role };
 type Pending = { code: string } | { yardName: string } | null;
+
+/** Everything the screens can see. */
+type View = {
+  /** There's something to show: the person's yard, or the welcome page if nobody's signed in. */
+  ready: boolean;
+  /** Signed in, but the server can't be reached and there's nothing kept on the device. */
+  stuck: boolean;
+  account?: Account;
+  yards: Membership[];
+  db?: DB;
+  signal: Signal;
+  problem?: string;
+};
+
+const NOBODY: View = { ready: true, stuck: false, yards: [], signal: GOOD_SIGNAL };
 
 /** Stands in for the yard until one has loaded (screens always get a yard object). */
 const EMPTY: DB = (() => {
@@ -38,363 +72,307 @@ const EMPTY: DB = (() => {
   return d;
 })();
 
-const sb = () => {
-  if (!supabase) throw new Error('No server configured');
-  return supabase;
-};
+const web = Platform.OS === 'web' && typeof window !== 'undefined';
 
-/** Makes the server's messages friendlier. */
-function say(message: string | undefined): string {
-  const m = message ?? '';
-  if (/invalid login credentials/i.test(m)) return 'That email and password don’t match. Check them, or reset your password.';
-  if (/email not confirmed/i.test(m)) return 'Confirm your email address first: open the link we emailed you, then log in.';
-  if (/already registered|already been registered/i.test(m))
-    return 'There is already an account with that email. Log in instead.';
-  if (/token has expired|otp.*(invalid|expired)|invalid.*otp/i.test(m))
-    return 'That code isn’t right or has run out. Ask for a new one.';
-  if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
-  if (/failed to fetch|network/i.test(m)) return 'Can’t reach Hoof & Home. Check your signal and try again.';
-  return m || 'Something went wrong. Please try again.';
-}
+/** The connection to the server. `update` tells the screens when something they show has changed. */
+function connect(update: (patch: Partial<View>) => void) {
+  let account: Account | undefined;
+  let yards: Membership[] = [];
+  let seen: Seen = new Map();
+  let visit = 0; // goes up when someone signs out, so anything still on its way for them is dropped
+  let entering: { id: string; done: Promise<Role | undefined> } | undefined;
+  let wake: (() => void) | undefined; // stops waiting and tries to open the app again now
 
-function accountOf(user: AuthUser): Account {
-  const meta = (user.user_metadata ?? {}) as { name?: string; phone?: string };
-  const email = user.email ?? '';
-  return { id: user.id, name: meta.name || email.split('@')[0], email, phone: meta.phone ?? '' };
-}
+  const me = () => yards.find((y) => y.id === keeper.yard())?.role;
 
-async function fetchMemberships(userId: string): Promise<Membership[]> {
-  const { data, error } = await sb()
-    .from('memberships')
-    .select('yard_id, role, created_at')
-    .eq('user_id', userId)
-    .order('created_at');
-  if (error) throw new Error(error.message);
-  if (!data.length) return [];
-  const { data: yards, error: e2 } = await sb()
-    .from('yards')
-    .select('id, name:settings->>name')
-    .in(
-      'id',
-      data.map((m) => m.yard_id),
-    );
-  if (e2) throw new Error(e2.message);
-  const names = new Map((yards as { id: string; name: string | null }[]).map((y) => [y.id, y.name ?? 'Your yard']));
-  return data
-    .filter((m) => names.has(m.yard_id))
-    .map((m) => ({ id: m.yard_id, name: names.get(m.yard_id)!, role: m.role as Role }));
-}
+  /* ---------- The yard on the screen ---------- */
 
-async function fetchYard(yardId: string): Promise<{ db: DB; positions: Positions }> {
-  const rows: Row[] = [];
-  const page = async (from: number): Promise<void> => {
-    const { data, error } = await sb()
-      .from('records')
-      .select('kind, id, data, pos')
-      .eq('yard_id', yardId)
-      .order('kind')
-      .order('id')
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...(data as Row[]));
-    if (data.length === PAGE) await page(from + PAGE);
-  };
-  const [yard, codes] = await Promise.all([
-    sb().from('yards').select('id, settings, former').eq('id', yardId).single(),
-    sb().from('yard_codes').select('code, staff_code, referral_code').eq('yard_id', yardId).maybeSingle(),
-    page(0),
-  ]);
-  if (yard.error) throw new Error(yard.error.message);
-  return fromRows(yard.data, codes.data ?? null, rows);
-}
-
-/** Sends a change to the server: added and changed rows first (people first, a horse before its visits), then the
- * yard's settings, then removals (people last). Returns a problem, if the server refused any of it. */
-async function send(yardId: string, c: Changes): Promise<string | undefined> {
-  const kinds = [...KINDS.flatMap((k) => [k, `private_${k}`])];
-  for (const kind of kinds) {
-    const rows = c.upserts.filter((r) => r.kind === kind);
-    if (!rows.length) continue;
-    // Updates rows that are there and adds new ones (see supabase/migrations/20261217000000_save_records.sql).
-    const { error } = await sb().rpc('save_records', {
-      p_yard: yardId,
-      p_rows: rows.map((r) => ({ kind: r.kind, id: r.id, data: r.data, pos: r.pos ?? null })),
-    });
-    if (error) return error.message;
-  }
-  if (c.settings) {
-    const { error } = await sb().from('yards').update({ settings: c.settings }).eq('id', yardId);
-    if (error) return error.message;
-  }
-  const order = [...new Set(c.deletes.map((d) => d.kind))];
-  for (const kind of order) {
-    const ids = c.deletes.filter((d) => d.kind === kind).map((d) => d.id);
-    const { error } = await sb().from('records').delete().eq('yard_id', yardId).eq('kind', kind).in('id', ids);
-    if (error) return error.message;
-  }
-  return undefined;
-}
-
-/** Sets up a new yard on the server for this person, who becomes its yard owner. Returns its id. */
-async function makeYard(owner: Account, name: string): Promise<string> {
-  const y = blankYard({ yards: [], accounts: [] }, name, owner);
-  const { error } = await sb().rpc('create_yard', {
-    p_id: y.yard.id,
-    p_settings: settingsOf(y.yard),
-    p_codes: { code: y.yard.code, staffCode: y.yard.staffCode, referralCode: y.yard.referralCode },
-    p_records: toRows(y),
-  });
-  if (error) throw new Error(error.message);
-  return y.yard.id;
-}
-
-/**
- * Where the confirm-your-email link comes back to: the log-in page of this app (the web page it's open on, or the
- * phone app). Supabase only uses it if it's in Authentication → URL Configuration → Redirect URLs; otherwise it
- * falls back to the Site URL there.
- */
-function confirmedUrl(): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined')
-    return `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}/login?confirmed=1`;
-  return Linking.createURL('/login', { queryParams: { confirmed: '1' } });
-}
-
-export function useRemoteStore(): BaseStore {
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [started, setStarted] = useState(false); // the saved sign-in (if any) has been restored and loaded
-  const [bootedFor, setBootedFor] = useState<string | undefined>(); // the account whose yards have loaded
-  const [memberships, setMemberships] = useState<Membership[]>([]);
-  const [yardId, setYardId] = useState<string | undefined>();
-  const [db, setDb] = useState<DB | undefined>();
-  const [syncProblem, setSyncProblem] = useState<string | undefined>();
-
-  const dbRef = useRef<DB | undefined>(undefined);
-  const yardRef = useRef<string | undefined>(undefined);
-  const positions = useRef<Positions>(new Map());
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const pendingWrites = useRef(0);
-  const staleWhileWriting = useRef(false);
-  const booting = useRef<{ id: string; done: Promise<Role | undefined> } | undefined>(undefined);
-
-  const show = useCallback((id: string | undefined, next: DB | undefined, pos?: Positions) => {
-    yardRef.current = id;
-    dbRef.current = next;
-    if (pos) positions.current = pos;
-    setYardId(id);
-    setDb(next);
-  }, []);
-
-  /** Loads a yard from the server and shows it. */
-  const openYard = useCallback(
-    async (id: string | undefined) => {
-      if (!id) return show(undefined, undefined, new Map());
-      const y = await fetchYard(id);
-      show(id, y.db, y.positions);
-      AsyncStorage.setItem(YARD_KEY, id).catch(() => {});
+  const keeper = makeKeeper({
+    load: async (yardId) => {
+      await signedIn();
+      const y = await loadYard(yardId);
+      if (keeper.yard() === yardId) seen = y.seen;
+      return y;
     },
-    [show],
-  );
+    send: async (yardId, rows, change) => {
+      const user = await signedIn();
+      for (const r of rows.upserts) if (untimed(r.kind)) sent.set(`${r.kind}:${r.id}`, Date.now());
+      const no = await sendChange(yardId, rows, seen, me());
+      if (!no) void syncProfile(change, user.id).catch(() => {});
+      return no && say(no);
+    },
+    check: async (yardId) => {
+      const user = await signedIn();
+      const now = await yardsOf(user.id);
+      yards = now;
+      update({ yards });
+      if (now.some((m) => m.id === yardId)) return;
+      // Taken out of it by the yard owner, or it has closed: go to another one, if they have one.
+      const name = keeper.db()?.yard.name;
+      void forgetLastSeen();
+      await openYard(now[0]?.id);
+      update({ problem: `You’re no longer in ${name}. If you weren’t expecting that, ask the yard.` });
+    },
+    show: (db) => {
+      update({ db });
+      keepSoon();
+    },
+    signal: (signal) => update({ signal }),
+    keep: (unsent) => void (account && keepUnsent(account.id, unsent)),
+    refused: (no) => update({ problem: `Your last change couldn’t be saved. ${no}` }),
+  });
 
-  /** Reloads the current yard (after someone else changed it, or a change of ours was refused). */
-  const refresh = useCallback(async () => {
-    const id = yardRef.current;
-    if (!id) return;
-    if (pendingWrites.current > 0) {
-      staleWhileWriting.current = true;
+  /** Keeps what's showing on the device, a moment after it settles. */
+  let keeping: ReturnType<typeof setTimeout> | undefined;
+  const keepNow = () => {
+    clearTimeout(keeping);
+    keeping = undefined;
+    const [db, at] = [keeper.db(), keeper.heard()];
+    if (account && db && at) void keepLastSeen({ account, yards, db, at });
+  };
+  const keepSoon = () => {
+    keeping ??= setTimeout(keepNow, 1500);
+  };
+
+  async function openYard(id: string | undefined): Promise<void> {
+    if (!id) {
+      keeper.close();
+      attach(undefined);
+      update({ db: undefined });
       return;
     }
-    try {
-      const y = await fetchYard(id);
-      if (yardRef.current === id && pendingWrites.current === 0) show(id, y.db, y.positions);
-    } catch {
-      // No longer in this yard (removed by the yard owner, or the yard was closed): go to another one, if any.
-      const uid = (await sb().auth.getUser()).data.user?.id;
-      if (!uid) return;
-      const ms = await fetchMemberships(uid).catch(() => undefined);
-      if (!ms) return;
-      setMemberships(ms);
-      if (!ms.some((m) => m.id === id)) await openYard(ms[0]?.id).catch(() => show(undefined, undefined));
+    const mine = visit;
+    const y = await loadYard(id);
+    const unsent = account ? (await readUnsent(account.id)).filter((u) => u.yard === id) : [];
+    if (mine !== visit) return;
+    seen = y.seen;
+    keeper.open(id, y, unsent);
+    attach(id);
+    AsyncStorage.setItem(YARD_KEY, id).catch(() => {});
+  }
+
+  /* ---------- Hearing about changes from everyone else ---------- */
+
+  let channel: RealtimeChannel | undefined;
+  let hearing: ReturnType<typeof setTimeout> | undefined;
+
+  /** Rows we've heard have changed, and when: `kind:id` to the server's time, or nothing if it was taken away. */
+  const news = new Map<string, string | undefined>();
+  /** Rows we've just sent that the server doesn't give us a time for (see sendChange), so we know them when we hear them. */
+  const sent = new Map<string, number>();
+
+  /**
+   * The server tells everyone about each change, including whoever made it. Ours are here already, so only something new
+   * is worth loading the yard again for.
+   */
+  const listen = () => {
+    clearTimeout(hearing);
+    hearing = setTimeout(() => {
+      // Ours may not have come back yet to say when they were saved.
+      if (keeper.busy()) return listen();
+      const fresh = [...news].some(([key, at]) => (at ? isLater(at, seen.get(key)) : seen.has(key)));
+      news.clear();
+      if (fresh) void keeper.refresh();
+    }, 400);
+  };
+
+  /** Follows a yard: its changes, and where its photos go. */
+  function attach(id: string | undefined) {
+    if (channel) void sb().removeChannel(channel);
+    channel = undefined;
+    clearTimeout(hearing);
+    news.clear();
+    sent.clear();
+    if (!id) return setUploader(undefined);
+
+    let missed = false;
+    type Heard = { yard_id?: string; kind?: string; id?: string; updated_at?: string; updated_by?: string };
+    const heard = (p: { table: string; eventType: string; new: Heard; old: Heard }) => {
+      const row = { ...p.old, ...p.new };
+      if (row.yard_id && row.yard_id !== id) return;
+      const key = p.table === 'yards' ? 'yard' : `${row.kind}:${row.id}`;
+      const mine = row.updated_by === account?.id && Date.now() - (sent.get(key) ?? 0) < 10_000;
+      if (mine) return;
+      news.set(key, p.eventType === 'DELETE' ? undefined : (row.updated_at ?? new Date().toISOString()));
+      listen();
+    };
+    channel = sb()
+      .channel(`yard:${id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: `yard_id=eq.${id}` }, heard)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'yards', filter: `id=eq.${id}` }, heard)
+      .subscribe((status) => {
+        // Back after losing touch: catch up with whatever we didn't hear.
+        if (status === 'SUBSCRIBED' && missed) void keeper.catchUp();
+        missed = status !== 'SUBSCRIBED';
+      });
+
+    setUploader(async (bytes, mime) => {
+      const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
+      const path = `${id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+      // Every picture has its own name and never changes, so phones can keep it.
+      const { error } = await sb()
+        .storage.from('yard-files')
+        .upload(path, bytes, { contentType: mime, cacheControl: '31536000' });
+      if (error) throw new Error(say(error.message));
+      return path;
+    });
+  }
+
+  /* ---------- Coming in and going out ---------- */
+
+  /** Once each time someone signs in: links people added by hand, finishes a sign-up, and opens their yard. */
+  function enter(user: AuthUser): Promise<Role | undefined> {
+    if (entering?.id === user.id) return entering.done;
+    // Someone else's yard is showing: this device was kept signed in as them.
+    if (account && account.id !== user.id) clear();
+    const mine = visit;
+    const done = (async () => {
+      const who = accountOf(user);
+      const [added, first, last] = await Promise.all([
+        claimInvites(),
+        yardsOf(user.id),
+        AsyncStorage.getItem(YARD_KEY).catch(() => null),
+      ]);
+      // A sign-up that had to wait for the email to be confirmed: join or set up the yard now.
+      const pending = (user.user_metadata as { pending?: Pending } | undefined)?.pending;
+      let joined: string | undefined;
+      if (pending && 'code' in pending) {
+        const { data } = await sb().rpc('join_yard', { p_code: pending.code, p_name: who.name, p_phone: who.phone });
+        joined = (data as { yardId?: string } | null)?.yardId;
+      } else if (pending && 'yardName' in pending) joined = await makeYard(who, pending.yardName);
+      if (pending) await sb().auth.updateUser({ data: { pending: null } });
+      const now = added || pending ? await yardsOf(user.id) : first;
+      if (mine !== visit) return undefined;
+
+      const wanted = joined ?? keeper.yard() ?? last;
+      const pick = now.find((m) => m.id === wanted) ?? now[0];
+      account = who;
+      yards = now;
+      // It may be on the screen already, from last time.
+      if (!pick || pick.id !== keeper.yard()) await openYard(pick?.id);
+      if (mine !== visit) return undefined;
+      update({ account, yards, ready: true, stuck: false });
+      keepSoon();
+      return pick?.role;
+    })();
+    entering = { id: user.id, done };
+    done.catch(() => {
+      if (entering?.done === done) entering = undefined;
+    });
+    return done;
+  }
+
+  /** Nobody is signed in on this device any more. */
+  function clear() {
+    visit++;
+    entering = undefined;
+    account = undefined;
+    yards = [];
+    clearTimeout(keeping);
+    keeping = undefined;
+    keeper.close();
+    attach(undefined);
+    forgetPictureLinks();
+    void forgetLastSeen();
+    update({ ...NOBODY, account: undefined, db: undefined, problem: undefined });
+  }
+
+  /** Opens the app: at once if there's a copy of what it showed last, and as soon as the server answers if not. */
+  async function begin() {
+    const mine = visit;
+    const last = await readLastSeen();
+    if (mine !== visit) return;
+    if (last && !account) {
+      const unsent = (await readUnsent(last.account.id)).filter((u) => u.yard === last.db.yard.id);
+      if (mine !== visit) return;
+      ({ account, yards } = last);
+      keeper.openCopy(last.db.yard.id, last.db, last.at, unsent);
+      attach(last.db.yard.id);
+      if (web && navigator.onLine === false) keeper.offline();
+      update({ account, yards, ready: true });
     }
-  }, [openYard, show]);
-
-  /** Queues a change for the server; changes go one at a time, in order. */
-  const enqueue = useCallback(
-    (id: string, c: Changes, after?: () => Promise<void>): Promise<string | undefined> => {
-      pendingWrites.current++;
-      const job = queue.current.then(async () => {
-        let problem: string | undefined;
-        try {
-          problem = await send(id, c);
-        } catch (e) {
-          problem = e instanceof Error ? e.message : String(e);
-        }
-        if (!problem) {
-          for (const r of c.upserts) if (typeof r.pos === 'number') positions.current.set(`${r.kind}:${r.id}`, r.pos);
-          for (const d of c.deletes) positions.current.delete(`${d.kind}:${d.id}`);
-          await after?.().catch(() => {});
-        }
-        pendingWrites.current--;
-        if (problem) {
-          setSyncProblem(`That change couldn’t be saved: ${say(problem)}`);
-          staleWhileWriting.current = true;
-        } else setSyncProblem(undefined);
-        if (pendingWrites.current === 0 && staleWhileWriting.current) {
-          staleWhileWriting.current = false;
-          await refresh();
-        }
-        return problem;
+    for (let n = 0; mine === visit; n++) {
+      const { data, error } = await sb().auth.getSession();
+      if (mine !== visit) return;
+      // Nobody has signed in here, or they were logged out while the app was closed.
+      if (!data.session && !error) return clear();
+      try {
+        if (!data.session) throw new NoSignal();
+        await enter(data.session.user);
+        return;
+      } catch {
+        if (mine !== visit) return;
+        if (!keeper.yard()) update({ stuck: true });
+      }
+      await new Promise<void>((go) => {
+        const timer = setTimeout(go, TRY_AFTER[Math.min(n, TRY_AFTER.length - 1)] * 1000);
+        wake = () => {
+          clearTimeout(timer);
+          go();
+        };
       });
-      queue.current = job;
-      return job;
-    },
-    [refresh],
-  );
+    }
+  }
 
-  /** Runs once each time someone signs in: links people added by hand, finishes a sign-up, opens their yard. */
-  const boot = useCallback(
-    (user: AuthUser): Promise<Role | undefined> => {
-      if (booting.current?.id === user.id) return booting.current.done;
-      const done = (async () => {
-        await sb().rpc('claim_invites');
-        // A sign-up that had to wait for the email to be confirmed: join or set up the yard now.
-        const pending = (user.user_metadata as { pending?: Pending } | undefined)?.pending;
-        let preferred: string | undefined;
-        if (pending && 'code' in pending) {
-          const a = accountOf(user);
-          const { data } = await sb().rpc('join_yard', { p_code: pending.code, p_name: a.name, p_phone: a.phone });
-          preferred = (data as { yardId?: string } | null)?.yardId;
-        } else if (pending && 'yardName' in pending) {
-          preferred = await makeYard(accountOf(user), pending.yardName);
-        }
-        if (pending) await sb().auth.updateUser({ data: { pending: null } });
-        const ms = await fetchMemberships(user.id);
-        setMemberships(ms);
-        const saved = preferred ?? (await AsyncStorage.getItem(YARD_KEY).catch(() => null));
-        const pick = ms.find((m) => m.id === saved) ?? ms[0];
-        await openYard(pick?.id);
-        setBootedFor(user.id);
-        return pick?.role;
-      })();
-      booting.current = { id: user.id, done };
-      done.catch(() => {
-        if (booting.current?.done === done) booting.current = undefined;
-      });
-      return done;
-    },
-    [openYard],
-  );
+  /** The signal may be back, or the app is in front of someone again. */
+  const tryAgain = () => {
+    signalBack();
+    wake?.();
+    if (keeper.yard()) void keeper.catchUp();
+  };
 
-  // Restore the saved sign-in, and follow sign-ins and sign-outs.
-  useEffect(() => {
-    let live = true;
-    sb()
-      .auth.getSession()
-      .then(async ({ data }) => {
-        const user = data.session?.user ?? null;
-        if (!live) return;
-        setAuthUser(user);
-        if (user) await boot(user).catch(() => {});
-      })
-      .finally(() => live && setStarted(true));
+  function start() {
     const { data: sub } = sb().auth.onAuthStateChange((event, session) => {
-      setAuthUser(session?.user ?? null);
-      if (event === 'SIGNED_OUT') {
-        booting.current = undefined;
-        forgetPictureLinks();
-        setBootedFor(undefined);
-        setMemberships([]);
-        show(undefined, undefined, new Map());
+      if (event === 'SIGNED_OUT') clear();
+      // A new name or email, perhaps changed on another device.
+      else if (session?.user && session.user.id === account?.id) {
+        const now = accountOf(session.user);
+        if (now.name === account.name && now.email === account.email && now.phone === account.phone) return;
+        account = now;
+        update({ account });
       }
     });
+    void begin();
+    const app = AppState.addEventListener('change', (s) => (s === 'active' ? tryAgain() : keepNow()));
+    const lost = () => keeper.offline();
+    if (web) {
+      window.addEventListener('online', tryAgain);
+      window.addEventListener('offline', lost);
+    }
     return () => {
-      live = false;
       sub.subscription.unsubscribe();
-    };
-  }, [boot, show]);
-
-  // Hear about changes to the yard from anyone else, and catch up when the app comes back to the front.
-  useEffect(() => {
-    if (!yardId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => void refresh(), 400);
-    };
-    const channel = sb()
-      .channel(`yard:${yardId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: `yard_id=eq.${yardId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'yards', filter: `id=eq.${yardId}` }, soon)
-      .subscribe();
-    const app = AppState.addEventListener('change', (s) => s === 'active' && soon());
-    return () => {
-      clearTimeout(timer);
       app.remove();
-      void sb().removeChannel(channel);
+      if (web) {
+        window.removeEventListener('online', tryAgain);
+        window.removeEventListener('offline', lost);
+      }
     };
-  }, [yardId, refresh]);
+  }
 
-  // Photos and documents go to the yard's folder on the server.
-  useEffect(() => {
-    setUploader(
-      yardId
-        ? async (bytes, mime) => {
-            const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
-            const path = `${yardId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
-            // Every picture has its own name and never changes, so phones can keep it.
-            const { error } = await sb()
-              .storage.from('yard-files')
-              .upload(path, bytes, { contentType: mime, cacheControl: '31536000' });
-            if (error) throw new Error(say(error.message));
-            return path;
-          }
-        : undefined,
-    );
-    return () => setUploader(undefined);
-  }, [yardId]);
+  /* ---------- What the screens can do ---------- */
 
-  const account = useMemo(() => (authUser && bootedFor === authUser.id ? accountOf(authUser) : undefined), [authUser, bootedFor]);
-  const me = account && db ? db.users.find((u) => u.id === account.id) : undefined;
+  const afterJoining = async (yardId: string) => {
+    if (!account) return;
+    yards = await yardsOf(account.id);
+    update({ yards });
+    await openYard(yardId);
+  };
 
-  const mutate = useCallback(
-    (recipe: (draft: DB) => void) => {
-      const id = yardRef.current;
-      const before = dbRef.current;
-      if (!id || !before) return;
-      const after = structuredClone(before);
-      recipe(after);
-      const changes = diff(before, after, positions.current);
-      if (isEmpty(changes)) return;
-      dbRef.current = after;
-      setDb(after);
-      // A person's name, email and mobile follow them to every yard they're in.
-      const uid = account?.id;
-      const was = before.users.find((u) => u.id === uid);
-      const now = after.users.find((u) => u.id === uid);
-      const profileChanged = !!was && !!now && (was.name !== now.name || was.email !== now.email || was.phone !== now.phone);
-      void enqueue(
-        id,
-        changes,
-        profileChanged && now
-          ? async () => {
-              await sb().rpc('sync_profile', { p_name: now.name, p_email: now.email, p_phone: now.phone });
-              await sb().auth.updateUser({ data: { name: now.name, phone: now.phone } });
-            }
-          : undefined,
-      );
-    },
-    [enqueue, account?.id],
-  );
+  const changeYard = async (id: string) => {
+    // Anything still to be sent goes first: only the open yard's changes are looked after.
+    if (await keeper.settle(SETTLE)) throw new NoSignal();
+    await openYard(id);
+  };
 
-  const afterJoining = useCallback(
-    async (userId: string, id: string) => {
-      setMemberships(await fetchMemberships(userId));
-      await openYard(id);
-    },
-    [openYard],
-  );
+  const actions = {
+    signIn: () => {},
+    resetDemo: () => {},
+    tryAgain,
+    mutate: keeper.change,
+    settle: () => keeper.settle(SETTLE),
+    clearSyncProblem: () => update({ problem: undefined }),
 
-  const signUp = useCallback(
-    async (p: NewPerson, choice: YardChoice): Promise<Result> => {
+    signUp: async (p: NewPerson, choice: YardChoice): Promise<Result> => {
       const problem = signUpProblem(p, choice);
       if (problem) return { problem };
       const email = p.email.trim();
@@ -413,131 +391,122 @@ export function useRemoteStore(): BaseStore {
           }`,
         };
       try {
-        const role = await boot(data.user);
+        const role = await enter(data.user);
         if ('code' in choice && !role)
           return { problem: 'Your account is made, but that yard code didn’t work. Try it again here.' };
         return { role };
       } catch (e) {
-        return { problem: say(e instanceof Error ? e.message : undefined) };
+        return { problem: why(e) };
       }
     },
-    [boot],
-  );
 
-  const logIn = useCallback(
-    async (email: string, password: string): Promise<Result> => {
+    logIn: async (email: string, password: string): Promise<Result> => {
       if (!email.trim() || !password) return { problem: 'Enter your email and password.' };
       const { data, error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
       if (error || !data.user) return { problem: say(error?.message) };
       try {
-        return { role: await boot(data.user) };
+        return { role: await enter(data.user) };
       } catch (e) {
-        return { problem: say(e instanceof Error ? e.message : undefined) };
+        return { problem: why(e) };
       }
     },
-    [boot],
-  );
 
-  const signOut = useCallback(() => {
-    void sb().auth.signOut();
-  }, []);
-
-  const switchYard = useCallback(
-    (id: string) => {
-      openYard(id).catch((e) => setSyncProblem(say(e instanceof Error ? e.message : undefined)));
+    /** On this device only: logging out of the yard's computer shouldn't log out the phone in your pocket. */
+    signOut: () => {
+      void forgetUnsent();
+      void sb().auth.signOut({ scope: 'local' });
     },
-    [openYard],
-  );
 
-  const joinYard = useCallback(
-    async (code: string): Promise<Result> => {
+    switchYard: (id: string) => {
+      changeYard(id).catch((e) => update({ problem: why(e) }));
+    },
+
+    joinYard: async (code: string): Promise<Result> => {
       if (!account) return { problem: 'Log in first.' };
       if (!code.trim()) return { problem: 'Type in your yard code.' };
+      if (await keeper.settle(SETTLE)) return { problem: why(new NoSignal()) };
       const { data, error } = await sb().rpc('join_yard', { p_code: code, p_name: account.name, p_phone: account.phone });
       if (error) return { problem: say(error.message) };
       const r = data as { problem?: string; yardId?: string; role?: Role };
       if (r.problem || !r.yardId) return { problem: r.problem ?? say(undefined) };
-      await afterJoining(account.id, r.yardId);
-      return { role: r.role };
+      try {
+        await afterJoining(r.yardId);
+        return { role: r.role };
+      } catch (e) {
+        return { problem: why(e) };
+      }
     },
-    [account, afterJoining],
-  );
 
-  const createYard = useCallback(
-    async (name: string): Promise<string | undefined> => {
+    createYard: async (name: string): Promise<string | undefined> => {
       if (!account) return 'Log in first.';
       if (!name.trim()) return 'Add the name of your yard.';
       try {
-        await afterJoining(account.id, await makeYard(account, name));
+        if (await keeper.settle(SETTLE)) throw new NoSignal();
+        await afterJoining(await makeYard(account, name));
         return undefined;
       } catch (e) {
-        return say(e instanceof Error ? e.message : undefined);
+        return why(e);
       }
     },
-    [account, afterJoining],
-  );
 
-  const leaveYard = useCallback(async () => {
-    const id = yardRef.current;
-    const before = dbRef.current;
-    if (!account || !id || !before) return undefined;
-    const after = structuredClone(before);
-    removeFromYard(after, account.id, 'left');
-    const problem = await enqueue(id, diff(before, after, positions.current));
-    if (problem) return undefined;
-    const ms = await fetchMemberships(account.id);
-    setMemberships(ms);
-    const next = ms.find((m) => m.id !== id);
-    await openYard(next?.id);
-    return next && { id: next.id, role: next.role };
-  }, [account, enqueue, openYard]);
+    leaveYard: async () => {
+      const id = keeper.yard();
+      if (!account || !id) return {};
+      const leaver = account.id;
+      const no = await keeper.ask((d) => removeFromYard(d, leaver, 'left'));
+      if (no) return { problem: say(no) };
+      try {
+        yards = await yardsOf(leaver);
+        const next = yards.find((m) => m.id !== id);
+        await openYard(next?.id);
+        update({ yards });
+        return { next: next && { id: next.id, role: next.role } };
+      } catch (e) {
+        return { problem: why(e) };
+      }
+    },
 
-  const deleteAccount = useCallback(async (): Promise<string | undefined> => {
-    if (!account) return 'Log in first.';
-    const { data, error } = await sb().rpc('delete_my_account');
-    if (error) return say(error.message);
-    if (data) return data as string;
-    await sb().auth.signOut();
-    return undefined;
-  }, [account]);
+    deleteAccount: async (): Promise<string | undefined> => {
+      if (!account) return 'Log in first.';
+      const { data, error } = await sb().rpc('delete_my_account');
+      if (error) return say(error.message);
+      if (data) return data as string;
+      void forgetUnsent();
+      await sb().auth.signOut({ scope: 'local' });
+      return undefined;
+    },
 
-  const setYardCode = useCallback(
-    async (code: string): Promise<string | undefined> => {
-      const id = yardRef.current;
+    setYardCode: async (code: string): Promise<string | undefined> => {
+      const id = keeper.yard();
       if (!id) return 'Open your yard first.';
       const { data, error } = await sb().rpc('set_yard_code', { p_yard: id, p_code: code, p_which: 'code' });
       if (error) return say(error.message);
       if (data) return data as string;
-      await refresh();
+      await keeper.refresh();
       return undefined;
     },
-    [refresh],
-  );
 
-  const changePassword = useCallback(
-    async (cur: string, next: string): Promise<string | undefined> => {
+    changePassword: async (cur: string, next: string): Promise<string | undefined> => {
       if (!account) return 'Log in first.';
       const weak = passwordProblem(next);
       if (weak) return weak;
       const check = await sb().auth.signInWithPassword({ email: account.email, password: cur });
-      if (check.error) return 'Your current password isn’t right.';
+      if (check.error)
+        return /invalid/i.test(check.error.message) ? 'Your current password isn’t right.' : say(check.error.message);
       const { error } = await sb().auth.updateUser({ password: next });
       return error ? say(error.message) : undefined;
     },
-    [account],
-  );
 
-  const sendResetCode = useCallback(async (email: string): Promise<Result> => {
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return { problem: 'Enter the email address you log in with.' };
-    const { error } = await sb().auth.resetPasswordForEmail(email.trim());
-    if (error) return { problem: say(error.message) };
-    return {
-      notice: `If there’s an account for ${email.trim()}, we’ve emailed it a 6-digit code. Enter it below with your new password.`,
-    };
-  }, []);
+    sendResetCode: async (email: string): Promise<Result> => {
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return { problem: 'Enter the email address you log in with.' };
+      const { error } = await sb().auth.resetPasswordForEmail(email.trim());
+      if (error) return { problem: say(error.message) };
+      return {
+        notice: `If there’s an account for ${email.trim()}, we’ve emailed it a 6-digit code. Enter it below with your new password.`,
+      };
+    },
 
-  const resetPassword = useCallback(
-    async (email: string, next: string, code?: string): Promise<Result> => {
+    resetPassword: async (email: string, next: string, code?: string): Promise<Result> => {
       if (!code?.trim()) return { problem: 'Enter the 6-digit code from the email.' };
       const weak = passwordProblem(next);
       if (weak) return { problem: weak };
@@ -545,16 +514,16 @@ export function useRemoteStore(): BaseStore {
       if (error || !data.user) return { problem: say(error?.message) };
       const set = await sb().auth.updateUser({ password: next });
       if (set.error) return { problem: say(set.error.message) };
-      return { role: await boot(data.user), notice: 'Password changed.' };
+      try {
+        return { role: await enter(data.user), notice: 'Password changed.' };
+      } catch (e) {
+        return { problem: why(e) };
+      }
     },
-    [boot],
-  );
 
-  const applyCode = useCallback(
-    async (raw: string): Promise<{ problem?: string; done?: string }> => {
+    applyCode: async (raw: string): Promise<{ problem?: string; done?: string }> => {
       const code = normalizeCode(raw);
-      const id = yardRef.current;
-      const here = dbRef.current;
+      const [id, here] = [keeper.yard(), keeper.db()];
       if (!id || !here || !code) return { problem: 'Type in a code.' };
       const promo = PROMO_CODES[code];
       if (promo) {
@@ -562,77 +531,41 @@ export function useRemoteStore(): BaseStore {
           return { problem: 'Your yard is free to set up right now, so there’s nothing for a promo code to take off.' };
         if (here.yard.subscription?.paid)
           return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
-        mutate((d) => {
+        keeper.change((d) => {
           d.yard.subscription = { ...d.yard.subscription, promo: code };
         });
         return { done: `${code} applied: ${promo.label}.` };
       }
       const { data, error } = await sb().rpc('apply_referral', { p_yard: id, p_code: code, p_months: REFERRAL_FREE_MONTHS });
       if (error) return { problem: say(error.message) };
-      await refresh();
+      await keeper.refresh();
       return data as { problem?: string; done?: string };
     },
-    [mutate, refresh],
-  );
+  };
 
-  const current = db ?? EMPTY;
-  const yards = useMemo(() => (db ? [db] : []), [db]);
-  const noop = useCallback(() => {}, []);
-  const clearSyncProblem = useCallback(() => setSyncProblem(undefined), []);
+  return { start, actions };
+}
 
-  return useMemo(
-    () => ({
-      ready: started,
+export function useRemoteStore(): BaseStore {
+  const [view, setView] = useState<View>({ ...NOBODY, ready: false });
+  const [live] = useState(() => connect((patch) => setView((v) => ({ ...v, ...patch }))));
+  useEffect(() => live.start(), [live]);
+
+  return useMemo(() => {
+    const { account, db } = view;
+    return {
+      ...live.actions,
       backend: 'server' as const,
-      db: current,
-      yards,
+      ready: view.ready,
+      stuck: view.stuck,
+      db: db ?? EMPTY,
+      yards: db ? [db] : [],
       accounts: [],
-      me,
+      me: account && db ? db.users.find((u) => u.id === account.id) : undefined,
       account,
-      myYards: account ? memberships : [],
-      signIn: noop,
-      signOut,
-      switchYard,
-      signUp,
-      logIn,
-      changePassword,
-      sendResetCode,
-      resetPassword,
-      applyCode,
-      joinYard,
-      createYard,
-      setYardCode,
-      leaveYard,
-      deleteAccount,
-      mutate,
-      resetDemo: noop,
-      syncProblem,
-      clearSyncProblem,
-    }),
-    [
-      started,
-      current,
-      yards,
-      me,
-      account,
-      memberships,
-      noop,
-      signOut,
-      switchYard,
-      signUp,
-      logIn,
-      changePassword,
-      sendResetCode,
-      resetPassword,
-      applyCode,
-      joinYard,
-      createYard,
-      setYardCode,
-      leaveYard,
-      deleteAccount,
-      mutate,
-      syncProblem,
-      clearSyncProblem,
-    ],
-  );
+      myYards: account ? view.yards : [],
+      signal: view.signal,
+      syncProblem: view.problem,
+    };
+  }, [view, live]);
 }

@@ -8,12 +8,13 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomBar } from '@/components/BottomBar';
+import { CantReach } from '@/components/CantReach';
 import { CookieBanner } from '@/components/CookieBanner';
 // Loaded with the app, not a page: the browser offers this once, soon after opening.
 import '@/components/HomeScreen';
 import { NotificationHost } from '@/components/NotificationHost';
-import { SaveProblem } from '@/components/SaveProblem';
 import { SideBar } from '@/components/SideBar';
+import { SignalBar } from '@/components/SignalBar';
 import { Starting } from '@/components/Starting';
 import { ToastHost } from '@/components/Toast';
 import { TourBar } from '@/components/TourBar';
@@ -32,7 +33,8 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 }
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { ready } = useStore();
+  const { ready, stuck } = useStore();
+  if (stuck) return <CantReach />;
   return ready ? <>{children}</> : <Starting />;
 }
 
@@ -47,7 +49,7 @@ function Shell() {
           <AppStack />
           <ToastHost />
         </View>
-        <SaveProblem />
+        <SignalBar />
         <TourBar />
       </View>
       {wide ? null : <BottomBar />}

@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { Linking } from 'react-native';
 
 import { only } from '@/components/guards';
@@ -12,13 +12,16 @@ function ThreadScreen() {
   const { db } = useStore();
   const me = useMe();
   const owner = db.users.find((u) => u.id === id);
+  // Someone who has left has no chat here any more, and a horse owner has only their own.
+  if (me.role === 'owner' && id !== me.id) return <Redirect href="/owner/messages" />;
+  if (!owner) return <Redirect href="/yard/messages" />;
   return (
     <>
       <Stack.Screen
         options={{
-          title: me.role === 'yard' ? (owner?.name ?? 'Message') : 'Yard team',
+          title: me.role === 'yard' ? owner.name : 'Yard team',
           headerRight:
-            me.role === 'yard' && owner
+            me.role === 'yard'
               ? () => (
                   <Row gap={0}>
                     {!!owner.phone && (

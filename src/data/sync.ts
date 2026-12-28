@@ -1,5 +1,5 @@
 import { DB_VERSION } from './seed';
-import type { DB, Yard } from './types';
+import type { AutoInvoice, DB, Yard } from './types';
 
 /**
  * Turns a yard (one `DB` object, as the screens use it) into the server's rows and back, and works out which rows
@@ -151,16 +151,10 @@ export function fromRows(yard: YardRow, codes: CodesRow, rows: Row[]): { db: DB;
   return { db, positions };
 }
 
-/**
- * New positions for the items in a list whose order changed. The longest run of items already in order keeps its
- * positions; every other item (added or moved) goes between its neighbours. So adding, removing or moving one item
- * touches only that item.
- */
-function placeAll(kind: Kind, keys: string[], positions: Positions): Map<string, number> {
-  const pos = keys.map((id) => positions.get(`${kind}:${id}`));
-  // Longest strictly increasing run of known positions (patience sorting), as indexes into keys.
+/** The longest run of positions that's already in order (patience sorting), as indexes into the list. */
+function inOrder(pos: (number | undefined)[]): Set<number> {
   const tails: number[] = [];
-  const prev: number[] = new Array(keys.length).fill(-1);
+  const prev: number[] = new Array(pos.length).fill(-1);
   pos.forEach((p, i) => {
     if (p === undefined) return;
     let lo = 0;
@@ -173,19 +167,36 @@ function placeAll(kind: Kind, keys: string[], positions: Positions): Map<string,
     if (lo > 0) prev[i] = tails[lo - 1];
     tails[lo] = i;
   });
-  const keep = new Set<number>();
-  for (let i = tails.length ? tails[tails.length - 1] : -1; i !== -1; i = prev[i]) keep.add(i);
+  const run = new Set<number>();
+  for (let i = tails.length ? tails[tails.length - 1] : -1; i !== -1; i = prev[i]) run.add(i);
+  return run;
+}
+
+/**
+ * New positions for whatever has been added to a list or moved in it: each goes between its neighbours, and everything
+ * else stays where it was. So adding, removing or moving one item touches only that item.
+ *
+ * Things nobody moved are left alone even if two share a position (two people each added one at the same moment) or one
+ * has none (the server adds people who join). Putting that right here would send the server something this person never
+ * touched and may not be allowed to change, and it would turn down their own change along with it.
+ */
+function placeAll(kind: Kind, keys: string[], was: string[], positions: Positions): Map<string, number> {
+  const pos = keys.map((id) => positions.get(`${kind}:${id}`));
+  const [now, before] = [new Set(keys), new Set(was)];
+  const order = was.filter((id) => now.has(id));
+  const moving = keys.filter((id) => before.has(id)).some((id, i) => id !== order[i]);
+  const kept = moving ? inOrder(pos) : new Set(keys.flatMap((id, i) => (before.has(id) ? [i] : [])));
 
   const moved = new Map<string, number>();
   let last = -Infinity;
   keys.forEach((id, i) => {
-    if (keep.has(i)) {
-      last = pos[i]!;
+    if (kept.has(i)) {
+      last = Math.max(last, pos[i] ?? last);
       return;
     }
     let next: number | undefined;
     for (let j = i + 1; j < keys.length; j++)
-      if (keep.has(j)) {
+      if (kept.has(j) && pos[j] !== undefined) {
         next = pos[j];
         break;
       }
@@ -218,6 +229,7 @@ export function diff(before: DB, after: DB, positions: Positions): Changes {
       ? placeAll(
           kind,
           items.map((x) => keyOf(kind, x)),
+          [...was.keys()],
           positions,
         )
       : new Map<string, number>();
@@ -225,7 +237,7 @@ export function diff(before: DB, after: DB, positions: Positions): Changes {
       const id = keyOf(kind, raw);
       now.add(id);
       const old = was.get(id);
-      if (old === raw && !moved.has(id)) continue;
+      if (old && !moved.has(id) && same(old, raw)) continue;
       const next = split(kind, clean(raw));
       const prev = old ? split(kind, clean(old)) : undefined;
       const pos = moved.get(id) ?? positions.get(`${kind}:${id}`) ?? null;
@@ -244,3 +256,176 @@ export function diff(before: DB, after: DB, positions: Positions): Changes {
 }
 
 export const isEmpty = (c: Changes) => !c.upserts.length && !c.deletes.length && !c.settings;
+
+/* ---------- Changes that have to wait for signal ---------- */
+
+/** One change someone made, kept until the server has it: each thing it touched, as it was and as it is now. */
+export type Change = {
+  /** Without a `was` it was added, and without a `now` it was taken away. */
+  items: { kind: Kind; id: string; was?: Item; now?: Item }[];
+  /** The new order of a list the yard arranges for itself, if something in it was added or moved. */
+  order?: Partial<Record<Kind, string[]>>;
+  settings?: { was: Item; now: Item };
+};
+
+/** The lists a yard puts in its own order. The rest are shown by date or name. */
+const ARRANGED: Kind[] = ['stables', 'paddocks', 'services'];
+
+const listOf = (db: DB, kind: Kind) => (db[kind] ?? []) as unknown as Item[];
+
+/** Where each item comes in its list, for a yard that didn't come straight from the server. */
+export function positionsOf(db: DB): Positions {
+  const positions: Positions = new Map();
+  for (const kind of KINDS) if (ORDERED(kind)) listOf(db, kind).forEach((x, i) => positions.set(`${kind}:${keyOf(kind, x)}`, i));
+  return positions;
+}
+
+/** Whether a change is only the app keeping track of what's been read, not something the person did. */
+export const isQuiet = (c: Change) =>
+  !c.settings &&
+  c.items.every(
+    ({ kind, was, now }) =>
+      !!was &&
+      !!now &&
+      (kind === 'notifications' || ((kind === 'threads' || kind === 'barnGroups') && same(was.messages, now.messages))),
+  );
+
+const isItem = (x: unknown): x is Item => !!x && typeof x === 'object' && !Array.isArray(x);
+const haveIds = (x: unknown): x is Item[] => Array.isArray(x) && x.every((y) => isItem(y) && 'id' in y);
+
+/**
+ * Leaves out of a changed thing's lists whatever is the same before and after, so a message waiting for signal doesn't
+ * carry the whole chat round with it, twice.
+ */
+function onlyWhatChanged(was: Item, now: Item): { was: Item; now: Item } {
+  const out = { was: { ...was }, now: { ...now } };
+  for (const [k, before] of Object.entries(was)) {
+    const after = now[k];
+    if (!haveIds(before) || !haveIds(after)) continue;
+    const [a, b] = [before, after].map((list) => new Map(list.map((x) => [x.id, x])));
+    out.was[k] = before.filter((x) => !same(x, b.get(x.id)));
+    out.now[k] = after.filter((x) => !same(x, a.get(x.id)));
+  }
+  return out;
+}
+
+/** A change as something that can be kept and put on top of a newer copy of the yard. `rows` is what diff found. */
+export function changeOf(before: DB, after: DB, rows: Changes): Change {
+  const touched = new Map<string, { kind: Kind; id: string }>();
+  for (const r of [...rows.upserts, ...rows.deletes]) {
+    const kind = r.kind.replace(/^private_/, '') as Kind;
+    touched.set(`${kind}:${r.id}`, { kind, id: r.id });
+  }
+  const find = (db: DB, kind: Kind, id: string) => listOf(db, kind).find((x) => keyOf(kind, x) === id);
+  const change: Change = {
+    items: [...touched.values()].map(({ kind, id }) => {
+      const was = clean(find(before, kind, id)) ?? undefined;
+      const now = clean(find(after, kind, id)) ?? undefined;
+      return { kind, id, ...(was && now ? onlyWhatChanged(was, now) : { was, now }) };
+    }),
+  };
+  for (const kind of ARRANGED)
+    if (change.items.some((x) => x.kind === kind))
+      change.order = { ...change.order, [kind]: listOf(after, kind).map((x) => keyOf(kind, x)) };
+  if (rows.settings) change.settings = { was: settingsOf(before.yard), now: settingsOf(after.yard) };
+  return change;
+}
+
+/**
+ * Puts a change to one thing on top of whatever has happened to it since, touching only what the change touched: a new
+ * message goes in beside the ones that arrived meanwhile. Where both changed the same detail, `wins` says whose stays.
+ */
+function merge(was: unknown, now: unknown, theirs: unknown, wins: 'now' | 'theirs' = 'now'): unknown {
+  if (same(was, now)) return theirs;
+  if (same(was, theirs)) return now;
+  if (isItem(now) && isItem(theirs) && (was === undefined || isItem(was))) {
+    const from: Item = was ?? {};
+    const out: Item = { ...theirs };
+    for (const k of new Set([...Object.keys(from), ...Object.keys(now)])) {
+      const v = merge(from[k], now[k], theirs[k], wins);
+      if (v === undefined) delete out[k];
+      else out[k] = v;
+    }
+    return out;
+  }
+  if (haveIds(now) && haveIds(theirs) && (was === undefined || haveIds(was))) {
+    const from = new Map((was ?? []).map((x) => [x.id, x]));
+    const mine = new Map(now.map((x) => [x.id, x]));
+    const out = theirs
+      .filter((x) => mine.has(x.id) || !from.has(x.id))
+      .map((x) => (mine.has(x.id) ? (merge(from.get(x.id), mine.get(x.id), x, wins) as Item) : x));
+    for (const x of now) {
+      if (from.has(x.id) || out.some((y) => y.id === x.id)) continue;
+      // Messages stay in the order they were written.
+      const later = typeof x.at === 'string' ? out.findIndex((y) => String(y.at ?? '') > String(x.at)) : -1;
+      out.splice(later < 0 ? out.length : later, 0, x);
+    }
+    return out;
+  }
+  return wins === 'now' ? now : theirs;
+}
+
+/**
+ * The same thing, even if two devices each made their own: an owner has one chat with the yard, whoever started it, and
+ * a reminder is only sent once.
+ */
+const isSame = (kind: Kind, id: string, item: Item | undefined) => (x: Item) =>
+  keyOf(kind, x) === id ||
+  (kind === 'threads' && !!item && x.ownerId === item.ownerId) ||
+  (kind === 'notifications' && !!item && x.key === item.key && x.userId === item.userId);
+
+/**
+ * Whether a change that has waited can't be made any more, because someone else got there first. `why` is what to tell
+ * the person, if they need to know.
+ */
+export function beaten(change: Change, onto: DB): { why?: string } | undefined {
+  for (const { kind, id, was, now } of change.items) {
+    if (kind !== 'lessons' || was?.booking || !now?.booking) continue;
+    const other = onto.lessons.find((l) => l.id === id)?.booking;
+    if (other && other.ownerId !== (now.booking as Item).ownerId)
+      return { why: 'Someone else booked that lesson just before you. Pick another time.' };
+  }
+  // The month's automatic invoices are made once, by whichever of the yard owner's devices says so first.
+  const [was, now, theirs] = [change.settings?.was, change.settings?.now, onto.yard as unknown as Item].map(
+    (s) => s?.autoInvoice as AutoInvoice | undefined,
+  );
+  if (now?.run && now.run !== was?.run && theirs?.run !== now.run && theirs?.lastRun === now.lastRun) return {};
+  return undefined;
+}
+
+/**
+ * Makes a change again on a newer copy of the yard. Everything it doesn't touch is shared with the copy it was given,
+ * which stays as it was.
+ */
+export function replay(change: Change, onto: DB): DB {
+  const db = { ...onto };
+  const mine = (kind: Kind): Item[] => {
+    if (db[kind] === onto[kind] || !db[kind]) (db as unknown as Record<Kind, Item[]>)[kind] = [...listOf(onto, kind)];
+    return listOf(db, kind);
+  };
+  for (const { kind, id, was, now } of change.items) {
+    const list = mine(kind);
+    const at = list.findIndex(isSame(kind, id, now ?? was));
+    const theirs = at < 0 ? undefined : list[at];
+    if (!now) {
+      if (theirs) list.splice(at, 1);
+    } else if (!was) {
+      // Added. If it's there already it had been saved, and we just didn't hear back.
+      if (theirs) list[at] = merge(undefined, now, theirs, 'theirs') as Item;
+      else list.push(now);
+    } else if (theirs) {
+      list[at] = merge(was, now, theirs) as Item;
+    }
+    // Otherwise someone has taken it away since, and there's nothing left to change.
+  }
+  for (const [kind, ids] of Object.entries(change.order ?? {}) as [Kind, string[]][]) {
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    const place = (x: Item) => rank.get(keyOf(kind, x)) ?? ids.length;
+    mine(kind).sort((a, b) => place(a) - place(b));
+  }
+  if (change.settings) {
+    const codes = Object.fromEntries(CODE_FIELDS.map((f) => [f, db.yard[f]]));
+    db.yard = { ...(merge(change.settings.was, change.settings.now, settingsOf(db.yard)) as Item), ...codes } as unknown as Yard;
+  }
+  return db;
+}

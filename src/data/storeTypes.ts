@@ -1,4 +1,5 @@
 import { passwordProblem } from './auth';
+import type { Signal } from './keeper';
 import type { Account, DB, Role, User } from './types';
 
 /**
@@ -14,6 +15,14 @@ export type Result = { problem?: string; notice?: string; role?: Role };
 
 export type Store = {
   ready: boolean;
+  /** Signed in, but the server can't be reached and there's nothing kept on the device to show. */
+  stuck?: boolean;
+  /** How what's showing stands with the server. The demo has no server, so it leaves this out. */
+  signal?: Signal;
+  /** Doesn't wait for the next try: asks the server again now. */
+  tryAgain: () => void;
+  /** Gives the last changes a few seconds to reach the server. Returns how many still haven't. */
+  settle: () => Promise<number>;
   /** 'demo': everything is saved on this device. 'server': accounts and yards are on the Hoof & Home server. */
   backend: 'demo' | 'server';
   /** The yard the person is signed in to. */
@@ -38,8 +47,8 @@ export type Store = {
   joinYard: (code: string) => Promise<Result>;
   /** The signed-in person sets up a new yard of their own. Returns a problem, if any. */
   createYard: (name: string) => Promise<string | undefined>;
-  /** The signed-in person leaves the yard they're in. Returns the yard they move to, if they're in another. */
-  leaveYard: () => Promise<{ id: string; role: Role } | undefined>;
+  /** The signed-in person leaves the yard they're in. Returns a problem, or the yard they move to, if they're in another. */
+  leaveYard: () => Promise<{ problem?: string; next?: { id: string; role: Role } }>;
   /**
    * Deletes the signed-in person's account for good: they leave every yard (their horses and requests go, invoices
    * stay with the yard) and their login is removed. Someone running a yard must remove it first. Returns a problem.
@@ -59,9 +68,9 @@ export type Store = {
   resetPassword: (email: string, next: string, code?: string) => Promise<Result>;
   /** Applies a promo code or another yard's referral code to the current yard. */
   applyCode: (code: string) => Promise<{ problem?: string; done?: string }>;
-  /** Set when changes couldn't be saved to the server (no signal, say). Cleared once they are. */
+  /** Set when the server said no to something, so it has been taken back: what happened, in words for the person. */
   syncProblem?: string;
-  /** The person has read the message that a change couldn't be saved. */
+  /** The person has read it. */
   clearSyncProblem: () => void;
   /** Looking round the sample yard before signing up (store.tsx puts this in; the two stores leave it out). */
   tour: Tour;

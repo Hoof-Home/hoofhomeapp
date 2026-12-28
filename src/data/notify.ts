@@ -1,5 +1,5 @@
 import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, Visit, YardVisit } from './types';
-import { addDays, careLabel, formatDate, money, parseDate, today, uid, withQty } from './util';
+import { addDays, careLabel, fixedId, formatDate, money, parseDate, today, uid, withQty } from './util';
 
 /**
  * Notification rules. Each one writes into db.notifications for the person it is for; the
@@ -11,11 +11,17 @@ import { addDays, careLabel, formatDate, money, parseDate, today, uid, withQty }
 
 type New = Omit<AppNotification, 'id' | 'at' | 'read' | 'delivered'>;
 
-function add(d: DB, n: New): boolean {
+function add(d: DB, n: New, id = uid('n')): boolean {
   if (d.notifications.some((x) => x.key === n.key)) return false;
-  d.notifications.push({ ...n, id: uid('n'), at: new Date().toISOString(), read: false, delivered: false });
+  d.notifications.push({ ...n, id, at: new Date().toISOString(), read: false, delivered: false });
   return true;
 }
+
+/**
+ * Adds a reminder that the calendar calls for, once. Several devices may notice that it's due at the same moment (the
+ * yard's computer, the owner's phone), so they all give it the same id.
+ */
+export const remind = (d: DB, n: New): boolean => add(d, n, fixedId('n', n.key));
 
 /* ---------- New lesson times ---------- */
 
@@ -107,7 +113,7 @@ export function vaccineReminders(d: DB, on = today()): boolean {
       // The text uses the real number of days, so a catch-up reminder still reads correctly.
       const { title, body } = vaccineText(horse, v, days);
       added =
-        add(d, {
+        remind(d, {
           userId: horse.ownerId,
           kind: 'vaccination',
           key: `vac:${horse.id}:${v.id}:${v.nextDue}:${stage}`,

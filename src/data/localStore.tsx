@@ -366,7 +366,7 @@ export function useLocalStore(keep = true): BaseStore {
   );
 
   const leaveYard = useCallback(async () => {
-    if (!userId || !yardId) return undefined;
+    if (!userId || !yardId) return {};
     setWorld((prev) => ({
       ...prev,
       yards: prev.yards.map((y) => {
@@ -378,7 +378,7 @@ export function useLocalStore(keep = true): BaseStore {
     }));
     const next = yardsOf(world, userId).find((y) => y.id !== yardId);
     setSession({ userId, yardId: next?.id });
-    return next && { id: next.id, role: next.role };
+    return { next: next && { id: next.id, role: next.role } };
   }, [world, userId, yardId]);
 
   const deleteAccount = useCallback(async (): Promise<string | undefined> => {
@@ -516,7 +516,8 @@ export function useLocalStore(keep = true): BaseStore {
     [world, yardId, mutate],
   );
 
-  const clearSyncProblem = useCallback(() => {}, []);
+  const nothing = useCallback(() => {}, []); // for what only a server needs
+  const settle = useCallback(async () => 0, []);
 
   const db = current ?? world.yards[0];
   const me = current?.users.find((u) => u.id === session?.userId);
@@ -548,7 +549,9 @@ export function useLocalStore(keep = true): BaseStore {
       deleteAccount,
       mutate,
       resetDemo,
-      clearSyncProblem,
+      clearSyncProblem: nothing,
+      tryAgain: nothing,
+      settle,
     }),
     [
       ready,
@@ -573,7 +576,8 @@ export function useLocalStore(keep = true): BaseStore {
       deleteAccount,
       mutate,
       resetDemo,
-      clearSyncProblem,
+      nothing,
+      settle,
     ],
   );
 }

@@ -60,7 +60,7 @@ async function canNotify(): Promise<boolean> {
  * - On a phone, also schedules the coming vaccination reminders so they arrive with the app closed.
  */
 export function NotificationHost() {
-  const { ready, db, me, mutate, backend, tour } = useStore();
+  const { ready, db, me, mutate, backend, tour, signal } = useStore();
   const insets = useSafeAreaInsets();
   const wide = useWide();
   // Nothing from the sample yard should buzz someone's real phone.
@@ -75,21 +75,23 @@ export function NotificationHost() {
   // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
   // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
   const role = backend === 'server' ? (me?.role ?? 'staff') : undefined;
+  // Not from an old copy of the yard: an invoice that looks overdue may have been paid since.
+  const upToDate = ready && (!signal || (signal.state === 'ok' && !signal.old));
   useEffect(() => {
-    if (!ready) return;
+    if (!upToDate) return;
     const sweep = () => {
       if (hasRulesDue(dbRef.current, undefined, role)) mutate((d) => void dailyRules(d, undefined, role));
     };
     sweep();
     const id = setInterval(sweep, 60 * 60 * 1000);
     return () => clearInterval(id);
-  }, [ready, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate, role]);
+  }, [upToDate, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate, role]);
 
   // Deliver anything new for the signed-in person.
   const pending = me ? db.notifications.filter((n) => n.userId === me.id && !n.delivered) : [];
   const pendingKey = pending.map((n) => n.id).join(',');
   useEffect(() => {
-    if (!ready || !pending.length) return;
+    if (!upToDate || !pending.length) return;
     const ids = pending.map((n) => n.id);
     const deliver = async () => {
       // In the person's quiet hours, notifications go quietly into the inbox: no push, no banner.
@@ -119,7 +121,7 @@ export function NotificationHost() {
     const wait = setTimeout(() => void deliver(), 600);
     return () => clearTimeout(wait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, pendingKey]);
+  }, [upToDate, pendingKey]);
 
   // On a phone: schedule this owner's coming vaccination reminders, and open the right screen when one is tapped.
   const myHorses = me ? db.horses.filter((h) => h.ownerId === me.id) : [];

@@ -1,6 +1,6 @@
-import { Redirect, router, useIsFocused } from 'expo-router';
+import { type Href, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, ImageBackground, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -76,17 +76,27 @@ const STEPS: { title: string; text: string }[] = [
 /** The logo's arches, faint behind the dark green. */
 const PATTERN = { opacity: 0.055, width: '100%', height: '100%' } as const;
 
+/** Sends someone who's signed in on to their own pages, once this page is the one showing. */
+function SendTo({ href, here }: { href: Href; here: boolean }) {
+  useEffect(() => {
+    if (here) router.replace(href);
+  }, [href, here]);
+  return null;
+}
+
 export default function Welcome() {
   const { me, account, backend } = useStore();
-  const focused = useIsFocused();
+  // Not useIsFocused (nor Redirect, which uses it): when someone is logged out or taken out of their yard with the app
+  // open, this is the page that's left, and the router doesn't tell it that it's showing.
+  const here = usePathname() === '/';
   const insets = useSafeAreaInsets();
   const wide = useWide();
   const { width } = useWindowDimensions();
   const look = useLookRound();
-  usePageTitle('The app for livery yards');
-  useBarColour(colors.forest);
-  if (me) return <Redirect href={homeFor(me.role)} />;
-  if (account) return <Redirect href="/join" />;
+  usePageTitle('The app for livery yards', here);
+  useBarColour(colors.forest, here);
+  if (me) return <SendTo here={here} href={homeFor(me.role)} />;
+  if (account) return <SendTo here={here} href="/join" />;
 
   const side = wide ? 48 : 20;
   const column = { width: '100%', maxWidth: 1080, alignSelf: 'center' } as const;
@@ -95,7 +105,7 @@ export default function Welcome() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.linen }}>
       {/* White clock and battery over the dark green, only while this page is the one showing. */}
-      {focused && <StatusBar style="light" />}
+      {here && <StatusBar style="light" />}
       <ScrollView>
         <ImageBackground
           source={require('../../assets/arch-pattern.png')}

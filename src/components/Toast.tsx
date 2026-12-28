@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
+import { useStore } from '@/data/store';
 import { colors, fonts, shadow, space } from '@/theme';
 
 type ToastMessage = { id: number; text: string; undo?: () => void; icon?: React.ComponentProps<typeof Feather>['name'] };
@@ -9,19 +10,34 @@ type ToastMessage = { id: number; text: string; undo?: () => void; icon?: React.
 let show: ((t: ToastMessage) => void) | undefined;
 let count = 0;
 
+/** With no signal, nothing has reached anyone else yet, so "James has been told" becomes "James will be told". */
+const LATER: [RegExp, string][] = [
+  [/everyone’s been told/, 'everyone will be told when there’s signal'],
+  [/(?:has|have) been told( why)?/, 'will be told$1 when there’s signal'],
+  [/^Sent\. .*/, 'It’ll be sent when there’s signal'],
+  [/^Sent to (.+)/, 'It’ll be sent to $1 when there’s signal'],
+  [/ sent( to the yard)?$/, ' will be sent$1 when there’s signal'],
+];
+const later = (text: string) => LATER.reduce((t, [now, then]) => t.replace(now, then), text);
+
 /**
  * A short message at the bottom of the screen saying that something worked ("Marked done"), with Undo where it can be
  * undone. It goes by itself.
  */
 export function toast(text: string, opts: { undo?: () => void; icon?: ToastMessage['icon'] } = {}) {
   show?.({ id: ++count, text, ...opts });
-  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text);
 }
 
 /** Mount once, over the pages: it sits just above the bottom bar. */
 export function ToastHost() {
   const [t, setT] = useState<ToastMessage | undefined>();
   const slide = useRef(new Animated.Value(0)).current;
+  const lost = useStore().signal?.state === 'lost';
+  const text = t && (lost ? later(t.text) : t.text);
+
+  useEffect(() => {
+    if (text && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
 
   useEffect(() => {
     show = setT;
@@ -88,7 +104,7 @@ export function ToastHost() {
               paddingVertical: 10,
             }}
           >
-            {t.text}
+            {text}
           </Text>
           {t.undo && (
             <Pressable
@@ -97,7 +113,7 @@ export function ToastHost() {
                 setT(undefined);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Undo: ${t.text}`}
+              accessibilityLabel={`Undo: ${text}`}
               style={({ pressed }) => ({
                 minHeight: 38,
                 paddingHorizontal: 14,
