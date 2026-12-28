@@ -45,6 +45,7 @@ import { blankYard, normalizeCode, removeFromYard } from './yards';
 
 const YARD_KEY = 'hoofandhome:server-yard'; // the yard the person was last in, on this device
 const TRY_AFTER = [3, 6, 12, 20, 30]; // seconds between tries to open the app with no signal and nothing to show
+const WHO = 300; // milliseconds to find out who is signed in before showing the yard they had open last
 const SETTLE = 5; // seconds to let the last changes go before doing something that would drop them
 
 type Pending = { code: string } | { yardName: string } | null;
@@ -280,9 +281,15 @@ function connect(update: (patch: Partial<View>) => void) {
   /** Opens the app: at once if there's a copy of what it showed last, and as soon as the server answers if not. */
   async function begin() {
     const mine = visit;
-    const last = await readLastSeen();
+    // The device knows at once who's signed in, unless that needs renewing: then it takes signal, so it isn't waited for.
+    const [last, who] = await Promise.all([
+      readLastSeen(),
+      Promise.race([sb().auth.getSession(), new Promise<undefined>((go) => setTimeout(go, WHO))]),
+    ]);
     if (mine !== visit) return;
-    if (last && !account) {
+    const theirs = !who || who.error || who.data.session?.user.id === last?.account.id;
+    if (last && !theirs) void forgetLastSeen();
+    if (last && theirs && !account) {
       const unsent = (await readUnsent(last.account.id)).filter((u) => u.yard === last.db.yard.id);
       if (mine !== visit) return;
       ({ account, yards } = last);

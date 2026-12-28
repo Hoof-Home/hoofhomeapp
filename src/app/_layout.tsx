@@ -1,12 +1,12 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
 import { type ErrorBoundaryProps, Stack } from 'expo-router';
-
-import { AppHeader } from '@/components/AppHeader';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppHeader } from '@/components/AppHeader';
 import { BottomBar } from '@/components/BottomBar';
 import { CantReach } from '@/components/CantReach';
 import { CookieBanner } from '@/components/CookieBanner';
@@ -22,6 +22,7 @@ import { ConfirmHost } from '@/components/ui';
 import { useWide } from '@/components/useWide';
 import { WentWrong } from '@/components/WentWrong';
 import { StoreProvider, useStore } from '@/data/store';
+import { keepApp } from '@/lib/keepApp';
 import { colors, fonts } from '@/theme';
 
 /** If a page breaks, it says so in its place and the menu keeps working. */
@@ -68,7 +69,11 @@ export default function RootLayout() {
     ...Feather.font,
   });
   // If the letters can't be fetched, the phone's own will do.
-  if (!loaded && !failed) return <Starting />;
+  const ready = loaded || !!failed;
+  useEffect(() => {
+    if (ready) void keepApp();
+  }, [ready]);
+  if (!ready) return <Starting />;
 
   return (
     <SafeAreaProvider>

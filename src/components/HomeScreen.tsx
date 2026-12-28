@@ -30,6 +30,12 @@ if (isWeb) {
     changed(e as Offer);
   });
   window.addEventListener('appinstalled', () => changed(undefined));
+  // The page looks for the icon at the top of the site. When the app is in a folder of its own there, so is the icon.
+  const folder = process.env.EXPO_BASE_URL;
+  if (folder)
+    document.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"]').forEach((link) => {
+      link.setAttribute('href', folder + link.getAttribute('href'));
+    });
 }
 
 /** Which phone it's open in the browser of, or nothing if it's already on the home screen (or this isn't the web). */
