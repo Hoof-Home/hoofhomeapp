@@ -138,7 +138,12 @@ export default function Welcome() {
                   {...level(1)}
                   style={[
                     { fontFamily: fonts.serif, color: colors.cream },
-                    wide ? { fontSize: 62, lineHeight: 70 } : { fontSize: 43, lineHeight: 49 },
+                    // Two lines, down to the smallest phones.
+                    wide
+                      ? { fontSize: 62, lineHeight: 70 }
+                      : width < 360
+                        ? { fontSize: 38, lineHeight: 44 }
+                        : { fontSize: 43, lineHeight: 49 },
                     lining,
                   ]}
                 >

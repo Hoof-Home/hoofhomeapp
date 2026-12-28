@@ -50,6 +50,7 @@ function Shell() {
           <AppStack />
           <ToastHost />
         </View>
+        <CookieBanner />
         <SignalBar />
         <TourBar />
       </View>
@@ -83,7 +84,6 @@ export default function RootLayout() {
           <Shell />
           <ConfirmHost />
           <NotificationHost />
-          <CookieBanner />
         </Gate>
       </StoreProvider>
     </SafeAreaProvider>
