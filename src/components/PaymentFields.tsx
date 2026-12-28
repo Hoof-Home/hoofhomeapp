@@ -7,12 +7,11 @@ import { Columns, Field } from './ui';
 /** How horse owners pay the yard: the details that go on every invoice. */
 export type PayDetails = { accountName: string; sortCode: string; accountNumber: string; cardLink: string };
 
-export const payDetails = (y: Yard): PayDetails => ({
-  accountName: '',
-  sortCode: '',
-  accountNumber: '',
-  cardLink: '',
-  ...y.payment,
+export const payDetails = ({ payment: p }: Yard): PayDetails => ({
+  accountName: p?.accountName ?? '',
+  sortCode: p?.sortCode ?? '',
+  accountNumber: p?.accountNumber ?? '',
+  cardLink: p?.cardLink ?? '',
 });
 
 /** What to save: blanks left out. */

@@ -1733,7 +1733,7 @@ export function HorseAvatar({ name, colour, photo, size = 48 }: { name: string; 
     return <StoredImage uri={photo} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   }
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
+    <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
       <Text style={{ fontFamily: fonts.serif, fontSize: size * 0.48, color: light ? colors.ink : colors.linen }}>
         {name.slice(0, 1).toUpperCase()}
       </Text>
@@ -1748,7 +1748,8 @@ export function PersonAvatar({ name, size = 40 }: { name: string; size?: number 
     .slice(0, 2)
     .join('');
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.oat }]}>
+    // Their name is always beside it, so a screen reader needn't spell out the letters.
+    <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.oat }]}>
       <Text style={{ fontFamily: fonts.sansBold, fontSize: size * 0.34, color: colors.forestSoft }}>{initials}</Text>
     </View>
   );

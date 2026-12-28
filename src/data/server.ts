@@ -35,7 +35,7 @@ export function say(message: string | undefined): string {
     return 'That code isn’t right or has run out. Ask for a new one.';
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
   if (/failed to fetch|network|load failed|abort/i.test(m)) return 'Can’t reach Hoof & Home. Check your signal and try again.';
-  return m || 'Something went wrong. Please try again.';
+  return m.replace(/(\w)'(\w)/g, '$1’$2') || 'Something went wrong. Please try again.';
 }
 
 export const why = (e: unknown): string => say(e instanceof Error ? e.message : undefined);
@@ -98,6 +98,20 @@ export async function claimInvites(): Promise<number> {
   const a = await sb().rpc('claim_invites');
   refusal(a);
   return typeof a.data === 'number' ? a.data : 0;
+}
+
+/** Joins a yard with its code, or finds the yard if they're in it already. Returns why not, if it can't. */
+export async function joinWith(
+  code: string,
+  who: Account,
+): Promise<{ yardId: string; role: Role; already: boolean } | { problem: string }> {
+  const a = await sb().rpc('join_yard', { p_code: code, p_name: who.name, p_phone: who.phone });
+  const no = refusal(a);
+  const r = (a.data ?? {}) as { problem?: string; yardId?: string; role?: Role };
+  if (r.yardId && r.role) return { yardId: r.yardId, role: r.role, already: false };
+  const name = /^You're already part of (.*)\.$/.exec(r.problem ?? '')?.[1];
+  const theirs = name && (await yardsOf(who.id)).find((y) => y.name === name);
+  return theirs ? { yardId: theirs.id, role: theirs.role, already: true } : { problem: say(no ?? r.problem) };
 }
 
 /**

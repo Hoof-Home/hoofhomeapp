@@ -42,19 +42,32 @@ export function fixArticlePrefixes(d: DB): void {
   }
 }
 
+/** A barn's highest-numbered stables: the ones that go when it has fewer. */
+const lastStables = (d: DB, barn: string, n: number) =>
+  d.stables
+    .filter((s) => s.block === barn)
+    .sort((a, b) => (stableNumber(b.name) ?? 0) - (stableNumber(a.name) ?? 0))
+    .slice(0, n);
+
+/** The stables with a horse in them that stop a barn going down to `count`. */
+export function stablesInTheWay(d: DB, barn: string, count: number): string[] {
+  const extra = d.stables.filter((s) => s.block === barn).length - count;
+  if (extra <= 0) return [];
+  return lastStables(d, barn, extra)
+    .filter((s) => d.horses.some((h) => h.stableId === s.id))
+    .map((s) => s.name);
+}
+
 /**
  * Give a barn exactly `count` stables, numbered 1 to count. Adds missing numbers, and removes the highest-numbered
- * empty stables when lowering it. Returns the names of occupied stables that stop it going lower; nothing changes then.
+ * stables when lowering it, unless there's a horse in one of them: then nothing changes (see stablesInTheWay).
  */
-export function setStableCount(d: DB, barn: string, count: number): string[] {
+export function setStableCount(d: DB, barn: string, count: number): void {
   const prefix = stablePrefix(d, barn);
   const inBarn = d.stables.filter((s) => s.block === barn);
   if (count < inBarn.length) {
-    const byNumber = [...inBarn].sort((a, b) => (stableNumber(b.name) ?? 0) - (stableNumber(a.name) ?? 0));
-    const remove = byNumber.slice(0, inBarn.length - count);
-    const occupied = remove.filter((s) => d.horses.some((h) => h.stableId === s.id)).map((s) => s.name);
-    if (occupied.length) return occupied;
-    const ids = new Set(remove.map((s) => s.id));
+    if (stablesInTheWay(d, barn, count).length) return;
+    const ids = new Set(lastStables(d, barn, inBarn.length - count).map((s) => s.id));
     d.stables = d.stables.filter((s) => !ids.has(s.id));
   } else {
     const used = new Set(inBarn.map((s) => stableNumber(s.name)));
@@ -73,7 +86,6 @@ export function setStableCount(d: DB, barn: string, count: number): string[] {
       (stableNumber(a.name) ?? 9999) - (stableNumber(b.name) ?? 9999) ||
       a.name.localeCompare(b.name),
   );
-  return [];
 }
 
 /** Renames a barn everywhere it's mentioned: its numbered stables ("Main 3" becomes "Top 3"), its horses and its chat. */

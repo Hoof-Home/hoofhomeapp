@@ -11,7 +11,15 @@ export type NewPerson = { name: string; email: string; phone: string; password: 
 export type YardChoice = { yardName: string } | { code: string } | { later: true };
 
 /** The outcome of a sign-in step: a problem to show, a note to show (e.g. "check your email"), and where to go. */
-export type Result = { problem?: string; notice?: string; role?: Role };
+export type Result = {
+  problem?: string;
+  notice?: string;
+  role?: Role;
+  /** Their account is made, but no yard has the code they gave: the join page asks again, with it filled in. */
+  wrongCode?: string;
+  /** They were in that yard already, so it's just been opened. */
+  already?: boolean;
+};
 
 export type Store = {
   ready: boolean;

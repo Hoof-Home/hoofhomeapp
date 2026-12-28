@@ -23,15 +23,18 @@ export function SavingField({
   /** What's wrong with what's been typed, if anything. It isn't saved until it's right. */
   check?: (v: string) => string | undefined;
 }) {
-  const [text, setText] = useState(value);
+  // What's been typed and not saved yet. Otherwise it shows what's saved, even if that's changed on another device.
+  const [typed, setTyped] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const commit = () => {
-    const next = text.trim();
-    if (next === value.trim()) return;
-    if (required && !next) return setText(value);
-    const wrong = check?.(next);
+    if (typed === undefined) return;
+    const next = typed.trim();
+    const nothing = next === value.trim() || (required && !next);
+    const wrong = nothing ? undefined : check?.(next);
     setProblem(wrong);
     if (wrong) return;
+    setTyped(undefined);
+    if (nothing) return;
     onSave(next);
     toast('Saved');
   };
@@ -44,11 +47,11 @@ export function SavingField({
   return (
     <Field
       {...props}
-      value={text}
+      value={typed ?? value}
       hint={hint}
       problem={problem}
       onChangeText={(v) => {
-        setText(v);
+        setTyped(v);
         setProblem(undefined);
       }}
       onBlur={commit}

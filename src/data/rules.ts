@@ -116,24 +116,33 @@ export function setupReminders(d: DB, now = today()): boolean {
   return changed;
 }
 
-/**
- * Runs the calendar rules. Returns true if anything changed. With `role`, only the rules that person may run (see
- * above); without it, all of them.
- */
-export function dailyRules(d: DB, now = today(), role?: Role): boolean {
-  if (role === 'staff') return false;
+type Rule = (d: DB, now?: string) => boolean;
+
+/** The rules this person's device runs (see the top). Without a role, all of them. */
+function rulesFor(db: DB, role?: Role): Rule[] {
+  if (role === 'staff') return [];
   const all = role === undefined || role === 'yard';
-  let changed = false;
-  if (on(d, 'vaccineReminders')) changed = vaccineReminders(d, now) || changed;
-  if (all) changed = autoInvoices(d, now) || changed;
-  if (all) changed = invoiceReminders(d, now) || changed;
-  changed = farrierNotices(d, now) || changed;
-  changed = clearOldProofs(d, now) || changed;
-  changed = setupReminders(d, now) || changed;
-  return changed;
+  return [
+    ...(on(db, 'vaccineReminders') ? [vaccineReminders] : []),
+    ...(all ? [autoInvoices, invoiceReminders] : []),
+    farrierNotices,
+    clearOldProofs,
+    setupReminders,
+  ];
 }
 
-/** Whether dailyRules would change anything: lets callers skip a needless save. */
-export function hasRulesDue(db: DB, now = today(), role?: Role): boolean {
-  return dailyRules(structuredClone(db), now, role);
+/**
+ * The rules with something to do today, found by trying them on a copy. One that trips over an odd record is left out,
+ * so it can't stop the others, or the app.
+ */
+export function rulesDue(db: DB, now = today(), role?: Role): Rule[] {
+  const copy = structuredClone(db);
+  return rulesFor(db, role).filter((rule) => {
+    try {
+      return rule(copy, now);
+    } catch (e) {
+      console.warn('A reminder was skipped', e);
+      return false;
+    }
+  });
 }

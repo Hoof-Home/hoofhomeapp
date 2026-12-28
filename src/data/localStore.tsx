@@ -332,6 +332,12 @@ export function useLocalStore(keep = true): BaseStore {
   const joinYard = useCallback(
     async (code: string): Promise<Result> => {
       if (!account) return { problem: 'Sign in first.' };
+      const there = joinTarget(world, code)?.yard;
+      const already = there?.users.find((u) => u.id === account.id);
+      if (there && already) {
+        setSession({ userId: account.id, yardId: there.yard.id });
+        return { role: already.role, already: true };
+      }
       const r = join(world, account, code);
       if (typeof r === 'string') return { problem: r };
       setWorld(r.world);

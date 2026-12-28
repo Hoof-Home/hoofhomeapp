@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { useStore } from '@/data/store';
-import { barnsOf, horseBarn, renameBarn, setStableCount } from '@/data/util';
+import { barnsOf, horseBarn, renameBarn, setStableCount, stablesInTheWay } from '@/data/util';
 import { space } from '@/theme';
 
 import { MoreMenu } from './MoreMenu';
@@ -44,14 +44,12 @@ function BarnRow({ barn, last }: { barn: string; last: boolean }) {
   const empty = stables.filter((s) => !db.horses.some((h) => h.stableId === s.id)).length;
 
   const setCount = (n: number) => {
-    let blocked: string[] = [];
-    mutate((d) => {
-      blocked = setStableCount(d, barn, n);
-    });
-    if (blocked.length)
-      toast(`${blocked.join(' and ')} ${blocked.length === 1 ? 'has a horse' : 'have horses'} in. Move them first`, {
+    const full = stablesInTheWay(db, barn, n);
+    if (full.length)
+      return toast(`${full.join(' and ')} ${full.length === 1 ? 'has a horse' : 'have horses'} in. Move them first`, {
         icon: 'alert-circle',
       });
+    mutate((d) => setStableCount(d, barn, n));
   };
 
   const remove = () =>

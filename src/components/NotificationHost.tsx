@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui';
 import { upcomingVaccineReminders } from '@/data/notify';
-import { dailyRules, hasRulesDue } from '@/data/rules';
+import { rulesDue } from '@/data/rules';
 import { useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
 import { inQuietHours } from '@/data/util';
@@ -80,7 +80,8 @@ export function NotificationHost() {
   useEffect(() => {
     if (!upToDate) return;
     const sweep = () => {
-      if (hasRulesDue(dbRef.current, undefined, role)) mutate((d) => void dailyRules(d, undefined, role));
+      const due = rulesDue(dbRef.current, undefined, role);
+      if (due.length) mutate((d) => due.forEach((rule) => rule(d)));
     };
     sweep();
     const id = setInterval(sweep, 60 * 60 * 1000);

@@ -1,5 +1,6 @@
 import { type Href, router } from 'expo-router';
 
+import type { Result } from './storeTypes';
 import type { Role } from './types';
 import { homeFor } from './util';
 
@@ -10,6 +11,12 @@ import { homeFor } from './util';
 export function goBack(otherwise: Href = '/') {
   if (router.canGoBack()) router.back();
   else router.replace(otherwise);
+}
+
+/** Where someone goes once they're signed in: their own pages, or the page for joining a yard if they aren't in one. */
+export function afterSignIn(r: Result): Href {
+  if (r.role) return homeFor(r.role);
+  return r.wrongCode ? { pathname: '/join', params: { code: r.wrongCode, wrong: 1 } } : '/join';
 }
 
 /** Which tab each page belongs under, so the menu shows where you are and Back always has somewhere sensible to go. */

@@ -4,6 +4,7 @@ import type { Unsent } from './keeper';
 import type { Membership } from './server';
 import type { Account, DB } from './types';
 import { addDays, today } from './util';
+import { normalizeCode } from './yards';
 
 /**
  * What the app showed last, kept on the device while someone is signed in, so it opens at once with or without signal
@@ -15,6 +16,7 @@ import { addDays, today } from './util';
 
 const COPY = 'hoofandhome:last-seen';
 const UNSENT = 'hoofandhome:unsent';
+const INVITES = 'hoofandhome:invites';
 const SHAPE = 1; // goes up when what's kept changes shape, so an old copy isn't misread
 const DAYS = 21; // older than this, it's no use to anyone
 const PIECE = 500_000; // Android can only read back about 2 MB at a time, so a big yard is kept in pieces
@@ -79,7 +81,16 @@ export const readLastSeen = () =>
 
 export const keepLastSeen = (x: LastSeen) => soon(() => write(COPY, { ...x, db: lighter(x.db, x.account.id), shape: SHAPE }));
 
-export const forgetLastSeen = () => soon(() => clear(COPY));
+export const forgetLastSeen = () => soon(() => Promise.all([clear(COPY), clear(INVITES)]));
+
+/**
+ * The yard each invite led to, by its code. People go back to the text and tap the invite again to open the app, and only
+ * the yard owner's device is told the codes: this is how anyone else's knows it's the yard they're already in.
+ */
+export const readInvites = async () => (await soon(() => read<Record<string, string>>(INVITES))) ?? {};
+
+export const keepInvite = (code: string, yard: string) =>
+  soon(async () => write(INVITES, { ...(await read<Record<string, string>>(INVITES)), [normalizeCode(code)]: yard }));
 
 type Kept = Unsent & { by: string };
 

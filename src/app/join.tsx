@@ -1,24 +1,42 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { FrontDoor } from '@/components/FrontDoor';
+import { toast } from '@/components/Toast';
 import { Body, Button, Field, Notice, Screen, Section, Segmented } from '@/components/ui';
+import { readInvites } from '@/data/lastSeen';
 import { useStore } from '@/data/store';
+import { homeFor } from '@/data/util';
 import { space } from '@/theme';
 
 /**
  * Join a yard with its code, or set up a new one. For new accounts with no yard yet, and anyone adding another yard.
- * An invite link fills in the code: /join?code=…
+ * An invite link fills in the code: /join?code=… After signing up with a code that isn't any yard's, it comes with
+ * `wrong` too, to say so.
  */
 export default function Join() {
-  const { account, me, joinYard, createYard, signOut } = useStore();
-  const invite = (useLocalSearchParams<{ code?: string }>().code ?? '').trim().toUpperCase();
+  const { account, me, db, myYards, joinYard, createYard, switchYard, signOut } = useStore();
+  const params = useLocalSearchParams<{ code?: string; wrong?: string }>();
+  const invite = (params.code ?? '').trim().toUpperCase();
   const [way, setWay] = useState<'join' | 'run'>('join');
   const [code, setCode] = useState(invite);
   const [yardName, setYardName] = useState('');
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState(params.wrong ? 'No yard has that code. Check it with your yard, then try again.' : '');
   const [busy, setBusy] = useState(false);
+
+  // People tap an old invite to get back to the app. If it's for a yard they're in, that's where it takes them.
+  const [invites, setInvites] = useState<Record<string, string>>();
+  useEffect(() => void readInvites().then(setInvites), []);
+  const theirs = invites && myYards.find((y) => y.id === invites[invite]);
+  const [there, role] = [theirs?.id, theirs?.role];
+  useEffect(() => {
+    if (!there || !role) return;
+    if (there !== db.yard.id) switchYard(there);
+    router.replace(homeFor(role));
+    // Only when it's first known: not again once the yard has changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [there, role]);
 
   const run = async (step: () => Promise<void>) => {
     if (busy) return;
@@ -34,8 +52,10 @@ export default function Join() {
     run(async () => {
       const r = await joinYard(code);
       setProblem(r.problem ?? '');
-      // New horse owners go straight to setting up their horse; staff to the yard.
-      if (!r.problem) router.replace(r.role === 'staff' ? '/yard' : '/setup/horse');
+      if (r.problem) return;
+      if (r.already) toast('You’ve already joined this yard, so here it is');
+      // New horse owners go straight to setting up their horse; everyone else to the yard.
+      router.replace(r.role === 'owner' && !r.already ? '/setup/horse' : homeFor(r.role ?? 'owner'));
     });
 
   const setUp = () =>
@@ -99,6 +119,7 @@ export default function Join() {
     </>
   );
 
+  if (me && invite && (!invites || theirs)) return null;
   // Already at a yard: this is adding another, so it's an ordinary page.
   if (me)
     return (

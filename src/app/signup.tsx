@@ -6,9 +6,11 @@ import { FrontDoor } from '@/components/FrontDoor';
 import { type Press, eased } from '@/components/press';
 import { Button, Card, Field, Icon, IconBadge, type IconName, LinkText, Notice, Row, Small, Strong } from '@/components/ui';
 import { tellMyYard } from '@/data/invites';
+import { afterSignIn } from '@/data/nav';
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
 import { homeFor } from '@/data/util';
+import { normalizeCode } from '@/data/yards';
 import { colors, fonts, radius, space } from '@/theme';
 
 const KINDS: { key: Role; icon: IconName; title: string; text: string }[] = [
@@ -45,7 +47,12 @@ export default function SignUp() {
   // What's wrong with each box, shown under it once they've tried to go on, and gone as soon as it's right.
   const wrong = {
     yardName: kind === 'yard' && !yardName.trim() ? 'Add the name of your yard.' : '',
-    code: kind === 'staff' && !code.trim() ? 'Add the staff code from your invite.' : '',
+    code:
+      kind !== 'staff' || normalizeCode(code).startsWith('STAFF-')
+        ? ''
+        : code.trim()
+          ? 'Staff codes start with STAFF-. If yours doesn’t, it may be the one for horse owners: ask your yard for the staff code.'
+          : 'Add the staff code from your invite.',
     name: form.name.trim() ? '' : 'Add your name.',
     email: /^\S+@\S+\.\S+$/.test(form.email.trim()) ? '' : 'Add an email address, like name@example.com.',
     password: form.password.length >= 8 ? '' : 'Use at least 8 characters.',
@@ -63,8 +70,7 @@ export default function SignUp() {
       if (r.problem) return;
       if (r.notice) return setSent(r.notice); // They confirm their email first.
       // Next: set up the new yard, or the new owner's horse. Staff go straight to the yard.
-      const to: Href =
-        r.role === 'yard' ? '/setup/yard' : r.role === 'staff' ? '/yard' : r.role === 'owner' ? '/setup/horse' : '/join';
+      const to: Href = r.role === 'yard' ? '/setup/yard' : r.role === 'owner' ? '/setup/horse' : afterSignIn(r);
       setLeaving(to);
       router.replace(to);
     } finally {

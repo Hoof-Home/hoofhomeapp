@@ -7,7 +7,7 @@ import { signalBack } from '@/lib/supabase';
 import { passwordProblem } from './auth';
 import { setUploader } from './images';
 import { GOOD_SIGNAL, NoSignal, type Signal, makeKeeper } from './keeper';
-import { forgetLastSeen, forgetUnsent, keepLastSeen, keepUnsent, readLastSeen, readUnsent } from './lastSeen';
+import { forgetLastSeen, forgetUnsent, keepInvite, keepLastSeen, keepUnsent, readLastSeen, readUnsent } from './lastSeen';
 import { forgetPictureLinks } from './pictureLinks';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE } from './plan';
 import {
@@ -18,6 +18,7 @@ import {
   confirmedUrl,
   loadYard,
   isLater,
+  joinWith,
   makeYard,
   say,
   sb,
@@ -30,7 +31,7 @@ import {
 } from './server';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { signUpProblem } from './storeTypes';
-import type { Account, DB, Role } from './types';
+import type { Account, DB } from './types';
 import { blankYard, normalizeCode, removeFromYard } from './yards';
 
 /**
@@ -81,7 +82,7 @@ function connect(update: (patch: Partial<View>) => void) {
   let yards: Membership[] = [];
   let seen: Seen = new Map();
   let visit = 0; // goes up when someone signs out, so anything still on its way for them is dropped
-  let entering: { id: string; done: Promise<Role | undefined> } | undefined;
+  let entering: { id: string; done: Promise<Result> } | undefined;
   let wake: (() => void) | undefined; // stops waiting and tries to open the app again now
 
   const me = () => yards.find((y) => y.id === keeper.yard())?.role;
@@ -222,12 +223,12 @@ function connect(update: (patch: Partial<View>) => void) {
   /* ---------- Coming in and going out ---------- */
 
   /** Once each time someone signs in: links people added by hand, finishes a sign-up, and opens their yard. */
-  function enter(user: AuthUser): Promise<Role | undefined> {
+  function enter(user: AuthUser): Promise<Result> {
     if (entering?.id === user.id) return entering.done;
     // Someone else's yard is showing: this device was kept signed in as them.
     if (account && account.id !== user.id) clear();
     const mine = visit;
-    const done = (async () => {
+    const done = (async (): Promise<Result> => {
       const who = accountOf(user);
       const [added, first, last] = await Promise.all([
         claimInvites(),
@@ -237,13 +238,18 @@ function connect(update: (patch: Partial<View>) => void) {
       // A sign-up that had to wait for the email to be confirmed: join or set up the yard now.
       const pending = (user.user_metadata as { pending?: Pending } | undefined)?.pending;
       let joined: string | undefined;
+      let wrongCode: string | undefined;
       if (pending && 'code' in pending) {
-        const { data } = await sb().rpc('join_yard', { p_code: pending.code, p_name: who.name, p_phone: who.phone });
-        joined = (data as { yardId?: string } | null)?.yardId;
+        const r = await joinWith(pending.code, who);
+        if ('problem' in r) wrongCode = pending.code;
+        else {
+          joined = r.yardId;
+          void keepInvite(pending.code, joined);
+        }
       } else if (pending && 'yardName' in pending) joined = await makeYard(who, pending.yardName);
       if (pending) await sb().auth.updateUser({ data: { pending: null } });
       const now = added || pending ? await yardsOf(user.id) : first;
-      if (mine !== visit) return undefined;
+      if (mine !== visit) return {};
 
       const wanted = joined ?? keeper.yard() ?? last;
       const pick = now.find((m) => m.id === wanted) ?? now[0];
@@ -251,10 +257,10 @@ function connect(update: (patch: Partial<View>) => void) {
       yards = now;
       // It may be on the screen already, from last time.
       if (!pick || pick.id !== keeper.yard()) await openYard(pick?.id);
-      if (mine !== visit) return undefined;
+      if (mine !== visit) return {};
       update({ account, yards, ready: true, stuck: false });
       keepSoon();
-      return pick?.role;
+      return pick ? { role: pick.role } : { wrongCode };
     })();
     entering = { id: user.id, done };
     done.catch(() => {
@@ -398,10 +404,7 @@ function connect(update: (patch: Partial<View>) => void) {
           }`,
         };
       try {
-        const role = await enter(data.user);
-        if ('code' in choice && !role)
-          return { problem: 'Your account is made, but that yard code didn’t work. Try it again here.' };
-        return { role };
+        return await enter(data.user);
       } catch (e) {
         return { problem: why(e) };
       }
@@ -412,7 +415,7 @@ function connect(update: (patch: Partial<View>) => void) {
       const { data, error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
       if (error || !data.user) return { problem: say(error?.message) };
       try {
-        return { role: await enter(data.user) };
+        return await enter(data.user);
       } catch (e) {
         return { problem: why(e) };
       }
@@ -431,14 +434,13 @@ function connect(update: (patch: Partial<View>) => void) {
     joinYard: async (code: string): Promise<Result> => {
       if (!account) return { problem: 'Log in first.' };
       if (!code.trim()) return { problem: 'Type in your yard code.' };
-      if (await keeper.settle(SETTLE)) return { problem: why(new NoSignal()) };
-      const { data, error } = await sb().rpc('join_yard', { p_code: code, p_name: account.name, p_phone: account.phone });
-      if (error) return { problem: say(error.message) };
-      const r = data as { problem?: string; yardId?: string; role?: Role };
-      if (r.problem || !r.yardId) return { problem: r.problem ?? say(undefined) };
       try {
-        await afterJoining(r.yardId);
-        return { role: r.role };
+        if (await keeper.settle(SETTLE)) throw new NoSignal();
+        const r = await joinWith(code, account);
+        if ('problem' in r) return r;
+        void keepInvite(code, r.yardId);
+        if (r.yardId !== keeper.yard()) await afterJoining(r.yardId);
+        return { role: r.role, already: r.already };
       } catch (e) {
         return { problem: why(e) };
       }
@@ -522,7 +524,7 @@ function connect(update: (patch: Partial<View>) => void) {
       const set = await sb().auth.updateUser({ password: next });
       if (set.error) return { problem: say(set.error.message) };
       try {
-        return { role: await enter(data.user), notice: 'Password changed.' };
+        return { ...(await enter(data.user)), notice: 'Password changed.' };
       } catch (e) {
         return { problem: why(e) };
       }

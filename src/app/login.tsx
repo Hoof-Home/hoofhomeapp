@@ -6,6 +6,7 @@ import { FrontDoor } from '@/components/FrontDoor';
 import { Button, Field, LinkText, Notice, Small } from '@/components/ui';
 import { DEMO_PASSWORD } from '@/data/auth';
 import { useStore } from '@/data/store';
+import { afterSignIn } from '@/data/nav';
 import { homeFor } from '@/data/util';
 import { space } from '@/theme';
 
@@ -56,8 +57,7 @@ export default function LogIn() {
       setNote('');
       const r = await logIn(email, password);
       setProblem(r.problem ?? '');
-      if (r.problem) return;
-      leave(r.role ? homeFor(r.role) : '/join');
+      if (!r.problem) leave(afterSignIn(r));
     });
 
   // With the server, a forgotten password takes two steps: email a code, then enter it with the new password.
@@ -75,7 +75,7 @@ export default function LogIn() {
       setProblem(r.problem ?? '');
       if (r.problem) return;
       if (server) {
-        leave(r.role ? homeFor(r.role) : '/join');
+        leave(afterSignIn(r));
         return;
       }
       setForgot(false);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { billableRequest } from '@/data/billing';
@@ -18,7 +18,7 @@ const NEW_CATEGORY = 'New category…';
 /** 520 as "520", 52.5 as "52.50". */
 const inPounds = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
-/** A price you can type straight into. Saves as you type. */
+/** A price you can type straight into. It saves when you pause or leave the box. Left empty, it goes back to what it was. */
 export function PriceInput({
   value,
   onChange,
@@ -28,13 +28,23 @@ export function PriceInput({
   onChange: (n: number) => void;
   label?: string;
 }) {
-  const [text, setText] = useState(() => inPounds(value));
+  const [typed, setTyped] = useState<string | undefined>(); // while they're in the box
   const [focused, setFocused] = useState(false);
-  // Follow changes made elsewhere (e.g. a lesson price worked out from the 30-minute one), but not while typing.
+  const save = () => {
+    const price = Number(typed);
+    if (typed && Number.isFinite(price) && price !== value) onChange(price);
+  };
+  const latest = useRef(save);
   useEffect(() => {
-    if (!focused) setText(inPounds(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, focused]);
+    latest.current = save;
+  });
+  useEffect(() => {
+    if (typed === undefined) return;
+    const pause = setTimeout(() => latest.current(), 600);
+    return () => clearTimeout(pause);
+  }, [typed]);
+  // The page can be left without the box losing focus first (Back on a phone, say).
+  useEffect(() => () => latest.current(), []);
   return (
     <View
       style={{
@@ -51,17 +61,17 @@ export function PriceInput({
     >
       <Text style={{ fontFamily: fonts.sansMedium, fontSize: 16, color: colors.muted }}>£</Text>
       <TextInput
-        value={text}
+        value={typed ?? inPounds(value)}
         keyboardType="decimal-pad"
         accessibilityLabel={label}
         selectTextOnFocus
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChangeText={(v) => {
-          const clean = v.replace(/[^\d.]/g, '');
-          setText(clean);
-          onChange(Number(clean) || 0);
+        onBlur={() => {
+          setFocused(false);
+          save();
+          setTyped(undefined);
         }}
+        onChangeText={(v) => setTyped(v.replace(/[^\d.]/g, ''))}
         style={[
           { flex: 1, minWidth: 0, padding: 0, fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink, textAlign: 'right' },
           tabular,
@@ -99,7 +109,7 @@ export function PriceRow({
   );
 }
 
-/** Monthly price for each livery type, with how many horses are on it. Saves as you type. */
+/** Monthly price for each livery type, with how many horses are on it. */
 export function LiveryPrices() {
   const { db, mutate } = useStore();
   const kinds = Object.keys(db.yard.liveryPrices) as LiveryType[];
