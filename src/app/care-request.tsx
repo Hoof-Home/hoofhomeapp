@@ -77,7 +77,10 @@ function CareRequestScreen() {
           <>
             {ready && (
               <Small style={{ textAlign: 'center', marginBottom: space.sm }}>
-                {name}, {relativeDay(date) === 'Today' || relativeDay(date) === 'Tomorrow' ? relativeDay(date).toLowerCase() : relativeDay(date)}
+                {name},{' '}
+                {relativeDay(date) === 'Today' || relativeDay(date) === 'Tomorrow'
+                  ? relativeDay(date).toLowerCase()
+                  : relativeDay(date)}
                 : {label}
               </Small>
             )}

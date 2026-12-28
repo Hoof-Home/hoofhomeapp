@@ -29,7 +29,7 @@ export function inviteStaff(db: DB) {
 /** For a horse owner whose yard isn't on Hoof & Home yet: a message to send to whoever runs it. */
 export function tellMyYard() {
   return shareText(
-    `Have you seen Hoof & Home? It puts the whole yard in one place: requests, the diary, messages, every horse’s details and the livery bills. You can look round a sample yard before signing up: ${APP_URL}`,
+    `Have you seen Hoof & Home? It puts the whole yard in one place: requests, the diary, messages, every horse's details and the livery bills. You can look round a sample yard before signing up: ${APP_URL}`,
     'Hoof & Home, for livery yards',
   );
 }

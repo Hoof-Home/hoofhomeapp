@@ -141,10 +141,33 @@ function earlierInvoices(sent: (monthsAgo: number) => string, month: (monthsAgo:
   );
 }
 
+/** What's going on at the sample yard at this time of year, so nobody looking round in July finds mince pies. */
+function inSeason(t: string) {
+  const month = Number(t.slice(5, 7));
+  const showDay = addDays(t, 5);
+  const showMonth = Number(showDay.slice(5, 7));
+  const season = ['Winter', 'Spring', 'Summer', 'Autumn'][Math.floor((showMonth % 12) / 3)];
+  const social = Number(addDays(t, 8).slice(5, 7));
+  const cold = month >= 10 || month <= 3;
+  return {
+    show: showMonth === 12 && Number(showDay.slice(8)) < 27 ? 'Christmas' : season,
+    social: social === 12 ? 'mince pie evening' : social >= 6 && social <= 8 ? 'barbecue' : 'quiz night',
+    turnout: cold ? 'Winter turnout' : 'Summer turnout',
+    turnoutNote: cold ? 'Please bring rugs in to dry by 4pm.' : 'Please leave fly rugs and masks on your stable door.',
+    resting: cold ? 'Resting until spring' : 'Resting until autumn',
+    rug: cold
+      ? 'Could Bramble wear her 100g today please? It’s meant to be mild.'
+      : 'Could Bramble have her fly mask on today please? It’s meant to be hot.',
+  };
+}
+
 /** Sample yard used in demo mode. Dates are relative to today so the demo always looks current. */
 export function seed(): DB {
   const t = today();
   const d = (n: number) => addDays(t, n);
+  const dayName = (n: number) => parseDate(d(n)).toLocaleDateString('en-GB', { weekday: 'long' });
+  const now = inSeason(t);
+  const showReminder = `Reminder: ${now.show} show entries close on ${dayName(3)}!`;
   const ts = (n: number, h: number, m = 0) => {
     const x = new Date();
     x.setDate(x.getDate() + n);
@@ -171,7 +194,7 @@ export function seed(): DB {
       name: 'Willowbrook Farm',
       address: 'Long Lane, Little Ashby, Oxfordshire',
       about:
-        'A small, friendly livery yard with 14 stables, all-weather turnout, an indoor school and two outdoor arenas. Yard hours 7am–8pm.',
+        'A small, friendly livery yard with seven stables, all-weather turnout, an indoor school and two outdoor arenas. Yard hours 7am–8pm.',
       arenas: SEED_ARENAS,
       arenaOpenHour: 7,
       arenaCloseHour: 20,
@@ -332,7 +355,7 @@ export function seed(): DB {
         turnoutSummer: 'Kept in',
         turnout: 'Box rest — in-hand walking only',
         underVetCare: true,
-        vetCareNote: 'Box rest for a stone bruise, near fore. Poultice daily, recheck Friday.',
+        vetCareNote: `Box rest for a stone bruise, near fore. Poultice daily, recheck ${dayName(3)}.`,
         feeding: {
           am: '1 scoop Conditioning Mix',
           pm: '1 scoop Conditioning Mix, linseed',
@@ -395,7 +418,7 @@ export function seed(): DB {
     paddocks: [
       { id: 'p1', name: 'Long Meadow', notes: 'Mares', resting: false },
       { id: 'p2', name: 'Orchard', notes: 'Geldings', resting: false },
-      { id: 'p3', name: 'Top Field', notes: 'Resting until spring', resting: true },
+      { id: 'p3', name: 'Top Field', notes: now.resting, resting: true },
     ],
     visits: [
       {
@@ -433,7 +456,7 @@ export function seed(): DB {
     events: [
       {
         id: 'e1',
-        title: 'Christmas show jumping',
+        title: `${now.show} show jumping`,
         kind: 'Competition',
         date: d(5),
         time: '10:00',
@@ -449,14 +472,14 @@ export function seed(): DB {
         location: 'Willowbrook arena',
         description: '45 min private sessions, £45. Book via Harriet.',
       },
-      { id: 'e3', title: 'Liveries’ mince pie evening', kind: 'Social', date: d(8), time: '18:30', location: 'Tack room' },
+      { id: 'e3', title: `Liveries’ ${now.social}`, kind: 'Social', date: d(8), time: '18:30', location: 'Tack room' },
       { id: 'e4', title: 'Yard closed for muck heap collection', kind: 'Yard', date: d(15), time: '08:00' },
     ],
     updates: [
       {
         id: 'up1',
-        title: 'Winter turnout',
-        body: 'From Monday the Top Field is resting. Mares in Long Meadow, geldings in the Orchard. Please bring rugs in to dry by 4pm.',
+        title: now.turnout,
+        body: `From Monday the Top Field is resting. Mares in Long Meadow, geldings in the Orchard. ${now.turnoutNote}`,
         date: d(-2),
         pinned: true,
       },
@@ -492,19 +515,19 @@ export function seed(): DB {
           {
             id: 'm1',
             fromId: 'u_olivia',
-            body: 'Morning! Could Bramble wear her 100g today please? It’s meant to be mild.',
+            body: `Morning! ${now.rug}`,
             at: ts(-1, 7, 40),
           },
           {
             id: 'm2',
             fromId: 'u_yard',
-            body: 'Of course — done. She was a superstar for the farrier booking too, all set for Thursday.',
+            body: `Of course — done. And the farrier’s all set for ${dayName(2)}.`,
             at: ts(-1, 8, 5),
           },
           {
             id: 'm3',
             fromId: 'u_yard',
-            body: 'Reminder: Christmas show entries close Friday!',
+            body: showReminder,
             at: ts(0, 7, 30),
             broadcast: true,
           },
@@ -520,7 +543,7 @@ export function seed(): DB {
           {
             id: 'm3b',
             fromId: 'u_yard',
-            body: 'Reminder: Christmas show entries close Friday!',
+            body: showReminder,
             at: ts(0, 7, 30),
             broadcast: true,
           },
@@ -535,7 +558,7 @@ export function seed(): DB {
           {
             id: 'm3c',
             fromId: 'u_yard',
-            body: 'Reminder: Christmas show entries close Friday!',
+            body: showReminder,
             at: ts(0, 7, 30),
             broadcast: true,
           },

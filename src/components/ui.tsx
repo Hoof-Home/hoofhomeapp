@@ -594,6 +594,9 @@ export function Tiles({ items }: { items: (Tile | false | null | undefined | '')
       : n === 7 || n === 8
         ? 4
         : 3;
+  // Rows of them on a phone are kept low, so what's under them still shows on the first screen.
+  const low = !beside && !wide;
+  const spot = low ? 34 : 38;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>
       {list.map((t) => (
@@ -606,7 +609,8 @@ export function Tiles({ items }: { items: (Tile | false | null | undefined | '')
               styles.tile,
               beside
                 ? { flexDirection: 'row', justifyContent: 'flex-start', gap: 10, minHeight: 62, paddingHorizontal: 12 }
-                : { flexGrow: 1, minHeight: 96 },
+                : { flexGrow: 1, minHeight: low ? 78 : 96 },
+              low && { gap: 6, paddingVertical: 9 },
               eased,
               hovered && { boxShadow: shadow.hover, borderColor: colors.taupe },
               pressed && pressedStyle,
@@ -614,15 +618,15 @@ export function Tiles({ items }: { items: (Tile | false | null | undefined | '')
           >
             <View
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
+                width: spot,
+                height: spot,
+                borderRadius: spot / 2,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: t.tone === 'saddle' ? colors.saddleSoft : colors.moss,
               }}
             >
-              <Icon name={t.icon} size={18} color={t.tone === 'saddle' ? colors.saddle : colors.forest} />
+              <Icon name={t.icon} size={low ? 17 : 18} color={t.tone === 'saddle' ? colors.saddle : colors.forest} />
               {!!t.badge && (
                 <View style={styles.tileBadge}>
                   <Text style={styles.tileBadgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
