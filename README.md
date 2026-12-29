@@ -159,7 +159,7 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 insert into public.app_admins (user_id) select id from auth.users where email = 'their login email' on conflict do nothing;
 ```
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. Run them against a test project (they undo everything when they finish):
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. `npm test -- rules` runs both on a database of their own (see [tests/README.md](tests/README.md)). To run them on a Supabase test project instead (they undo everything when they finish):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
@@ -223,11 +223,12 @@ assets/                 logo, app icon, splash, arch pattern, fonts
 supabase/
   migrations/           the database: tables, privacy rules, server functions, photo storage
   tests/                permission checks for each kind of person
+tests/                  npm test: uses the app the way people do and checks it all still works (its README explains)
 ```
 
 **Brand:** Hunter Green `#1B3526`, Warm Cream `#F5E7D6`, Stone Taupe `#B8A38C` and Saddle Brown `#7A4A34`, with Montserrat for text and Playfair Display for headings. The font files in `assets/fonts` are trimmed to the letters the app uses so it opens quickly; the README there says how to make them again. The app icon and logo files come from the Hoof & Home logo.
 
-Checks: `npm run typecheck` and `npx expo-doctor`.
+Checks: `npm test` (what it covers and what it needs is in [tests/README.md](tests/README.md)), `npm run typecheck` and `npx expo-doctor`.
 
 ## Next steps
 
