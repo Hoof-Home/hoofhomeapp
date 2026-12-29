@@ -29,7 +29,17 @@ import {
   styles,
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
-import { billedFor, lastMonth, liveryBilled, monthName, monthOf, nextMonth, planRun, runInvoices } from '@/data/billing';
+import {
+  billedFor,
+  daysInMonth,
+  lastMonth,
+  liveryBilled,
+  monthName,
+  monthOf,
+  nextMonth,
+  planRun,
+  runInvoices,
+} from '@/data/billing';
 import { inviteOwners } from '@/data/invites';
 import { useMe, useStore } from '@/data/store';
 import { addDays, money, plural, today } from '@/data/util';
@@ -45,9 +55,13 @@ function InvoiceRun() {
   const months = [lastMonth(thisMonth), thisMonth, nextMonth(thisMonth)];
   const owners = db.users.filter((u) => u.role === 'owner');
   const liveries = db.horses.filter((h) => owners.some((o) => o.id === h.ownerId));
-  // Opens on this month, or on the next one when this one's all been billed.
+  // Opens on this month, or on the next one when this one's all been billed and is in its last ten days. Any sooner, and
+  // somebody looking back in to see that January's have gone would find February's ready to send.
+  const nearlyOver = daysInMonth(thisMonth) - Number(t.slice(8)) <= 10;
   const [month, setMonth] = useState(() =>
-    liveries.length && liveries.every((h) => billedFor(db, thisMonth).has(h.ownerId) || liveryBilled(db, h, thisMonth))
+    nearlyOver &&
+    liveries.length &&
+    liveries.every((h) => billedFor(db, thisMonth).has(h.ownerId) || liveryBilled(db, h, thisMonth))
       ? months[2]
       : thisMonth,
   );
@@ -226,7 +240,7 @@ function InvoiceRun() {
                 style={{ flex: 1 }}
                 onPress={() =>
                   confirm(
-                    `Send ${plural(chosen.length, 'invoice')} for ${money(total)}? ${chosen.length === 1 ? 'The owner gets' : 'Each owner gets'} a notification and can pay straight away.`,
+                    `Send ${plural(chosen.length, 'invoice')} for ${name}, ${money(total)} in all? ${chosen.length === 1 ? 'The owner gets' : 'Each owner gets'} a notification and can pay straight away.`,
                     () => make(true),
                     'Send',
                   )

@@ -133,11 +133,10 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
   const [issued, setIssued] = useState(t);
   const [dueDate, setDueDate] = useState<string>();
   const due = dueDate ?? addDays(issued, auto?.dueDays ?? 14);
-  // This month, or the next one once this month's livery is all billed.
+  // Always this month to begin with, even once its livery has been billed. Next month's is there to choose, but doesn't put
+  // itself on, or it would go out with somebody's one-off charge.
   const thisMonth = monthOf(t);
-  const [chosenMonth, setMonth] = useState<string>();
-  const month =
-    chosenMonth ?? (horses.length && horses.every((h) => liveryBilled(db, h, thisMonth)) ? nextMonth(thisMonth) : thisMonth);
+  const [month, setMonth] = useState(thisMonth);
   const [parts, setParts] = useState<Record<string, Part>>({});
   const [partFor, setPartFor] = useState<string>();
   // Only what's been changed from the suggestions, by key.
