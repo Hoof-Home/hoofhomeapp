@@ -129,7 +129,11 @@ test('an invoice from 2026, with a set-up fee and the same off it, can still be 
   same(await now(), [520, 40], 'they come off together');
 });
 
-test('money off comes off', async ({ api, go, tap, fill, db, see }) => {
+test('money off comes off', async ({ api, prep, go, tap, fill, db, see }) => {
+  // On a Saturday she has a lesson to pay for too.
+  await prep((yard) => {
+    for (const l of yard.lessons) if (l.booking?.ownerId === 'u_sophie') delete l.booking;
+  });
   await go('/invoice/new?ownerId=u_sophie');
   await chooseMonth(api);
   await tap('Something else');
