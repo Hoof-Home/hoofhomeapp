@@ -272,15 +272,8 @@ test('people: by hand, make them staff, take them out', async ({ api, go, tap, a
   await tap('Remove from the yard');
   await see(/Monty will come off the yard’s list/);
   await see(/They still owe £320\.00/);
-  await answer('Remove');
-  const yard = await db();
-  ok(!yard.users.some((u) => u.id === 'u_james') && !yard.horses.some((h) => h.id === 'h_monty'), 'James and Monty gone');
-  ok(
-    yard.invoices.some((i) => i.ownerId === 'u_james'),
-    'his invoices stay',
-  );
-  await go('/yard/billing');
-  await see('Left the yard');
+  await tap('Give 7 days’ notice');
+  ok((await db()).users.find((u) => u.id === 'u_james').notice, 'on notice');
 });
 
 test('new owner checklist: add, rename, tick on their page', async ({ api, go, tap, fill, see, db, page }) => {

@@ -56,6 +56,7 @@ To run only some of them:
 | `lessons.js`        | the yard offering lessons, and owners booking them                                      |
 | `people.js`         | each person's own settings, notifications and data, and messages to several people      |
 | `settings.js`       | the yard's settings, one section at a time                                              |
+| `notice.js`         | removing a horse owner: their 7 days’ notice, and what happens when it’s up             |
 | `signal.js`         | a weak signal, no signal, and two people busy at once                                   |
 | `opening.js`        | the app opening with no signal at all, and picking up new versions                      |
 | `short-messages.js` | the messages that pop up at the bottom don't cover a button                             |

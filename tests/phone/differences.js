@@ -57,10 +57,9 @@ test('the phone itself asks before anyone is taken off the yard', async () => {
   await go('/yard-settings?tab=Users');
   await tap(/^More for James Carter/);
   await tap(/^Remove from the yard/);
-  expect(phone.asked.title).toMatch(/^Remove James Carter/);
+  await tap(/^Give 7 days/);
+  expect((await db()).users.find((u) => u.id === 'u_james').notice).toBeTruthy();
   expect(await james()).toBe(true);
-  await sayYes();
-  expect(await james()).toBe(false);
 });
 
 test('a message', async () => {

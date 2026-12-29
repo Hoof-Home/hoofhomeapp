@@ -300,13 +300,20 @@ test(
 test(
   'taken out of the yard while it’s open',
   { tag: ['@james', '@errors-expected'] },
-  async ({ go, tap, see, gone, arrive, other, page }) => {
+  async ({ go, tap, see, gone, arrive, other, page, home, db }) => {
     await go('/owner');
     await see(TODAY);
     const yard = await other('u_yard', '/yard-settings?tab=Users');
     await yard.tap('More for James Carter');
     await yard.tap('Remove from the yard');
-    await yard.answer('Remove');
+    await yard.tap('Give 7 days’ notice');
+    await yard.db();
+    // His phone hears of it, and says so, long before the time is up.
+    await see('You’re being removed from Willowbrook Farm', SOON);
+    await db();
+    await sql(
+      `update public.records set data = jsonb_set(data, '{notice,until}', '"2000-01-01"') where yard_id = '${home.yard}' and id = '${home.map.u_james}' and kind = 'users'`,
+    );
     await see('Join the yard', SOON);
     await arrive('/join');
     await see(/^You’re no longer in Willowbrook Farm\./);
