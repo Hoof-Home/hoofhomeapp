@@ -239,6 +239,17 @@ select tests.ok(tests.plan('y_birch') ->> 'state' = 'late' and tests.sub('y_birc
 select stripe.payment_works('y_birch');
 select tests.ok(tests.plan('y_birch') ->> 'state' = 'paying', 'and then all’s well again');
 
+-- A promotion code for some free months.
+select tests.day('2027-03-05');
+select stripe.code_makes_it_free('y_birch');
+select tests.ok(tests.plan('y_birch') = '{"on": true, "state": "paying", "next": "2027-04-05"}', 'a month that a code makes free isn’t one it’s paying for');
+select tests.day('2027-04-05');
+select stripe.payment_works('y_birch');
+select tests.ok(tests.plan('y_birch') = '{"on": true, "state": "paying", "next": "2027-05-05", "since": "2027-04-05"}', 'and once the code runs out, it’s paying from then');
+select tests.day('2027-05-05');
+select stripe.payment_works('y_birch');
+select tests.ok(tests.plan('y_birch') = '{"on": true, "state": "paying", "next": "2027-06-05", "since": "2027-04-05"}', 'which doesn’t move on with each month');
+
 -- Starting again once it has ended.
 select tests.day('2027-03-05');
 select stripe.it_ends('y_ash');

@@ -77,7 +77,7 @@ function wordsFor(yard: Yard): Words {
       return { text: 'Payments aren’t open yet, so there’s nothing to do. You’ll be told when they are.' };
     case 'paying':
       return {
-        text: `Your next payment is on ${day(next)}.`,
+        text: `${yard.plan?.since ? 'Your next payment is' : 'This month is free. The next one starts'} on ${day(next)}.`,
         button: 'Manage payment',
         does: 'manage',
         hint: 'Change your card, see your receipts, or stop.',
@@ -172,7 +172,7 @@ function Plan({ justPaid }: { justPaid: boolean }) {
       <Card style={{ marginBottom: 28 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Figure size={26}>{SHOWS_PRICE ? PRICE : 'Your plan'}</Figure>
-          {!checking && <Pill {...PILLS[now]} />}
+          {!checking && <Pill {...PILLS[now === 'paying' && !db.yard.plan?.since ? 'free' : now]} />}
         </Row>
         {SHOWS_PRICE && <Small style={{ marginTop: 2 }}>One price for your whole yard, however many horses and people.</Small>}
         <Body style={{ marginTop: space.md }}>{words.text}</Body>

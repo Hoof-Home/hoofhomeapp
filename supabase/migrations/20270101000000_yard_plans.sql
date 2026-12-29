@@ -55,7 +55,7 @@ create table if not exists public.yard_plans (
   session_id text, -- a payment page that has been opened, and may or may not have been finished
   state text, -- paying, late, ending or ended: see YardPlan in src/data/types.ts
   next_on date, -- the next payment, or when they end
-  since date, -- when its payments began, after any free months
+  since date, -- when its payments began, after any free months. Nothing while a promotion code makes them free
   first_paid date, -- its first payment, which is when the yard that told it about us gets its free months
   checked_at timestamptz
 );
@@ -278,6 +278,22 @@ as $$
     p_sub -> 'items' -> 'data' -> 0 ->> 'current_period_end', p_sub ->> 'current_period_end'));
 $$;
 
+-- The day it began to pay, after any free months. Nothing while a promotion code makes them free. p_was is what this was when
+-- Stripe was last asked, as Stripe doesn't say when a code ran out.
+create or replace function public.hh_plan_since(p_sub jsonb, p_was date) returns date
+language sql stable set search_path = ''
+as $$
+  select case
+    when p_sub ->> 'status' = 'active' and p_sub -> 'latest_invoice' ->> 'status' = 'paid'
+      and p_sub -> 'latest_invoice' ->> 'amount_paid' = '0' then null
+    else greatest(
+      public.hh_day(p_sub ->> 'start_date'),
+      public.hh_day(p_sub ->> 'trial_end'),
+      coalesce(case when p_was <= public.hh_today() then p_was end,
+        public.hh_day(coalesce(p_sub -> 'items' -> 'data' -> 0 ->> 'current_period_start', p_sub ->> 'current_period_start'))))
+  end;
+$$;
+
 -- Puts how a yard stands where the app reads it. Says whether that changed anything.
 create or replace function public.hh_plan_tell(p_yard text) returns boolean
 language plpgsql
@@ -360,7 +376,7 @@ begin
     subscription_id = s ->> 'id',
     state = public.hh_plan_state(s),
     next_on = public.hh_plan_next(s),
-    since = greatest(public.hh_day(s ->> 'start_date'), public.hh_day(s ->> 'trial_end')),
+    since = public.hh_plan_since(s, since),
     checked_at = now()
   where yard_id = p_yard;
 
@@ -883,9 +899,9 @@ revoke execute on function
   public.hh_price(), public.hh_price_from(), public.hh_free_months(), public.hh_today(), public.hh_day(text),
   public.hh_seconds(date), public.hh_escape(text), public.hh_stripe_key(), public.hh_payments(), public.hh_plan_open(text),
   public.hh_stripe(text, text, jsonb), public.hh_stripe_price(), public.hh_stripe_portal(), public.hh_plan_state(jsonb),
-  public.hh_plan_next(jsonb), public.hh_plan_tell(text), public.hh_plan_settle(text, jsonb),
-  public.hh_plan_save(text, jsonb), public.hh_plan_check(text), public.hh_thank_referrer(text),
-  public.hh_plan_problem(text), public.hh_way_back(text)
+  public.hh_plan_next(jsonb), public.hh_plan_since(jsonb, date), public.hh_plan_tell(text),
+  public.hh_plan_settle(text, jsonb), public.hh_plan_save(text, jsonb), public.hh_plan_check(text),
+  public.hh_thank_referrer(text), public.hh_plan_problem(text), public.hh_way_back(text)
   from public, anon, authenticated;
 
 revoke execute on function

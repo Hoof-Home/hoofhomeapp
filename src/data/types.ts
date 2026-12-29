@@ -358,7 +358,7 @@ export type YardPlan = {
   state?: 'paying' | 'late' | 'ending' | 'ended';
   /** The day of the next payment, or when it ends (YYYY-MM-DD). */
   next?: string;
-  /** The day its payments began, after any free months (YYYY-MM-DD). */
+  /** The day its payments began, after any free months (YYYY-MM-DD). Not there while a promotion code makes them free. */
   since?: string;
 };
 

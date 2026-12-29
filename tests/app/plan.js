@@ -166,6 +166,38 @@ test(
 );
 
 test(
+  'a promotion code: nothing to pay or to share while it lasts',
+  { tag: '@server' },
+  async ({ api, date, stripe, prep, go, see, gone, tap }) => {
+    const invoice = async (month) => {
+      await go('/invoice/new?ownerId=u_james');
+      await tap(month, { role: 'tab', exact: true });
+      await see(`Full livery, ${month}`);
+    };
+    await notPaying(api);
+    await prep(({ yard }) => void (yard.shareFee = true));
+    await go(PAGE);
+    await tap('Set up payment');
+    await tap('Use a code');
+    await see('All set up. Thank you');
+    await see('Free for now');
+    await see('This month is free. The next one starts on 5 Feb 2027.');
+    await see(/once your own payments have started/);
+    await invoice('January');
+    await gone('Their share for January');
+
+    await date('2027-02-05');
+    await stripe.does('payment_works');
+    await go(PAGE);
+    await see('Your next payment is on 5 Mar 2027.');
+    await invoice('February');
+    await see('Their share for February');
+    await invoice('January');
+    await gone('Their share for January');
+  },
+);
+
+test(
   'on an iPhone’s home screen, Stripe opens on top of the app',
   { tag: '@server' },
   async ({ api, go, see, tap, page, context, home }) => {
@@ -413,13 +445,20 @@ test(
     await see('Only admins can try paying');
     await go(PAGE);
     await setUp(api);
+    const says = async (pill) => {
+      await go('/admin');
+      await see(/^\d+ of \d+ yards paying$/);
+      await tap('Yards', { role: 'tab', exact: true });
+      await page.getByPlaceholder('Search yards or owners').fill(farm);
+      await see(pill);
+    };
+    await says('Paying');
+    await stripe.does('code_makes_it_free');
+    await says('Free this month');
+    await see(/\d+ free this month/);
     await stripe.does('payment_fails');
-    await go('/admin');
-    await see(/^\d+ of \d+ yards paying$/);
+    await says('Payment failed');
     await see(/\d+ failed payment/);
-    await tap('Yards', { role: 'tab', exact: true });
-    await page.getByPlaceholder('Search yards or owners').fill(farm);
-    await see('Payment failed');
     await stripe.on('pk_live_tests');
     await go('/admin');
     await see('That isn’t the right key');

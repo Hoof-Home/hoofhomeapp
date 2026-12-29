@@ -22,7 +22,7 @@ import {
 } from '@/components/ui';
 import { checkPlans, fetchAdminOverview, type AdminOverview, type AdminPerson, type AdminYard } from '@/data/admin';
 import { standing } from '@/data/plan';
-import { formatDate, plural, shortWhen, toISODate } from '@/data/util';
+import { formatDate, plural, shortWhen, today, toISODate } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
 const TABS = ['People', 'Yards', 'Horses'] as const;
@@ -135,9 +135,13 @@ function Total({ label, value }: { label: string; value: number }) {
 /** How a yard stands with its payments to Hoof & Home, in a word or two. Nothing if it has nothing to pay yet. */
 function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeof Pill>['tone'] } | undefined {
   const free = y.freeUntil ?? undefined;
+  const until = (day: string) => `Free until ${formatDate(day, { weekday: false })}`;
   switch (standing({ plan: y.plan ?? undefined, subscription: { freeUntil: free } })) {
-    case 'paying':
-      return { label: 'Paying', tone: 'moss' };
+    case 'paying': {
+      // Set up, but a promotion code may make it free for now, or its free months may still be going.
+      const since = y.plan?.since;
+      return { label: !since ? 'Free this month' : since > today() ? until(since) : 'Paying', tone: 'moss' };
+    }
     case 'late':
       return { label: 'Payment failed', tone: 'rose' };
     case 'ending':
@@ -147,7 +151,7 @@ function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeo
     case 'due':
       return { label: 'Not set up', tone: 'oat' };
     case 'free':
-      return free ? { label: `Free until ${formatDate(free, { weekday: false })}`, tone: 'moss' } : undefined;
+      return free ? { label: until(free), tone: 'moss' } : undefined;
     case 'waiting':
       return undefined;
   }
@@ -176,7 +180,7 @@ function Payments({ overview, stripeSays }: { overview: AdminOverview; stripeSay
   const failed = count('Payment failed');
   const others = [
     failed ? plural(failed, 'failed payment') : '',
-    ...['Stopping', 'Stopped', 'Not set up'].map((l) => (count(l) ? `${count(l)} ${l.toLowerCase()}` : '')),
+    ...['Stopping', 'Stopped', 'Not set up', 'Free this month'].map((l) => (count(l) ? `${count(l)} ${l.toLowerCase()}` : '')),
   ].filter(Boolean);
   return (
     <>

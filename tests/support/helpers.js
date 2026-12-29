@@ -115,17 +115,21 @@ const enter = ([which, person, yard]) => {
 /** Some spaces keep two words on the same line, and nobody can see the difference. */
 const anySpace = (words) => (words instanceof RegExp ? new RegExp(words.source.replaceAll(' ', '\\s'), words.flags) : words);
 
-/** Stripe's own pages: "Put a card in" pays and goes on to wherever that leads, and "Leave Stripe" goes back to the app. */
+/**
+ * Stripe's own pages: "Put a card in" pays and goes on to wherever that leads, "Use a code" does it with a promotion code
+ * for some free months, and "Leave Stripe" goes back to the app.
+ */
 const stripePages = (sql) => async (route) => {
   const url = new URL(route.request().url());
   const id = url.pathname.split('/').pop();
   const [{ f }] = await sql(`select data -> 'fields' as f from stripe.things where id = '${id}'`);
   const to = (address) => `onclick="location.href='${address}'"`;
   let html = `<h1>Stripe</h1><button ${to(f.cancel_url ?? f.return_url)}>Leave Stripe</button>`;
-  if (url.search === '?paid') {
+  if (url.search) {
     await sql(`select stripe.finish('${id}')`);
+    if (url.search === '?code') await sql(`select stripe.code_makes_it_free('${f.client_reference_id}')`);
     html = `<script>location.replace('${f.success_url}')</script>`;
-  } else if (f.success_url) html += `<button ${to('?paid')}>Put a card in</button>`;
+  } else if (f.success_url) html += `<button ${to('?paid')}>Put a card in</button><button ${to('?code')}>Use a code</button>`;
   await route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Stripe</title>${html}` });
 };
 
@@ -288,7 +292,7 @@ function words({ page, context, home, meet, chosen }) {
         await context.setExtraHTTPHeaders(chosen.headers);
         await context.route(/^https:\/\/\w+\.stripe\.com\//, stripePages(ask));
       },
-      /** Something happens to the yard's payments there: payment_fails, payment_works, they_stop or it_ends (stripe.sql). */
+      /** Something happens to the yard's payments there: payment_fails, payment_works, code_makes_it_free, they_stop or it_ends (stripe.sql). */
       does: (what) => ask(`select stripe.${what}('${home.yard}')`),
       /** Someone pays on this payment page, wherever they have it open. */
       finish: (page) => ask(`select stripe.finish('${page}')`),

@@ -166,7 +166,7 @@ insert into public.app_admins (user_id) select id from auth.users where email = 
 
 There's nothing else to make in Stripe: the £10 price, and the page where yards change their card or stop, are made the first time they're needed. In Stripe's settings it's worth adding your logo under **Branding**, and turning on the emails it can send for receipts and failed payments.
 
-Yards can type a promotion code in on Stripe's page. Make them in Stripe: 100% off for 12 months, say, for a yard you've promised a year free.
+Yards can type a promotion code in on Stripe's page. Make them in Stripe: 100% off for 12 months, say, for a yard you've promised a year free. It still puts a card in, which pays the £10 a month once the code runs out. Until then the app says each month is free, and the yard's horse owners aren't asked for a share.
 
 To try it all first, save a test key (`sk_test_…`) instead. Only yards that belong to a Hoof & Home admin can then set up a payment, with one of [Stripe's test cards](https://docs.stripe.com/testing); other yards see nothing different.
 
