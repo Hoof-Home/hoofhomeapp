@@ -76,7 +76,7 @@ export function NotificationHost() {
     dbRef.current = db;
   }, [at, db]);
 
-  // Calendar rules (vaccinations, overdue invoices, farrier visits, old screenshots): on start, on changes, and hourly.
+  // Calendar rules (vaccinations, overdue invoices, farrier visits, what the yard pays us): on start, on changes, and hourly.
   // With the server, each person runs only the rules they may (see rules.ts); the demo runs them all.
   const role = backend === 'server' ? (me?.role ?? 'staff') : undefined;
   // Not from an old copy of the yard: an invoice that looks overdue may have been paid since.
@@ -90,7 +90,18 @@ export function NotificationHost() {
     sweep();
     const id = setInterval(sweep, 60 * 60 * 1000);
     return () => clearInterval(id);
-  }, [upToDate, db.horses, db.visits, db.invoices, db.payments, db.yard.features, db.yard.autoInvoice, mutate, role]);
+  }, [
+    upToDate,
+    db.horses,
+    db.visits,
+    db.invoices,
+    db.payments,
+    db.yard.features,
+    db.yard.autoInvoice,
+    db.yard.plan,
+    mutate,
+    role,
+  ]);
 
   // Deliver anything new for the signed-in person.
   const pending = me ? db.notifications.filter((n) => n.userId === me.id && !n.delivered) : [];

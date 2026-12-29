@@ -119,8 +119,13 @@ test('setting it up: they’re told, they pay, and it says when they’ll next p
   await arrive(PAGE);
   await go('/attention');
   await gone(/Hoof & Home payment/);
-  const { on, state, since, next } = (await db()).yard.plan;
+  const { yard, notifications } = await db();
+  const { on, state, since, next } = yard.plan;
   same([on, state, since, next], [true, 'paying', '2027-01-05', '2027-02-05'], 'as it’s kept');
+  ok(
+    notifications.filter((n) => /Hoof & Home payment/.test(n.title)).every((n) => n.read),
+    'and the bell stops asking',
+  );
 });
 
 test(

@@ -84,7 +84,7 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'Can I pass the cost on to my horse owners?',
-    a: 'Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. It never comes to more than you pay, and you can take it off any invoice.',
+    a: `Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. It never comes to more than ${PRICE} in all, and you can take it off any invoice.`,
     for: ['yard'],
     price: true,
   },

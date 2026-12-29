@@ -90,9 +90,9 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Opening lesson times notifies every horse owner (times added in one go are sent as one notification).
 - Yard settings has a menu: About, Branding, Users, Barns, Turnout (fields), Payments, Livery Types, Services, Lessons, Notifications, Subscription, Support and Your data. Changes save by themselves.
 - **Quiet hours** (*Settings*, for everyone): choose times (e.g. 21:00 to 07:00) when nothing pops up on your phone. Notifications still go in your inbox.
-- **Subscription** (*Yard settings → Subscription*): a one-off fee for the yard (`YARD_FEE`, free for now: set to 0), then £2 (`LIVERY_FEE`) on every horse owner's first invoice, as "Hoof & Home setup", so the yard passes it on. It's 100% off for now (`LIVERY_FEE_PERCENT_OFF`; set to 0 to charge it): the invoice shows the fee and a matching minus line. Prices are set in `src/data/plan.ts`.
-- **Promo codes:** the Subscription page has a promo code box. Promo codes (set in `PROMO_CODES` in `src/data/plan.ts`; `LAUNCH20` and `WELCOME10` are examples) take money off the yard fee once there is one. Staff accounts are always free.
-- **Refer a yard:** every yard has a referral code (like `HH-482100`) and a Share button. When another yard enters it in its promo code box, the yard that shared it gets 3 months free, and more for each yard it refers. The yard owner is told.
+- **Subscription** (*Yard settings → Subscription*): each yard pays Hoof & Home £10 a month from 1 January 2027, one price however many horses and people it has. The yard owner sets it up by card on Stripe's own page, and changes the card, sees receipts or stops there too. They're told before the price starts, when it's time to set the payment up, and if a payment fails: a notification, and a line in Needs attention. Nothing is locked if a yard doesn't pay. The price and the day it starts are at the top of `src/data/plan.ts`. The iPhone and Android apps leave the price out and don't ask for money, as the App Store and Google Play don't allow that for something paid for elsewhere: they only say how the yard stands.
+- **Pass it on:** one switch on that page shares the yard's £10 between its horse owners. Everyone with a horse there gets an equal share, rounded down so that together it's never more than £10, as "Hoof & Home app" on their invoice with that month's livery (made by hand, in *Invoice everyone* or automatically). It can be taken off any invoice. They pay the yard, as with everything else on its invoices: horse owners and staff never pay Hoof & Home.
+- **Refer a yard:** every yard has a referral code (like `HH-482100`) and a Share button. When a yard that has entered it on its own Subscription page makes its first payment, the yard that shared it gets 3 months free, and more for each yard it refers. The yard owner is told.
 - **Branding:** *Yard settings → Branding*. The yard owner uploads their logo and picks the app colour from a set of colours. Everyone at the yard sees the logo and yard name at the top of each page, and buttons and highlights in that colour.
 - Horses tab (yard owner and staff): every horse on the yard, searchable by horse or owner, filtered by barn or vet care; tap to open the profile.
 - Needs attention: Today shows just the count; tap it for the full list (owner requests with Done / Not done, overdue vaccinations, service requests and payments to confirm).
@@ -159,7 +159,22 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 insert into public.app_admins (user_id) select id from auth.users where email = 'their login email' on conflict do nothing;
 ```
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. `npm test -- rules` runs both on a database of their own (see [tests/README.md](tests/README.md)). To run them on a Supabase test project instead (they undo everything when they finish):
+**7. Yards' payments.** Each yard pays Hoof & Home by card through [Stripe](https://stripe.com). Until this is done the app says payments aren't open yet, and nobody can be charged. You need a Stripe account in Hoof & Home's name that's ready to take real payments, and to have run `20270101000000_yard_plans.sql` (step 2).
+- In Stripe, go to **Developers → API keys** with test mode off and copy the **secret key**, which starts with `sk_live_`. Stripe only shows it once, so do the next step straight after.
+- In Supabase, open the project's [Vault](https://supabase.com/dashboard/project/_/integrations/vault/secrets) and add a secret with the name `stripe_secret_key` and that key as its value. The key doesn't belong anywhere else: not in the app, this repository, an email or a chat.
+- Open *Profile → Admin* in the app. It says how many yards are paying, or what's wrong with the key.
+
+There's nothing else to make in Stripe: the £10 price, and the page where yards change their card or stop, are made the first time they're needed. In Stripe's settings it's worth adding your logo under **Branding**, and turning on the emails it can send for receipts and failed payments.
+
+Yards can type a promotion code in on Stripe's page. Make them in Stripe: 100% off for 12 months, say, for a yard you've promised a year free.
+
+To try it all first, save a test key (`sk_test_…`) instead. Only yards that belong to a Hoof & Home admin can then set up a payment, with one of [Stripe's test cards](https://docs.stripe.com/testing); other yards see nothing different.
+
+The app asks Stripe how a yard's payments are going when its owner opens it, and for every yard when the admin page is opened and each night (if pg_cron is on, step 5), so there's no webhook to set up. Removing a yard stops its payments when the month it has paid for runs out. Taking the key out of the Vault stops new yards paying, but those already paying carry on until they're stopped in Stripe. Before moving to a different Stripe account, stop the payments in the old one: the app only knows about the account whose key it has.
+
+A new price goes in `src/data/plan.ts`, and in a new migration that changes `hh_price()`. Yards already paying stay on the price they signed up at.
+
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/plans_test.sql` goes through a yard's payments, from the first to the last. `npm test -- rules` runs them all on a database of their own (see [tests/README.md](tests/README.md)). To run the first two on a Supabase test project instead (they undo everything when they finish; the third needs the tests' stand-in for Stripe):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
@@ -173,7 +188,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_test.sql
 
 **Not on the server yet:**
 - Push notifications are still sent by the app on each person's phone, and the daily reminders run when the yard owner (or, for their own horses, the horse owner) opens the app.
-- Card payments: see *Next steps*.
+- Paying an invoice by card inside the app: a yard can add its own payment link instead (see *Next steps*).
 - Everyone in a yard can open its uploaded photos if they have the link (each link lasts a few hours).
 
 **On a weak signal.** The app shows a change straight away and queues it for the server. With no signal the queue waits on the device (for up to 21 days) and is tried again until it goes; first the yard is loaded again and the waiting changes are made again on top, so two people's changes don't undo each other. `src/data/keeper.ts` does this and explains it; it knows nothing about Supabase or React, so it can be tested by itself.
@@ -187,6 +202,7 @@ src/
   app/                  screens (Expo Router: each file is a screen)
     index.tsx           the welcome page
     signup.tsx login.tsx join.tsx   create an account; log in; join a yard by code or set one up
+    paid.tsx            where Stripe sends a yard owner back to after paying
     setup/              the first-time guides for a yard and for a horse
     owner/              horse owner tabs: Home, My horses, Diary, Messages, Account
     yard/               yard owner and staff tabs: Today, Horses, Yard, Diary, Messages, Billing
@@ -212,6 +228,7 @@ src/
     sync.ts             turns a yard into the server's rows and back, and works out what changed
     rules.ts notify.ts  what happens by itself (reminders, automatic invoices), and telling people
     billing.ts accounts.ts printInvoice.ts   invoices, files for the accountant, and the printed invoice
+    plan.ts             what a yard pays Hoof & Home, and how it stands
     lessons.ts events.ts messages.ts requests.ts   changes made from more than one screen
     pictureLinks.ts     links to photos on the server, kept so they aren't downloaded again
     util.ts             dates, money, running-balance calculations
@@ -234,6 +251,6 @@ Checks: `npm test` (what it covers and what it needs is in [tests/README.md](tes
 
 1. **Go live on the server.** The backend is built (see *Connect the server*): make the Supabase project, connect the app, and try it with a friendly yard before launch.
 2. **Push from the server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. Next, the same rules run on the server each morning (a Supabase Edge Function on a schedule) and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
-3. **Online payments.** For example Stripe or GoCardless, so invoices can be paid in the app, and so the Hoof & Home subscription takes a real card payment (it's a demo button for now).
+3. **Paying invoices online.** For example Stripe or GoCardless, so horse owners can pay the yard's invoices in the app. (What yards pay Hoof & Home goes through Stripe already: see step 7 above.)
 4. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, hello@hoofandhome.co.uk), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
 5. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

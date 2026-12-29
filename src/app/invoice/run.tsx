@@ -201,7 +201,7 @@ function InvoiceRun() {
                 <View key={l.id} style={{ paddingVertical: 5 }}>
                   <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
                     <Small style={{ flex: 1, color: colors.ink }}>
-                      {h ? `${h.name}, ${h.livery.toLowerCase()} livery` : `${l.qty > 1 ? `${l.qty} × ` : ''}${l.description}`}
+                      {h ? `${h.name} · ${h.livery} livery` : `${l.qty > 1 ? `${l.qty} × ` : ''}${l.description}`}
                     </Small>
                     <Small style={[tabular, { color: colors.ink }]}>{money(l.qty * l.unitPrice)}</Small>
                   </Row>

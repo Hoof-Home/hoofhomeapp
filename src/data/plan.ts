@@ -30,14 +30,14 @@ export const SHOWS_PRICE = Platform.OS === 'web';
 /** "£10 a month". */
 export const PRICE = `£${Number.isInteger(MONTHLY_PRICE) ? MONTHLY_PRICE : MONTHLY_PRICE.toFixed(2)} a month`;
 
-/** "1 January". */
-export const PRICE_FROM_WORDS = `${Number(PRICE_FROM.slice(8))} ${MONTHS_LONG[Number(PRICE_FROM.slice(5, 7)) - 1]}`;
+/** "1 January", which is never split over two lines. */
+export const PRICE_FROM_WORDS = `${Number(PRICE_FROM.slice(8))}\u00a0${MONTHS_LONG[Number(PRICE_FROM.slice(5, 7)) - 1]}`;
 
 /** What it costs, in a few words, for the welcome page. Follows the numbers above. */
 export function priceWords(now = today()): { title: string; text: string } {
   const text = 'One price for your whole yard, however many horses. Staff and horse owners join free.';
   return now < PRICE_FROM
-    ? { title: `${PRICE} from ${PRICE_FROM_WORDS}`, text: `Free until then. ${text}` }
+    ? { title: `${PRICE} from\u00a0${PRICE_FROM_WORDS}`, text: `Free until then. ${text}` }
     : { title: PRICE, text };
 }
 

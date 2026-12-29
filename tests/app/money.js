@@ -159,8 +159,8 @@ test('livery billed by hand is never billed twice', async ({ api, prep, go, tap,
   await chooseMonth(api);
   await tap(/Olivia Bennett/);
   const said = await text();
-  ok(!/Bramble, full livery/.test(said), 'Bramble left out');
-  ok(/Pip, part livery/.test(said), 'Pip still to bill');
+  ok(!/Bramble · Full livery/.test(said), 'Bramble left out');
+  ok(/Pip · Part livery/.test(said), 'Pip still to bill');
   await tap(/Send 3/);
   await tap('Send', { exact: true });
   await see('3 invoices sent');

@@ -119,7 +119,8 @@ export function setupReminders(d: DB, now = today()): boolean {
 
 /**
  * What the yard pays Hoof & Home: its owner hears once before the price starts, once when it's time to set up the payment,
- * and once each time a payment fails. A yard still being set up, or one that's leaving, is left in peace.
+ * and once each time a payment fails, and the bell stops asking when that's done. A yard still being set up, or one that's
+ * leaving, is left in peace.
  */
 export function planReminders(d: DB, now = today()): boolean {
   if (!SHOWS_PRICE || d.yard.setupDone === false || d.yard.closing) return false;
@@ -145,8 +146,11 @@ export function planReminders(d: DB, now = today()): boolean {
         'Your Hoof & Home payment didn’t go through',
         'Check your card, or use another one. Tap to put it right.',
       );
-    default:
-      return false;
+    default: {
+      const asking = d.notifications.filter((n) => /^price-(due|late):/.test(n.key) && !n.read);
+      for (const n of asking) n.read = n.delivered = true;
+      return asking.length > 0;
+    }
   }
 }
 

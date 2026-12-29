@@ -28,7 +28,7 @@ Then, whenever you like:
 npm test
 ```
 
-It takes about five minutes, says at the end whether everything passed, and for anything that didn't, which test and which line of it. If it was a page of the web app, there's a picture of it in `tests/.out/failures`.
+It takes about six minutes, says at the end whether everything passed, and for anything that didn't, which test and which line of it. If it was a page of the web app, there's a picture of it in `tests/.out/failures`.
 
 To run only some of them:
 
@@ -56,6 +56,7 @@ To run only some of them:
 | `lessons.js`        | the yard offering lessons, and owners booking them                                      |
 | `people.js`         | each person's own settings, notifications and data, and messages to several people      |
 | `settings.js`       | the yard's settings, one section at a time                                              |
+| `plan.js`           | what a yard pays Hoof & Home: setting it up, failing, stopping, and sharing it          |
 | `notice.js`         | removing a horse owner: their 7 days’ notice, and what happens when it’s up             |
 | `signal.js`         | a weak signal, no signal, and two people busy at once                                   |
 | `opening.js`        | the app opening with no signal at all, and picking up new versions                      |
@@ -72,7 +73,7 @@ To run only some of them:
 
 **The database's own rules** are in `supabase/tests`, written in SQL.
 
-**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones).
+**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones). Nor is Stripe: the tests have a stand-in, with pages of its own, that only knows the answers the app needs.
 
 ## Writing one
 
@@ -116,6 +117,8 @@ Ask for the words it needs in the curly brackets:
 | `other('u_james', '/owner')`    | somebody else, on a phone of their own: gives back all these words, for theirs                        |
 | `oakfield()`                    | another yard, and its codes                                                                           |
 | `signal.off()`                  | no signal; `signal.on()` brings it back, `signal.weak(2000)` makes everything two seconds slower      |
+| `date('2027-02-10')`            | makes it another day, from the next page that's opened                                                |
+| `stripe.on()`                   | connects the stand-in for Stripe, so yards can pay. `stripe.does('payment_fails')` makes a card fail  |
 | `codes`                         | the codes for joining this yard                                                                       |
 | `home`                          | the yard on the server, or nothing on the sample yard                                                 |
 | `page`                          | the browser's own page, for [anything else](https://playwright.dev/docs/api/class-page)               |
@@ -152,6 +155,7 @@ DAYS=9 npm test
 | `helpers.js` `phone.js`                  | the words tests are written with, for the web and the phone apps |
 | `pages.js`                               | the list of every page: add new ones here                        |
 | `server.js` `database.js` `supabase.sql` | the stand-in for Supabase, and the database behind it            |
+| `stripe.sql` `clock.sql`                 | the stand-in for Stripe, and the day the database thinks it is   |
 | `build.js` `site.js`                     | building the web app, and a small website to open it from        |
 | `phone-setup.js` `phone-environment.js`  | what stands in for the parts of a phone                          |
 | `photo.js` `places.js`                   | a photo as a phone takes them, and where everything's kept       |

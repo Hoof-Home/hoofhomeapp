@@ -112,6 +112,9 @@ const enter = ([which, person, yard]) => {
   if (yard && person) localStorage.setItem('hoofandhome:server-yard', yard);
 };
 
+/** Some spaces keep two words on the same line, and nobody can see the difference. */
+const anySpace = (words) => (words instanceof RegExp ? new RegExp(words.source.replaceAll(' ', '\\s'), words.flags) : words);
+
 /** Stripe's own pages: "Put a card in" pays and goes on to wherever that leads, and "Leave Stripe" goes back to the app. */
 const stripePages = (sql) => async (route) => {
   const url = new URL(route.request().url());
@@ -198,14 +201,14 @@ function words({ page, context, home, meet, chosen }) {
     },
     /** Waits for these words to be on the page. */
     see: async (text, { exact, timeout = 5000 } = {}) => {
-      const there = page.getByText(text, { exact }).filter({ visible: true }).first().waitFor({ timeout });
+      const there = page.getByText(anySpace(text), { exact }).filter({ visible: true }).first().waitFor({ timeout });
       await there.catch(() => {
         throw new Error(`Can’t see ${text}`);
       });
     },
     /** Checks these words aren't on the page. With a timeout, they have that long to go. */
     gone: async (text, { timeout } = {}) => {
-      const there = page.getByText(text).filter({ visible: true });
+      const there = page.getByText(anySpace(text)).filter({ visible: true });
       if (timeout)
         await there
           .first()
@@ -215,7 +218,7 @@ function words({ page, context, home, meet, chosen }) {
       if (await there.count()) throw new Error(`Still shows ${text}`);
     },
     /** All the words on the page. */
-    text: () => page.evaluate(() => document.body.innerText),
+    text: async () => (await page.evaluate(() => document.body.innerText)).replaceAll('\u00a0', ' '),
     /** Where we are, such as "/yard/billing". */
     path,
     /** Waits to be taken to a page, such as "/yard/billing". */
