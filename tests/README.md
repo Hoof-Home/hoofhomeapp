@@ -61,6 +61,7 @@ To run only some of them:
 | `opening.js`        | the app opening with no signal at all, and picking up new versions                      |
 | `short-messages.js` | the messages that pop up at the bottom don't cover a button                             |
 | `contact.js`        | the Help & support form                                                                 |
+| `unsent.js`         | the Unsent Invoice, the page for sharing at /unsent/, which isn't part of the app       |
 
 **The iPhone and Android apps** (`phone/`), drawn as each would draw them, but in memory rather than on a phone ([Jest](https://jestjs.io)). Every test runs twice, as iPhone and as Android.
 

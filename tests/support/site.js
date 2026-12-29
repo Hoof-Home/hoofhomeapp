@@ -13,6 +13,7 @@ const TYPES = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
 };
 const CODE = /entry-[0-9a-f]+\.js/g;
 
@@ -44,6 +45,11 @@ module.exports = async function startSite(dir, { port = 0, inside = 200 } = {}) 
       if (!at.endsWith(`entry-${site.version}.js`))
         return res.writeHead(404, { 'content-type': TYPES['.html'] }).end('Not found');
       file = path.join(path.dirname(file), entry);
+    }
+    // A folder with a page of its own, such as /unsent/, which is also what /unsent gets.
+    if (at !== '/' && fs.existsSync(path.join(file, 'index.html'))) {
+      if (!at.endsWith('/')) return res.writeHead(301, { location: `${at}/` }).end();
+      file = path.join(file, 'index.html');
     }
     const there = file.startsWith(dir + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
     if (!there) file = path.join(dir, 'index.html');

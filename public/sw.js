@@ -23,6 +23,9 @@ const lasting = (address) => {
   return url.origin === self.location.origin && /\/(_expo\/static|assets)\//.test(url.pathname);
 };
 
+/** A page of this site that isn't the app, so the kept app is no use in its place: /unsent. */
+const apart = (address) => /^unsent\b/.test(address.slice(PAGE.length));
+
 const open = () => caches.open(KEPT);
 const kept = async (address) => (await open()).match(address, { ignoreVary: true });
 
@@ -51,7 +54,7 @@ async function openPage(e) {
   const fresh = Promise.resolve(e.preloadResponse).then((early) => early || fetch(e.request));
   // However long it takes to come, it's kept for next time.
   e.waitUntil(fresh.then((got) => keepPage(got.clone())).catch(() => {}));
-  const last = await kept(PAGE);
+  const last = !apart(e.request.url) && (await kept(PAGE));
   if (!last) return fresh;
   const enough = new Promise((go) => setTimeout(go, PATIENCE, last));
   return Promise.race([fresh, enough]).then(

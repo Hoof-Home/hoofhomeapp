@@ -114,6 +114,13 @@ test('weak signal: opens the one it has, and gets the new version for next time'
   same(await version(await open(context, `${site.url}/yard`)), 'cccc2222', 'next time');
 });
 
+test('a page that isn’t the app’s waits for its own, however slow', opts, async ({ page, site }) => {
+  await visit(page, site);
+  site.slow = 4000; // longer than the app gives its own page before opening the one it has
+  await page.goto(`${site.url}/unsent`, { waitUntil: 'commit' });
+  await page.getByRole('heading', { name: 'The Unsent Invoice' }).waitFor();
+});
+
 test('the website having problems doesn’t stop it opening', opts, async ({ context, page, site }) => {
   await visit(page, site);
   site.broken = true;
