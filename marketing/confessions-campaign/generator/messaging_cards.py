@@ -1,4 +1,4 @@
-"""Three cards (1080x1350): social media messaging apps weren't created to run your business."""
+"""Three cards (feed 1080x1350 and story 1080x1920): social media messaging apps weren't created to run your business."""
 from social import *
 from PIL import ImageFilter
 
@@ -12,9 +12,14 @@ def lines_at(d, lines, f, y, step, fill, x=None):
         d.text((540 - text_w(ln, f) / 2 if x is None else x, y + i * step), ln, font=f, fill=col)
 
 
+def offsets(h):
+    """How far down the headline, the picture and the logo sit. Stories keep clear of the app's own buttons, top and bottom."""
+    return (0, 0, 0) if h == 1350 else (200, 250, 300)
+
+
 def save(im, name):
     os.makedirs(DIR, exist_ok=True)
-    im.convert('RGB').save(os.path.join(DIR, name), quality=94)
+    im.convert('RGB').save(os.path.join(DIR, f'{name}-story.jpg' if im.height > 1350 else f'{name}.jpg'), quality=94)
 
 
 CHAT = [('Sophie', 'Is the farrier today or tomorrow?', '07:02'),
@@ -25,10 +30,10 @@ CHAT = [('Sophie', 'Is the farrier today or tomorrow?', '07:02'),
         ('Sophie', 'So is that today?', '07:12')]
 
 
-def chat():
-    im, d = canvas(C['oat'])
+def chat(H=1350):
+    im, d = canvas(C['oat'], 1080, H); a, b_, c = offsets(H)
     f = font('serif_black', 70)
-    lines_at(d, ['Social media messaging', 'apps weren’t created', 'to run your business.'], f, 82, 90, C['ink'])
+    lines_at(d, ['Social media messaging', 'apps weren’t created', 'to run your business.'], f, 82 + a, 90, C['ink'])
     k, w, h = 2, 860, 716
     sp = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0)); q = ImageDraw.Draw(sp)
     q.rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=34 * k, fill=C['paper'])
@@ -55,17 +60,17 @@ def chat():
     assert y / k <= h, 'chat runs off its card'
     sp = sp.resize((w, h), Image.LANCZOS)
     sh, _ = with_shadow(sp, blur=18, off=(0, 10), alpha=55)
-    im.paste(sh, (540 - sh.width // 2, 400 + h // 2 - sh.height // 2), sh)
-    paste_logo(im, 'forest', 170, 540, 1250)
-    save(im, '01-group-chat.jpg')
+    im.paste(sh, (540 - sh.width // 2, 400 + b_ + h // 2 - sh.height // 2), sh)
+    paste_logo(im, 'forest', 170, 540, 1250 + c)
+    save(im, '01-group-chat')
 
 
-def answer():
-    im, d = canvas(C['linen'])
-    lines_at(d, ['Social media messaging', 'apps weren’t created', 'to run your business.'], font('serif_black', 70), 82, 90, C['ink'])
+def answer(H=1350):
+    im, d = canvas(C['linen'], 1080, H); a, b_, c = offsets(H)
+    lines_at(d, ['Social media messaging', 'apps weren’t created', 'to run your business.'], font('serif_black', 70), 82 + a, 90, C['ink'])
     f = font('serif_bit', 76)
-    lines_at(d, ['Hoof & Home was.'], f, 368, 90, C['saddle'])
-    centred(d, 'One dedicated platform for your yard. Safe and secure.', font('sans_semi', 31), C['ink'], 484, maxw=1000)
+    lines_at(d, ['Hoof & Home was.'], f, 368 + a, 90, C['saddle'])
+    centred(d, 'One dedicated platform for your yard. Safe and secure.', font('sans_semi', 31), C['ink'], 484 + a, maxw=1000)
     # the real app, running off the bottom of the card
     k = 2; pw = 560; b = 14
     shot = Image.open(SHOT).convert('RGB'); ph = round(shot.height * pw / shot.width)
@@ -74,14 +79,14 @@ def answer():
     m = Image.new('L', (pw * k, ph * k), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, pw * k - 1, ph * k - 1], radius=52 * k, fill=255)
     big.paste(shot.resize((pw * k, ph * k), Image.LANCZOS), (b * k, b * k), m)
     big = big.resize((pw + 2 * b, ph + 2 * b), Image.LANCZOS)
-    x, y = 540 - big.width // 2, 570
-    s = Image.new('L', im.size, 0); ImageDraw.Draw(s).rounded_rectangle([x, y + 14, x + big.width, 1500], radius=66, fill=80)
+    x, y = 540 - big.width // 2, 570 + a
+    s = Image.new('L', im.size, 0); ImageDraw.Draw(s).rounded_rectangle([x, y + 14, x + big.width, H + 150], radius=66, fill=80)
     im.paste(Image.new('RGB', im.size, C['wood_d']), (0, 0), s.filter(ImageFilter.GaussianBlur(26)))
     im.paste(big, (x, y), big)
     # footer band carries the logo
-    d = ImageDraw.Draw(im); d.rectangle([0, 1178, 1080, 1350], fill=C['forest'])
-    paste_logo(im, 'cream', 210, 540, 1264)
-    save(im, '02-hoof-and-home-was.jpg')
+    d = ImageDraw.Draw(im); d.rectangle([0, 1178 + c, 1080, H], fill=C['forest'])
+    paste_logo(im, 'cream', 210, 540, 1264 + c)
+    save(im, '02-hoof-and-home-was')
 
 
 ITEMS = [('Full livery', '£420.00'), ('Rug changes ×6', '£12.00'), ('Held for the farrier', '£10.00'), ('Clipping', '£45.00')]
@@ -109,15 +114,16 @@ def invoice():
     return with_shadow(supersample(dr_, w, h), blur=20, off=(0, 12), alpha=110)[0]
 
 
-def extras():
-    im, d = canvas(C['forest'])
-    lines_at(d, ['How many rug changes', 'did you forget to', 'invoice for this month?'], font('serif_black', 76), 82, 98, C['cream'])
-    lines_at(d, ['Hoof & Home won’t forget.'], font('serif_bit', 66), 396, 90, C['gold'])
-    inv = invoice(); im.paste(inv, (540 - inv.width // 2, 780 - inv.height // 2), inv)
-    centred(d, 'Tick an extra done and it goes on the owner’s next invoice.', font('sans_semi', 30), C['cream'], 1080, maxw=1000)
-    paste_logo(im, 'cream', 190, 540, 1236)
-    save(im, '03-forgotten-extras.jpg')
+def extras(H=1350):
+    im, d = canvas(C['forest'], 1080, H); a, b_, c = offsets(H)
+    lines_at(d, ['How many rug changes', 'did you forget to', 'invoice for this month?'], font('serif_black', 76), 82 + a, 98, C['cream'])
+    lines_at(d, ['Hoof & Home won’t forget.'], font('serif_bit', 66), 396 + a, 90, C['gold'])
+    inv = invoice(); im.paste(inv, (540 - inv.width // 2, 780 + b_ - inv.height // 2), inv)
+    centred(d, 'Tick an extra done and it goes on the owner’s next invoice.', font('sans_semi', 30), C['cream'], 1080 + b_, maxw=1000)
+    paste_logo(im, 'cream', 190, 540, 1236 + c)
+    save(im, '03-forgotten-extras')
 
 
 if __name__ == '__main__':
-    chat(); answer(); extras()
+    for H in (1350, 1920):
+        chat(H); answer(H); extras(H)
