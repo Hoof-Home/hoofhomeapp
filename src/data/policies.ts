@@ -11,7 +11,7 @@ export type Policy = { title: string; updated: string; intro: PolicyBlock[]; sec
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
-  updated: '22 December 2026',
+  updated: '29 December 2026',
   intro: [
     {
       p: 'At Hoof & Home, we take your privacy seriously.',
@@ -602,6 +602,7 @@ export const PRIVACY: Policy = {
           ul: [
             'Your login session, so you can remain signed in.',
             'Your cookie consent preference.',
+            "A copy of your yard's information, and any changes waiting to be sent, so the Platform opens quickly and works without signal. These are removed when you log out.",
             'Sample information used within the demonstration version of the Platform.',
           ],
         },
