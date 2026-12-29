@@ -10,11 +10,12 @@ import { setUploader } from './images';
 import { GOOD_SIGNAL, NoSignal, type Signal, makeKeeper } from './keeper';
 import { forgetLastSeen, forgetUnsent, keepInvite, keepLastSeen, keepUnsent, readLastSeen, readUnsent } from './lastSeen';
 import { forgetPictureLinks } from './pictureLinks';
-import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE } from './plan';
+import { REFERRAL_FREE_MONTHS } from './plan';
 import {
   type Membership,
   type Seen,
   accountOf,
+  askPlan,
   claimInvites,
   endNotices,
   confirmedUrl,
@@ -22,6 +23,7 @@ import {
   isLater,
   joinWith,
   makeYard,
+  planPage,
   say,
   sb,
   sendChange,
@@ -33,6 +35,7 @@ import {
 } from './server';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { signUpProblem } from './storeTypes';
+import { same } from './sync';
 import type { Account, DB } from './types';
 import { blankYard, normalizeCode, removeFromYard } from './yards';
 
@@ -50,6 +53,8 @@ const YARD_KEY = 'hoofandhome:server-yard'; // the yard the person was last in, 
 const TRY_AFTER = [3, 6, 12, 20, 30]; // seconds between tries to open the app with no signal and nothing to show
 const WHO = 300; // milliseconds to find out who is signed in before showing the yard they had open last
 const SETTLE = 5; // seconds to let the last changes go before doing something that would drop them
+const PLAN_EVERY = 10; // minutes before asking again how the yard's own payments stand
+const STRIPE_FOR = 60; // minutes after they go to Stripe's page that it's worth asking each time they're back
 
 type Pending = { code: string } | { yardName: string } | null;
 
@@ -155,6 +160,38 @@ function connect(update: (patch: Partial<View>) => void) {
     keeper.open(id, y, unsent);
     attach(id);
     AsyncStorage.setItem(YARD_KEY, id).catch(() => {});
+    void checkPlan();
+  }
+
+  /* ---------- What the yard pays us ---------- */
+
+  let planAsked = { yard: '', at: 0 };
+  let toStripe = 0; // when they last went to Stripe's page from here
+  let checking = Promise.resolve();
+
+  const since = (at: number) => (Date.now() - at) / 60_000;
+
+  /** Loads the yard again if its payments aren't as they were. Only the yard owner is told. */
+  async function askNow(fresh: boolean): Promise<void> {
+    const id = keeper.yard();
+    if (!id || me() !== 'yard') return;
+    const now = fresh || since(toStripe) < STRIPE_FOR;
+    if (!now && planAsked.yard === id && since(planAsked.at) < PLAN_EVERY) return;
+    planAsked = { yard: id, at: Date.now() };
+    try {
+      const plan = await askPlan(id, now);
+      if (!plan || keeper.yard() !== id || same(plan, keeper.db()?.yard.plan)) return;
+      toStripe = 0;
+      await keeper.refresh();
+    } catch {
+      planAsked.at = 0; // no signal: next time, then
+    }
+  }
+
+  /** One at a time, so that whoever is waiting to hear gets an answer from after they asked. */
+  function checkPlan(fresh = false): Promise<void> {
+    checking = checking.then(() => askNow(fresh));
+    return checking;
   }
 
   /* ---------- Hearing about changes from everyone else ---------- */
@@ -265,6 +302,7 @@ function connect(update: (patch: Partial<View>) => void) {
       if (mine !== visit) return {};
       update({ account, yards, ready: true, stuck: false });
       keepSoon();
+      void checkPlan();
       return pick ? { role: pick.role } : { wrongCode };
     })();
     entering = { id: user.id, done };
@@ -337,6 +375,11 @@ function connect(update: (patch: Partial<View>) => void) {
     signalBack();
     wake?.();
     if (keeper.yard()) void keeper.catchUp();
+    void checkPlan();
+  };
+  /** An iPhone opens Stripe on top of an app that's on the home screen, so closing it doesn't count as coming back. */
+  const backFromStripe = () => {
+    if (toStripe) void checkPlan();
   };
 
   function start() {
@@ -356,6 +399,7 @@ function connect(update: (patch: Partial<View>) => void) {
     if (web) {
       window.addEventListener('online', tryAgain);
       window.addEventListener('offline', lost);
+      window.addEventListener('focus', backFromStripe);
     }
     // Makes way for a new connection, if the app has to be put back together after something went wrong: Supabase won't
     // follow the same yard twice. Changes still to be sent are kept on the device, so the new one picks them up.
@@ -370,6 +414,7 @@ function connect(update: (patch: Partial<View>) => void) {
       if (web) {
         window.removeEventListener('online', tryAgain);
         window.removeEventListener('offline', lost);
+        window.removeEventListener('focus', backFromStripe);
       }
     };
   }
@@ -544,23 +589,31 @@ function connect(update: (patch: Partial<View>) => void) {
 
     applyCode: async (raw: string): Promise<{ problem?: string; done?: string }> => {
       const code = normalizeCode(raw);
-      const [id, here] = [keeper.yard(), keeper.db()];
-      if (!id || !here || !code) return { problem: 'Type in a code.' };
-      const promo = PROMO_CODES[code];
-      if (promo) {
-        if (YARD_FEE === 0)
-          return { problem: 'Your yard is free to set up right now, so there’s nothing for a promo code to take off.' };
-        if (here.yard.subscription?.paid)
-          return { problem: 'Your yard fee is already paid, so a promo code has nothing to take off.' };
-        keeper.change((d) => {
-          d.yard.subscription = { ...d.yard.subscription, promo: code };
-        });
-        return { done: `${code} applied: ${promo.label}.` };
-      }
+      const id = keeper.yard();
+      if (!id || !code) return { problem: 'Type in a code.' };
       const { data, error } = await sb().rpc('apply_referral', { p_yard: id, p_code: code, p_months: REFERRAL_FREE_MONTHS });
       if (error) return { problem: say(error.message) };
       await keeper.refresh();
       return data as { problem?: string; done?: string };
+    },
+
+    checkPlan,
+
+    openPlan: async (what: 'pay' | 'manage') => {
+      const id = keeper.yard();
+      if (!id || !web) return { problem: 'Open your yard first.' };
+      try {
+        const r = await planPage(id, what);
+        if (!r.url) {
+          await checkPlan(true);
+          return r;
+        }
+        toStripe = Date.now();
+        window.location.assign(r.url);
+        return { leaving: true };
+      } catch (e) {
+        return { problem: why(e) };
+      }
     },
   };
 

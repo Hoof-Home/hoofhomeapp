@@ -19,7 +19,7 @@ function Attention() {
     <>
       <Stack.Screen options={{ title: by === 'day' ? 'To do' : 'Needs attention' }} />
       <Screen>
-        {attentionFor(db, me.role).count > 0 && (
+        {attentionFor(db, me.role).jobs > 0 && (
           <Segmented
             label="Order"
             options={[

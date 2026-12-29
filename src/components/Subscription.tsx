@@ -1,184 +1,287 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
+import { SHARE_LINE, shareEach, sharers } from '@/data/billing';
+import { on } from '@/data/features';
 import {
-  LIVERY_FEE,
-  LIVERY_FEE_PERCENT_OFF,
-  PROMO_CODES,
+  MONTHLY_PRICE,
+  PRICE,
+  PRICE_FROM,
+  PRICE_FROM_WORDS,
   REFERRAL_FREE_MONTHS,
-  YARD_FEE,
-  liveryFeeAfterDiscount,
-  yardFeeWith,
+  SHOWS_PRICE,
+  type Standing,
+  paysFor,
+  standing,
 } from '@/data/plan';
 import { shareText } from '@/data/share';
 import { useStore } from '@/data/store';
+import type { Yard } from '@/data/types';
 import { formatDate, money, plural, today } from '@/data/util';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 
 import { CodeCard } from './codes';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Button, Card, Field, IconBadge, ListItem, LongList, Notice, Pill, Section, Small, confirm } from './ui';
+import { Body, Button, Card, Field, Figure, IconBadge, ListItem, Notice, Pill, Row, Section, Small, Toggle, confirm } from './ui';
 
-/**
- * The yard's Hoof & Home subscription: a one-off fee for the yard, then a set-up fee for each new livery, which the
- * yard passes on to the horse owner on their first invoice. Prices live in src/data/plan.ts.
- */
-export function Subscription() {
-  const { db, mutate, yards } = useStore();
+/** What the yard pays Hoof & Home, passing that on, and telling other yards about us. The price is in src/data/plan.ts. */
+export function Subscription({ justPaid }: { justPaid: boolean }) {
+  return (
+    <>
+      <Plan justPaid={justPaid} />
+      <PassItOn />
+      <TellAYard />
+    </>
+  );
+}
+
+/* ---------- What it costs, and how the payments are going ---------- */
+
+/** "1 Apr 2027". */
+const day = (iso: string) => formatDate(iso, { weekday: false, year: true });
+
+const PILLS: Record<Standing, { label: string; tone: 'moss' | 'saddle' | 'oat' | 'rose' }> = {
+  free: { label: 'Free for now', tone: 'moss' },
+  due: { label: 'Not set up', tone: 'saddle' },
+  waiting: { label: 'Opening soon', tone: 'oat' },
+  paying: { label: 'Paying', tone: 'moss' },
+  late: { label: 'Payment failed', tone: 'rose' },
+  ending: { label: 'Stopping', tone: 'saddle' },
+  ended: { label: 'Stopped', tone: 'oat' },
+};
+
+type Words = { text: string; button?: string; does?: 'pay' | 'manage'; hint?: string; quiet?: boolean };
+
+/** What the page says about the yard's payments, and the button that goes with it. */
+function wordsFor(yard: Yard): Words {
+  const next = yard.plan?.next ?? '';
+  const freeUntil = yard.subscription?.freeUntil ?? '';
+  switch (standing(yard)) {
+    case 'free':
+      if (freeUntil <= PRICE_FROM)
+        return { text: `Free until ${PRICE_FROM_WORDS}. There’s nothing to do yet: you’ll be told when to set up your payment.` };
+      return {
+        text: `You’ve earned free months, so there’s nothing to pay until ${day(freeUntil)}.`,
+        ...(yard.plan?.on && today() >= PRICE_FROM
+          ? { button: 'Set up payment', does: 'pay', hint: 'If you do it now, nothing is taken before then.', quiet: true }
+          : null),
+      };
+    case 'due':
+      return {
+        text: `Pay by card: ${money(MONTHLY_PRICE)} today, then the same each month. You can stop at any time.`,
+        button: 'Set up payment',
+        does: 'pay',
+      };
+    case 'waiting':
+      return { text: 'Payments aren’t open yet, so there’s nothing to do. You’ll be told when they are.' };
+    case 'paying':
+      return {
+        text: `Your next payment is on ${day(next)}.`,
+        button: 'Manage payment',
+        does: 'manage',
+        hint: 'Change your card, see your receipts, or stop.',
+        quiet: true,
+      };
+    case 'late':
+      return {
+        text: 'Your last payment didn’t go through. Check your card, or use another one.',
+        button: 'Put it right',
+        does: 'manage',
+      };
+    case 'ending':
+      return {
+        text: `You’ve stopped your payments, so they end on ${day(next)}. Changed your mind?`,
+        button: 'Keep going',
+        does: 'manage',
+        quiet: true,
+      };
+    case 'ended':
+      return {
+        text: `Your payments stopped${next ? ` on ${day(next)}` : ''}. You can start again whenever you like.`,
+        button: 'Start again',
+        does: 'pay',
+      };
+  }
+}
+
+function Plan({ justPaid }: { justPaid: boolean }) {
+  const { db, backend, checkPlan, openPlan } = useStore();
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const now = standing(db.yard);
+  const settled = now === 'paying' || now === 'ending';
+
+  // Something may have changed at Stripe since this was last open.
+  useEffect(() => {
+    let here = true;
+    void checkPlan(true).then(() => here && setChecked(true));
+    return () => {
+      here = false;
+    };
+  }, [checkPlan]);
+
+  // Back from paying. The address is tidied up, so opening the page again doesn't say thank you again.
+  useEffect(() => {
+    if (!justPaid || !checked || !settled) return;
+    toast('All set up. Thank you');
+    router.setParams({ paid: undefined });
+  }, [justPaid, checked, settled]);
+
+  // Pressing Back on Stripe's page brings this one back just as it was left, with its button still busy.
+  useEffect(() => {
+    if (!SHOWS_PRICE) return;
+    const back = () => setBusy(false);
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
+
+  const go = async (what: 'pay' | 'manage') => {
+    setBusy(true);
+    setProblem(undefined);
+    const r = await openPlan(what);
+    // Stripe's page is on its way. If it opens on top of this one, this has to be ready for when it's closed.
+    if (r.leaving) return void setTimeout(() => setBusy(false), 5000);
+    setBusy(false);
+    setProblem(r.problem);
+    if (r.done) toast(r.done);
+  };
+  const press = (what: 'pay' | 'manage') =>
+    backend === 'demo' && what === 'pay'
+      ? confirm('Set up your payment? This is a sample, so no card is charged.', () => void go(what), 'Set up')
+      : void go(what);
+
+  // Someone who has just paid shouldn't be asked to pay while we find out that they have.
+  const checking = justPaid && !checked;
+  const words: Words = checking
+    ? { text: 'Checking your payment…' }
+    : SHOWS_PRICE
+      ? wordsFor(db.yard)
+      : { text: now === 'free' ? 'There’s nothing to pay just now.' : 'You can’t change this in the app.' };
+
+  return (
+    <>
+      {justPaid && checked && !settled && (
+        <Notice
+          icon="clock"
+          title="We haven’t heard about your payment yet"
+          text="If you’ve just paid, this catches up by itself in a few minutes. You won’t be charged twice."
+        />
+      )}
+      <Card style={{ marginBottom: 28 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Figure size={26}>{SHOWS_PRICE ? PRICE : 'Your plan'}</Figure>
+          {!checking && <Pill {...PILLS[now]} />}
+        </Row>
+        {SHOWS_PRICE && <Small style={{ marginTop: 2 }}>One price for your whole yard, however many horses and people.</Small>}
+        <Body style={{ marginTop: space.md }}>{words.text}</Body>
+        {!!problem && <Small style={{ marginTop: space.md, color: colors.rose }}>{problem}</Small>}
+        {words.button && words.does && (
+          <Button
+            icon={words.does === 'pay' ? 'credit-card' : undefined}
+            variant={words.quiet ? 'secondary' : 'primary'}
+            label={words.button}
+            busy={busy}
+            onPress={() => press(words.does!)}
+            style={{ marginTop: space.md }}
+          />
+        )}
+        {!!words.hint && <Small style={{ marginTop: space.sm, textAlign: 'center' }}>{words.hint}</Small>}
+      </Card>
+    </>
+  );
+}
+
+/* ---------- Sharing it between the horse owners ---------- */
+
+function PassItOn() {
+  const { db, mutate } = useStore();
+  if (!on(db, 'billing')) return null;
+  const owners = sharers(db).length;
+  const started = paysFor(db.yard, today().slice(0, 7));
+  return (
+    <Section title="Pass it on">
+      <Card style={{ paddingBottom: 4 }}>
+        <Toggle
+          label="Share it between your horse owners"
+          hint={
+            owners
+              ? `${money(shareEach(db))} each a month, for the ${plural(owners, 'owner')} with horses here`
+              : 'An equal share each a month, once you have horse owners here'
+          }
+          value={!!db.yard.shareFee}
+          onChange={(v) =>
+            mutate((d) => {
+              d.yard.shareFee = v || undefined;
+            })
+          }
+        />
+      </Card>
+      <Small style={{ marginTop: space.sm }}>
+        {`It goes on their invoice with that month’s livery, as “${SHARE_LINE}”${started ? '' : ', once your own payments have started'}. You can take it off any invoice.`}
+      </Small>
+    </Section>
+  );
+}
+
+/* ---------- Telling another yard ---------- */
+
+function TellAYard() {
+  const { db, yards } = useStore();
   const [entering, setEntering] = useState(false);
   const sub = db.yard.subscription;
-  const fee = yardFeeWith(sub?.promo);
-  const freeYard = fee === 0 && !sub?.paid;
-  const freeUntil = sub?.freeUntil && sub.freeUntil >= today() ? sub.freeUntil : undefined;
   const referrals = sub?.referrals ?? [];
   const referredBy = sub?.referredBy
     ? (sub.referredByName ?? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name)
     : undefined;
-  const liveries = db.users
-    .filter((u) => u.role === 'owner' && u.setupFee)
-    .sort((a, b) => b.setupFee!.date.localeCompare(a.setupFee!.date));
-  const liveryFee = liveryFeeAfterDiscount();
-
-  const pay = () =>
-    confirm(
-      `Pay ${money(fee)} to Hoof & Home for ${db.yard.name}? This is a demo: no card is charged.`,
-      () => {
-        mutate((d) => {
-          d.yard.subscription = { ...d.yard.subscription, paid: today(), amount: fee };
-        });
-        toast('Paid. Thank you');
-      },
-      `Pay ${money(fee)}`,
-    );
   const share = () =>
     void shareText(
       `${db.yard.name} runs on Hoof & Home, the app for livery yards: horses, diaries, requests, lessons and invoices in one place. ` +
-        `Sign up your yard and enter our code ${db.yard.referralCode} on the Subscription page.`,
+        `Sign up your yard, then enter our code ${db.yard.referralCode} in Yard settings, under Subscription.`,
       'Try Hoof & Home',
     );
-
   return (
-    <>
-      {freeYard && !liveryFee && (
-        <Notice icon="check" tone="moss" title="You’ve nothing to pay" text="Everything in the app is free for now." />
-      )}
-
-      <Section title="What it costs">
-        <Card style={{ paddingVertical: 4 }}>
-          <ListItem
-            title="Your yard"
-            left={<IconBadge name="home" size={40} />}
-            subtitle={
-              freeYard
-                ? 'No set-up fee and no monthly charge'
-                : sub?.paid
-                  ? `${money(sub.amount ?? fee)}, paid once on ${formatDate(sub.paid)}. No monthly charge`
-                  : `${money(fee)}${fee < YARD_FEE ? ` (was ${money(YARD_FEE)})` : ''}, paid once. No monthly charge`
-            }
-            note={!freeYard && sub?.promo ? `Code ${sub.promo}: ${PROMO_CODES[sub.promo]?.label ?? 'applied'}` : undefined}
-            right={
-              freeYard ? (
-                <Pill label="Free for now" tone="moss" />
-              ) : (
-                <Pill label={sub?.paid ? 'Paid' : 'Not paid'} tone={sub?.paid ? 'moss' : 'saddle'} />
-              )
-            }
-          />
-          <ListItem
-            title="Your staff"
-            subtitle="Add as many as you need"
-            left={<IconBadge name="users" size={40} />}
-            right={<Pill label="Always free" tone="moss" />}
-          />
-          <ListItem
-            last
-            title="Each new horse owner"
-            left={<IconBadge name="user-plus" size={40} />}
-            subtitle={
-              liveryFee
-                ? `${money(liveryFee)} once, on their first invoice, so it costs your yard nothing`
-                : `The ${money(LIVERY_FEE)} set-up fee shows on their first invoice, then comes straight off`
-            }
-            right={
-              LIVERY_FEE_PERCENT_OFF > 0 ? (
-                <Pill label={liveryFee ? `${LIVERY_FEE_PERCENT_OFF}% off` : 'Free for now'} tone="moss" />
-              ) : undefined
-            }
-          />
+    <Section title="Know another yard?">
+      <CodeCard
+        title={`Get ${REFERRAL_FREE_MONTHS} months free`}
+        text={`Share your code. When a yard that uses it makes its first payment, your next ${REFERRAL_FREE_MONTHS} months are free.`}
+        code={db.yard.referralCode ?? '—'}
+        send="Share your code"
+        onShare={share}
+      />
+      {referrals.length > 0 && (
+        <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+          {referrals.map((r, i) => (
+            <ListItem
+              key={r.yardId}
+              last={i === referrals.length - 1}
+              title={r.name}
+              subtitle={`Used your code, ${formatDate(r.date)}`}
+              right={
+                r.waiting ? (
+                  <Pill label="Not paying yet" tone="oat" />
+                ) : (
+                  <Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" />
+                )
+              }
+            />
+          ))}
         </Card>
-        {!freeYard && !sub?.paid && (
-          <Button icon="credit-card" label={`Pay ${money(fee)}`} onPress={pay} style={{ marginTop: space.md }} />
-        )}
-      </Section>
-
-      <Section title="Know another yard?">
-        <CodeCard
-          title={`Get ${REFERRAL_FREE_MONTHS} months free`}
-          text={`Share your code. Each yard that signs up with it gives you ${REFERRAL_FREE_MONTHS} more months free.`}
-          code={db.yard.referralCode ?? '—'}
-          send="Share your code"
-          onShare={share}
-        >
-          {freeUntil && (
-            <Small style={{ marginTop: space.md, textAlign: 'center' }}>
-              You’re free until {formatDate(freeUntil, { year: true, weekday: false })}.
-            </Small>
-          )}
-        </CodeCard>
-        {referrals.length > 0 && (
-          <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
-            {referrals.map((r, i) => (
-              <ListItem
-                key={r.yardId}
-                last={i === referrals.length - 1}
-                title={r.name}
-                subtitle={`Joined with your code, ${formatDate(r.date)}`}
-                right={<Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" />}
-              />
-            ))}
-          </Card>
-        )}
-        <Card style={{ paddingVertical: 4 }}>
-          <ListItem
-            last
-            title="Enter a code"
-            subtitle={
-              referredBy
-                ? `${referredBy} told you about Hoof & Home`
-                : freeYard
-                  ? 'Did another yard tell you about us? Their code thanks them'
-                  : 'A promo code, or the code of the yard that told you about us'
-            }
-            left={<IconBadge name="tag" tone="oat" size={40} />}
-            onPress={() => setEntering(true)}
-          />
-        </Card>
-      </Section>
-
-      {liveries.length > 0 && (
-        <Section title="New horse owners" note={`${plural(liveries.length, 'person', 'people')} set up since you joined.`}>
-          <LongList
-            items={liveries}
-            first={6}
-            noun="people"
-            row={(u, last) => {
-              const inv = db.invoices.find((i) => i.id === u.setupFee!.invoiceId);
-              return (
-                <ListItem
-                  last={last}
-                  title={u.name}
-                  subtitle={`Joined ${formatDate(u.setupFee!.date)}`}
-                  right={<Pill label={inv ? `On ${inv.number}` : 'On their next invoice'} tone={inv ? 'moss' : 'oat'} />}
-                  onPress={inv ? () => router.push(`/invoice/${inv.id}`) : undefined}
-                />
-              );
-            }}
-          />
-        </Section>
       )}
+      <Card style={{ paddingVertical: 4 }}>
+        <ListItem
+          last
+          title="Enter a code"
+          subtitle={
+            referredBy ? `${referredBy} told you about Hoof & Home` : 'Did another yard tell you about us? Their code thanks them'
+          }
+          left={<IconBadge name="tag" tone="oat" size={40} />}
+          onPress={() => setEntering(true)}
+        />
+      </Card>
       {entering && <EnterCode onClose={() => setEntering(false)} />}
-    </>
+    </Section>
   );
 }
 
@@ -213,7 +316,7 @@ function EnterCode({ onClose }: { onClose: () => void }) {
           setProblem(undefined);
         }}
         onSubmitEditing={apply}
-        placeholder={YARD_FEE ? 'e.g. LAUNCH20 or HH-123456' : 'e.g. HH-123456'}
+        placeholder="e.g. HH-123456"
         problem={problem}
       />
     </Sheet>

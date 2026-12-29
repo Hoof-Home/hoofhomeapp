@@ -66,7 +66,14 @@ function startDatabase(bin) {
     program('pg_ctl', 'start', '-w', '-D', data, '-l', path.join(dir, 'log'), '-o', `-k ${dir} -c listen_addresses= ${quick}`);
     const migrations = path.join(APP, 'supabase/migrations');
     const files = fs.readdirSync(migrations).filter((f) => f.endsWith('.sql'));
-    for (const file of [path.join(__dirname, 'supabase.sql'), ...files.sort().map((f) => path.join(migrations, f))]) {
+    const ours = (f) => path.join(__dirname, f);
+    const all = [
+      ours('supabase.sql'),
+      ours('stripe.sql'),
+      ...files.sort().map((f) => path.join(migrations, f)),
+      ours('clock.sql'),
+    ];
+    for (const file of all) {
       const { worked, said } = run(file);
       if (!worked) throw new Error(`${path.relative(APP, file)} didn’t run:\n${said}`);
     }

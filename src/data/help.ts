@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { PRICE, PRICE_FROM_WORDS, REFERRAL_FREE_MONTHS, SHOWS_PRICE } from './plan';
 import type { Role } from './types';
 
 /**
@@ -28,6 +29,8 @@ export type Faq = {
   for?: Role[];
   /** Only makes sense in a browser. */
   web?: boolean;
+  /** About what a yard pays us, which apps from the App Store and Google Play leave out (see plan.ts). */
+  price?: boolean;
 };
 
 const HOME_SCREEN: Faq = {
@@ -75,18 +78,33 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: 'Setting up your yard is free for now. Each new livery has a small set-up fee, which goes on that owner’s first invoice, so it costs your yard nothing. Staff are free. See Yard settings → Subscription.',
+    a: `${PRICE} for your whole yard, however many horses and people, from ${PRICE_FROM_WORDS} 2027. Staff and horse owners don’t pay us anything. Set it up in Yard settings → Subscription, with a card. The same place is where you change your card, see your receipts or stop.`,
     for: ['yard'],
+    price: true,
+  },
+  {
+    q: 'Can I pass the cost on to my horse owners?',
+    a: 'Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. It never comes to more than you pay, and you can take it off any invoice.',
+    for: ['yard'],
+    price: true,
+  },
+  {
+    q: 'How do I stop paying?',
+    a: 'Yard settings → Subscription → “Manage payment”, then cancel. You won’t be charged again. If you’re leaving for good, removing your yard (Yard settings → Your data) stops your payments too.',
+    for: ['yard'],
+    price: true,
   },
   {
     q: 'Where do I enter a promo code?',
-    a: 'Yard settings → Subscription → “Enter a code”. It also takes the referral code of a yard that told you about us.',
+    a: 'On the payment page, when you set up your payment: tap “Add promotion code”. A code from another yard goes in Yard settings → Subscription → “Enter a code” instead.',
     for: ['yard'],
+    price: true,
   },
   {
     q: 'How do I get free months?',
-    a: 'Yard settings → Subscription → “Share your code”. Each yard that signs up and enters your code gives you 3 months free.',
+    a: `Yard settings → Subscription → “Share your code”. When a yard that enters it makes its first payment, your next ${REFERRAL_FREE_MONTHS} months are free.`,
     for: ['yard'],
+    price: true,
   },
   {
     q: 'How do I download my yard’s data?',
@@ -164,8 +182,8 @@ export const OWNER_FAQS: Faq[] = [
     a: 'Open the invoice from Account and tap “Pay”. You’ll see your yard’s bank details, ready to copy into your banking app, and a card button if your yard takes cards. After a transfer, tap “I’ve sent the transfer” so the yard knows to look out for it.',
   },
   {
-    q: 'What is the Hoof & Home setup charge on my first invoice?',
-    a: 'A small one-off £2 fee for your account, added to your first invoice. It’s 100% off for now, so you’ll see it taken straight back off and pay nothing for it. You won’t see it again.',
+    q: 'What is “Hoof & Home app” on my invoice?',
+    a: 'Your yard pays a monthly price for this app, and some yards share it between their horse owners. That line is your share for the month. It’s your yard’s choice and goes to your yard, not to us, so ask them if you have a question about it.',
   },
   {
     q: 'How do I book a lesson?',
@@ -193,7 +211,7 @@ export const OWNER_FAQS: Faq[] = [
 /** The FAQs for one kind of user. */
 export const faqsFor = (role: Role): Faq[] =>
   (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter(
-    (f) => (!f.for || f.for.includes(role)) && (!f.web || Platform.OS === 'web'),
+    (f) => (!f.for || f.for.includes(role)) && (!f.web || Platform.OS === 'web') && (!f.price || SHOWS_PRICE),
   );
 
 export type Tip = { title: string; body: string };

@@ -41,10 +41,11 @@ function same(got, wanted, what) {
 }
 
 /** Asks the stand-in server for something only the tests may have (forTests, in server.js). */
-async function call(what, body) {
+async function call(what, body, headers) {
   const r = await fetch(`http://127.0.0.1:${SERVER}/test/${what}`, {
     method: body === undefined ? 'GET' : 'POST',
     body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
+    headers,
   });
   const answer = await r.json();
   if (!r.ok) throw new Error(`${what}: ${answer.message}`);
@@ -111,24 +112,46 @@ const enter = ([which, person, yard]) => {
   if (yard && person) localStorage.setItem('hoofandhome:server-yard', yard);
 };
 
+/** Stripe's own pages: "Put a card in" pays and goes on to wherever that leads, and "Leave Stripe" goes back to the app. */
+const stripePages = (sql) => async (route) => {
+  const url = new URL(route.request().url());
+  const id = url.pathname.split('/').pop();
+  const [{ f }] = await sql(`select data -> 'fields' as f from stripe.things where id = '${id}'`);
+  const to = (address) => `onclick="location.href='${address}'"`;
+  let html = `<h1>Stripe</h1><button ${to(f.cancel_url ?? f.return_url)}>Leave Stripe</button>`;
+  if (url.search === '?paid') {
+    await sql(`select stripe.finish('${id}')`);
+    html = `<script>location.replace('${f.success_url}')</script>`;
+  } else if (f.success_url) html += `<button ${to('?paid')}>Put a card in</button>`;
+  await route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Stripe</title>${html}` });
+};
+
 /**
  * The words tests are written with, for one person's phone or computer. `home` is only there on the server: the yard's id,
- * and what everyone's called in it.
+ * and what everyone's called in it. `chosen` is what the test has chosen: the day, and whether Stripe's connected.
  */
-function words({ page, context, home, meet }) {
+function words({ page, context, home, meet, chosen }) {
   let signIns = 0;
+  let person;
   /** The sample's u_olivia is somebody new in every yard on the server. */
   const real = (url) =>
     Object.entries(home?.map ?? {}).reduce((text, [short, long]) => text.replace(new RegExp(`\\b${short}\\b`, 'g'), long), url);
   const signIn = async (who) => {
-    let person = null;
-    if (who !== 'nobody') person = home ? await call(`session?user=${home.map[who]}`) : { userId: who, yardId: 'y_willowbrook' };
-    await context.addInitScript(enter, [signIns++, person, home?.yard]);
+    person = who;
+    let session = null;
+    if (who !== 'nobody')
+      session = home
+        ? await call(`session?user=${home.map[who]}`, undefined, chosen.headers)
+        : { userId: who, yardId: 'y_willowbrook' };
+    await context.addInitScript(enter, [signIns++, session, home?.yard]);
   };
+  const ask = (text) => call('sql', text, chosen.headers);
   const settle = () => page.waitForTimeout(250);
   /** Waits for whatever was just done to be saved. */
   const saved = async () => {
     await page.waitForTimeout(350);
+    // Longer if it's still working on it. (If it's on its way to another page, there's nothing to wait for.)
+    await page.evaluate(() => new Promise((go) => requestIdleCallback(go, { timeout: 3000 }))).catch(() => {});
     if (home) await page.waitForFunction((k) => !localStorage.getItem(k), UNSENT);
   };
   const onServer = () => call(`db?yard=${home.yard}`);
@@ -242,6 +265,31 @@ function words({ page, context, home, meet }) {
       await sql(`update public.yards set settings = settings || '{"name":"Oakfield Livery"}' where id = '${yard.yard}'`);
       return { id: yard.yard, ...codesOf(yard) };
     },
+    /** Makes it another day, such as 2027-02-10, from the next page that's opened. The server's told too. */
+    date: async (iso) => {
+      // A change that's a month old before it's sent is let go.
+      if (page.url().startsWith('http')) await saved();
+      const ms = Math.round((Date.parse(iso) - Date.parse(day(0))) / 864e5) * 864e5;
+      await context.addInitScript(moveClock, ms - chosen.moved);
+      chosen.moved = ms;
+      chosen.headers['x-test-day'] = iso;
+      await context.setExtraHTTPHeaders(chosen.headers);
+      // It's a while since the server last asked Stripe about this yard.
+      if (home) await sql(`update public.yard_plans set checked_at = null where yard_id = '${home.yard}'`);
+      await signIn(person);
+    },
+    /** Stripe, which takes what the yard pays for the app. It isn't connected until a test says so. */
+    stripe: {
+      on: async (key = 'sk_live_tests') => {
+        chosen.headers['x-test-stripe-key'] = key;
+        await context.setExtraHTTPHeaders(chosen.headers);
+        await context.route(/^https:\/\/\w+\.stripe\.com\//, stripePages(ask));
+      },
+      /** Something happens to the yard's payments there: payment_fails, payment_works, they_stop or it_ends (stripe.sql). */
+      does: (what) => ask(`select stripe.${what}('${home.yard}')`),
+      /** Someone pays on this payment page, wherever they have it open. */
+      finish: (page) => ask(`select stripe.finish('${page}')`),
+    },
     /** The signal: none, back again, or so weak that everything takes this many milliseconds longer. */
     signal: {
       off: () => context.route(THERE, (r) => r.abort()),
@@ -260,7 +308,9 @@ function words({ page, context, home, meet }) {
 }
 
 const NAMES =
-  'go tap answer fill value photo download see gone text path arrive db prep as other oakfield signal codes home'.split(' ');
+  'go tap answer fill value photo download see gone text path arrive db prep as other oakfield date stripe signal codes home'.split(
+    ' ',
+  );
 /** Makes each word a step of the test, so that if one fails, it's the line in the test that's pointed at. */
 const inSteps = (all) => {
   for (const [name, does] of Object.entries(all)) {
@@ -304,19 +354,20 @@ const test = base.extend({
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     };
+    const chosen = { moved: 0, headers: {} };
     /** A new phone, for someone else in the yard. */
     const meet = async (home) => {
-      const theirs = await browser.newContext(PHONE);
+      const theirs = await browser.newContext({ ...PHONE, extraHTTPHeaders: chosen.headers });
       others.push(theirs);
-      await theirs.addInitScript(moveClock, AHEAD);
+      await theirs.addInitScript(moveClock, AHEAD + chosen.moved);
       const screen = await theirs.newPage();
       watch(screen);
-      return inSteps(words({ page: screen, context: theirs, home, meet }));
+      return inSteps(words({ page: screen, context: theirs, home, meet, chosen }));
     };
     watch(page);
     await context.addInitScript(moveClock, AHEAD);
     const home = sampleYard && (await call('seed', sampleYard));
-    const { signIn, ...api } = words({ page, context, home, meet });
+    const { signIn, ...api } = words({ page, context, home, meet, chosen });
     await signIn(info.tags.map((t) => PEOPLE[t]).find(Boolean) ?? 'u_yard');
     await give(inSteps(api));
     for (const theirs of others) await theirs.close();

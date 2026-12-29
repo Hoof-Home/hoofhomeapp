@@ -27,7 +27,7 @@ import {
 import { useBarColour, usePageTitle } from '@/components/usePageTitle';
 import { useWide } from '@/components/useWide';
 import { DEMO_PASSWORD } from '@/data/auth';
-import { priceWords } from '@/data/plan';
+import { SHOWS_PRICE, priceWords } from '@/data/plan';
 import { useStore } from '@/data/store';
 import type { DB, Role } from '@/data/types';
 import { homeFor } from '@/data/util';
@@ -100,7 +100,9 @@ export default function Welcome() {
 
   const side = wide ? 48 : 20;
   const column = { width: '100%', maxWidth: 1080, alignSelf: 'center' } as const;
-  const price = priceWords();
+  const price = SHOWS_PRICE
+    ? priceWords()
+    : { title: 'Ready to start?', text: 'Set up your yard in a few short steps, or join one with the code it gave you.' };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.linen }}>

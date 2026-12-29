@@ -193,6 +193,9 @@ export const PRIVACY: Policy = {
           p: 'Hoof & Home does not collect or store your full debit or credit card details.',
         },
         {
+          p: 'Where a yard owner sets up the monthly payment for their yard, they enter their card details on a secure page run by our payment provider, Stripe. We keep a reference to the payment, whether it is up to date and the date it is next due.',
+        },
+        {
           p: 'Where a yard provides a third-party payment link, any card payment is processed directly by that payment provider and is subject to its own privacy policy and terms.',
         },
         {
@@ -373,6 +376,15 @@ export const PRIVACY: Policy = {
         },
         {
           p: 'As part of providing website hosting and security, technical information such as IP addresses may be recorded in server or service logs.',
+        },
+        {
+          h: 'Stripe',
+        },
+        {
+          p: 'Stripe takes and manages the monthly payments that yard owners make to us. We give it the yard owner’s email address and the name of their yard, and it collects the card and billing details they enter on its payment pages.',
+        },
+        {
+          p: 'Horse owners and yard staff do not pay us, so their information is not sent to Stripe for this purpose.',
         },
         {
           h: 'Formspree',
@@ -747,7 +759,7 @@ export const PRIVACY: Policy = {
 
 export const TERMS: Policy = {
   title: 'Terms of use',
-  updated: '17 December 2026',
+  updated: '29 December 2026',
   intro: [
     {
       p: 'Welcome to Hoof & Home.',
@@ -866,9 +878,16 @@ export const TERMS: Policy = {
         {
           ul: [
             'Creating a yard account is free.',
-            'A £2.00 set-up fee applies to each new livery added to a yard.',
-            'A yard owner may choose to pass this fee on to the relevant horse owner, where applicable. Any such charge or discount should be clearly shown on the relevant invoice.',
+            'From 1 January 2027, each yard pays £10.00 a month. This covers the whole yard, however many horses and people are in it. The Platform is free to use until then.',
+            'Horse owners and yard staff do not pay Hoof & Home.',
+            'A yard owner may choose to pass this cost on to their horse owners. Any such charge should be clearly shown on the relevant invoice, and is between the yard and the horse owner.',
           ],
+        },
+        {
+          p: 'The monthly payment is taken by card through our payment provider, Stripe. It starts when the yard owner sets it up and is then taken each month until they stop it.',
+        },
+        {
+          p: 'A yard owner can stop the monthly payment at any time in Yard settings. It then ends when the month already paid for does, and no further payments are taken. Removing a yard from the Platform stops its payment too.',
         },
         {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',

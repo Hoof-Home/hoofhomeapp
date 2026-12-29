@@ -1,4 +1,5 @@
 import type { Booking, DB, Horse, Invoice, InvoiceLine, Lesson, LessonStyle, Payment, Service } from './types';
+import { PRICE_FROM, addMonths } from './plan';
 import { addDays, formatDate, parseDate, today } from './util';
 
 export const DB_VERSION = 5;
@@ -185,6 +186,8 @@ export function seed(): DB {
   const month = (monthsAgo: number) => formatDate(sent(monthsAgo), { weekday: false }).split(' ')[1];
 
   const earlier = earlierInvoices(sent, month);
+  // It pays Hoof & Home on the first of each month.
+  const nextPayment = t < PRICE_FROM ? PRICE_FROM : addMonths(`${t.slice(0, 7)}-01`, 1);
 
   return {
     version: DB_VERSION,
@@ -205,6 +208,7 @@ export function seed(): DB {
       lessonArena: 'Indoor arena',
       payment: { accountName: 'Willowbrook Livery', sortCode: '40-12-34', accountNumber: '12345678' },
       checklist: DEFAULT_CHECKLIST,
+      plan: { on: true, state: 'paying', since: PRICE_FROM, next: nextPayment },
     },
     users: [
       { id: 'u_yard', role: 'yard', name: 'Harriet Ashby', email: 'harriet@willowbrook.example', phone: '07700 900100' },

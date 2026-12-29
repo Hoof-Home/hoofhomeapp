@@ -1,73 +1,87 @@
-/**
- * Hoof & Home prices. Change the numbers here and they update everywhere in the app
- * (the Subscription page, yard set-up and invoices).
- */
+import { Platform } from 'react-native';
 
-/** What a yard pays once to start using Hoof & Home (£). 0 means free: the app shows "Free for now" and no pay button. */
-export const YARD_FEE = 0;
-
-/** What each new livery (horse owner) costs to set up (£). The yard passes it on: it's added to the owner's first invoice. */
-export const LIVERY_FEE = 2;
-
-/** The line that appears on the owner's first invoice. */
-export const LIVERY_FEE_LINE = 'Hoof & Home setup';
+import type { Yard } from './types';
+import { MONTHS_LONG, today } from './util';
 
 /**
- * Money off the set-up fee, in percent: 100 means free. It shows on the first invoice as a second line taking the
- * discount off, so owners see the fee and that it's waived. Set to 0 to charge the full fee.
+ * What Hoof & Home costs: one price a month for the whole yard, which the yard pays. Staff and horse owners never pay
+ * Hoof & Home anything, though a yard can share its payment between its horse owners on their invoices (see billing.ts).
+ *
+ * Change the numbers here and they change everywhere in the app. It's the server that takes the money, so it has its own
+ * copy of them, in the small functions at the top of supabase/migrations/20270101000000_yard_plans.sql: a new price needs
+ * a new migration that changes those too. `npm test` says if the two don't match.
  */
-export const LIVERY_FEE_PERCENT_OFF = 100;
 
-/** What the set-up fee actually costs after the discount (£). */
-export function liveryFeeAfterDiscount(amount = LIVERY_FEE): number {
-  return Math.round(amount * (100 - LIVERY_FEE_PERCENT_OFF)) / 100;
-}
+/** What a yard pays each month (£). */
+export const MONTHLY_PRICE = 10;
 
-/** The invoice lines for a set-up fee: the fee, then the discount (if any) as a minus line. */
-export function setupFeeLines(amount: number): { description: string; qty: number; unitPrice: number }[] {
-  const off = Math.round(amount * LIVERY_FEE_PERCENT_OFF) / 100;
-  return [
-    { description: LIVERY_FEE_LINE, qty: 1, unitPrice: amount },
-    ...(off > 0 ? [{ description: `${LIVERY_FEE_LINE} — ${LIVERY_FEE_PERCENT_OFF}% off for now`, qty: 1, unitPrice: -off }] : []),
-  ];
-}
+/** The first day anyone pays (YYYY-MM-DD). It's free before then. */
+export const PRICE_FROM = '2027-01-01';
 
-/**
- * Promo codes a yard can type in on the Subscription page, for money off the one-off yard fee.
- * Add, change or remove codes here. Codes are written in capitals.
- */
-export const PROMO_CODES: Record<string, { label: string; percentOff?: number; amountOff?: number }> = {
-  LAUNCH20: { label: '20% off your yard fee', percentOff: 20 },
-  WELCOME10: { label: '£10 off your yard fee', amountOff: 10 },
-};
-
-/** How many free months a yard earns for each other yard that signs up with its referral code. */
+/** Free months a yard gets for each other yard that uses its code, once that yard has made its first payment. */
 export const REFERRAL_FREE_MONTHS = 3;
 
-/** The yard fee after a promo code. */
-export function yardFeeWith(promo?: string): number {
-  const p = promo ? PROMO_CODES[promo] : undefined;
-  if (!p) return YARD_FEE;
-  const off = p.percentOff ? (YARD_FEE * p.percentOff) / 100 : (p.amountOff ?? 0);
-  return Math.max(0, Math.round((YARD_FEE - off) * 100) / 100);
-}
+/**
+ * Whether this copy of the app talks about the price and paying it. The website does. The App Store and Google Play don't
+ * let an app ask for money that's paid somewhere else, so an app from there only says how the yard stands.
+ */
+export const SHOWS_PRICE = Platform.OS === 'web';
+
+/** "£10 a month". */
+export const PRICE = `£${Number.isInteger(MONTHLY_PRICE) ? MONTHLY_PRICE : MONTHLY_PRICE.toFixed(2)} a month`;
+
+/** "1 January". */
+export const PRICE_FROM_WORDS = `${Number(PRICE_FROM.slice(8))} ${MONTHS_LONG[Number(PRICE_FROM.slice(5, 7)) - 1]}`;
 
 /** What it costs, in a few words, for the welcome page. Follows the numbers above. */
-export function priceWords(): { title: string; text: string } {
-  const fee = liveryFeeAfterDiscount();
-  const pounds = (n: number) => (Number.isInteger(n) ? `£${n}` : `£${n.toFixed(2)}`);
-  const livery = fee > 0 ? ` Each new horse owner is ${pounds(fee)} to set up, once, on their first invoice.` : '';
-  return YARD_FEE > 0
-    ? {
-        title: `${pounds(YARD_FEE)}, once`,
-        text: `One payment for your yard and no monthly charge.${livery} Staff are always free.`,
-      }
-    : { title: 'Free for now', text: `No set-up fee for your yard and no monthly charge.${livery} Staff are always free.` };
+export function priceWords(now = today()): { title: string; text: string } {
+  const text = 'One price for your whole yard, however many horses. Staff and horse owners join free.';
+  return now < PRICE_FROM
+    ? { title: `${PRICE} from ${PRICE_FROM_WORDS}`, text: `Free until then. ${text}` }
+    : { title: PRICE, text };
 }
 
-/** A date some whole months later (YYYY-MM-DD). */
+/** The same for someone about to set up a yard, by the button. */
+export function signUpWords(now = today()): string {
+  return now < PRICE_FROM
+    ? `${PRICE} for your whole yard from ${PRICE_FROM_WORDS}. Free until then.`
+    : `${PRICE} for your whole yard. You don’t need a card to sign up.`;
+}
+
+/**
+ * How a yard stands with its monthly payment.
+ *
+ * - `free`: nothing to pay yet. The price hasn't started, or it has free months for telling another yard.
+ * - `due`: it can set up its payments now.
+ * - `waiting`: it would be due, but payments aren't open yet (Stripe isn't connected, or the server hasn't said).
+ * - the rest are how its payments are going: see YardPlan in types.ts.
+ */
+export type Standing = 'free' | 'due' | 'waiting' | 'paying' | 'late' | 'ending' | 'ended';
+
+export function standing(yard: Pick<Yard, 'plan' | 'subscription'>, now = today()): Standing {
+  const { on, state } = yard.plan ?? { on: false };
+  if (state && state !== 'ended') return state;
+  if (now < PRICE_FROM || (yard.subscription?.freeUntil ?? '') > now) return 'free';
+  return on ? (state ?? 'due') : 'waiting';
+}
+
+/** Whether a yard pays for this month (YYYY-MM), so may share it. Not in a free month, nor while a payment is late. */
+export function paysFor(yard: Yard, month: string): boolean {
+  const { state, since, next = '' } = yard.plan ?? {};
+  if (!state || state === 'late' || !since || month < since.slice(0, 7)) return false;
+  return state === 'paying' || month < next.slice(0, 7);
+}
+
+/** The day its free months run until, with those for one more yard: on from any it has, or from its next payment. */
+export function oneMoreFree(yard: Yard, now = today()): string {
+  const next = yard.plan?.state === 'paying' ? (yard.plan.next ?? '') : '';
+  const from = [now, PRICE_FROM, yard.subscription?.freeUntil ?? '', next].reduce((a, b) => (b > a ? b : a));
+  return addMonths(from, REFERRAL_FREE_MONTHS);
+}
+
+/** A date some whole months later (YYYY-MM-DD): 30 November and 3 months is the last day of February. */
 export function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split('-').map(Number);
-  const t = new Date(Date.UTC(y, m - 1 + months, d));
-  return t.toISOString().slice(0, 10);
+  const lastDay = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10);
 }

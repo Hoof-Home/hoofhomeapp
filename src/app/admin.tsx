@@ -10,15 +10,18 @@ import {
   Figure,
   ListItem,
   LongList,
+  Notice,
   Pill,
   Row,
   Screen,
   SearchBox,
   Segmented,
   Small,
+  Strong,
   matches,
 } from '@/components/ui';
-import { fetchAdminOverview, type AdminOverview, type AdminPerson, type AdminYard } from '@/data/admin';
+import { checkPlans, fetchAdminOverview, type AdminOverview, type AdminPerson, type AdminYard } from '@/data/admin';
+import { standing } from '@/data/plan';
 import { formatDate, plural, shortWhen, toISODate } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
@@ -31,22 +34,28 @@ const ROLE: Record<AdminPerson['yards'][number]['role'], string> = {
   owner: 'Horse owner',
 };
 
-/** For the people who run Hoof & Home: who has signed up, every yard and every horse. The server only answers admins. */
+/** For the people who run Hoof & Home: who has signed up, every yard, who's paying and every horse. Only admins get an answer. */
 export default function Admin() {
   const [overview, setOverview] = useState<AdminOverview>();
   const [problem, setProblem] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('People');
   const [query, setQuery] = useState('');
+  const [stripeSays, setStripeSays] = useState<string>();
 
-  const show = useCallback((r: Awaited<ReturnType<typeof fetchAdminOverview>>) => {
-    if ('data' in r) {
-      setOverview(r.data);
-      setProblem('');
-    } else setProblem(r.problem);
+  /** Shows what the server knows, then has it ask Stripe how every yard's payments are going, which takes longer. */
+  const show = useCallback(async (r: Awaited<ReturnType<typeof fetchAdminOverview>>) => {
     setLoading(false);
+    if ('problem' in r) return setProblem(r.problem);
+    setProblem('');
+    setOverview(r.data);
+    if (r.data.payments !== 'live' && r.data.payments !== 'test') return;
+    const checked = await checkPlans();
+    setStripeSays(checked.problem);
+    const now = checked.changed ? await fetchAdminOverview() : undefined;
+    if (now && 'data' in now) setOverview(now.data);
   }, []);
-  const load = () => {
+  const refresh = () => {
     setLoading(true);
     fetchAdminOverview().then(show);
   };
@@ -64,7 +73,7 @@ export default function Admin() {
         ) : problem && !overview ? (
           <>
             <Empty icon="shield" text={problem} />
-            <Button variant="secondary" icon="refresh-cw" label="Try again" onPress={load} />
+            <Button variant="secondary" icon="refresh-cw" label="Try again" onPress={refresh} />
           </>
         ) : overview ? (
           <>
@@ -74,6 +83,7 @@ export default function Admin() {
               <Total label="Yards" value={overview.totals.yards} />
               <Total label="Horses" value={overview.totals.horses} />
             </Columns>
+            <Payments overview={overview} stripeSays={stripeSays} />
             <Segmented
               label="What to list"
               options={TABS.map((t) => ({ key: t, label: t }))}
@@ -99,11 +109,12 @@ export default function Admin() {
               variant="ghost"
               icon="refresh-cw"
               label={loading ? 'Refreshing…' : 'Refresh'}
-              onPress={load}
+              onPress={refresh}
               style={{ marginTop: space.lg }}
             />
             <Small style={{ textAlign: 'center', marginTop: space.sm }}>
-              Only names, contact details and yards are shown here: never horse records, messages or invoices.
+              Only names, contact details, yards and how they’re paying us are shown here: never horse records, messages or
+              invoices.
             </Small>
           </>
         ) : null}
@@ -118,6 +129,66 @@ function Total({ label, value }: { label: string; value: number }) {
       <Figure size={26}>{String(value)}</Figure>
       <Small>{label}</Small>
     </Card>
+  );
+}
+
+/** How a yard stands with its payments to Hoof & Home, in a word or two. Nothing if it has nothing to pay yet. */
+function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeof Pill>['tone'] } | undefined {
+  const free = y.freeUntil ?? undefined;
+  switch (standing({ plan: y.plan ?? undefined, subscription: { freeUntil: free } })) {
+    case 'paying':
+      return { label: 'Paying', tone: 'moss' };
+    case 'late':
+      return { label: 'Payment failed', tone: 'rose' };
+    case 'ending':
+      return { label: 'Stopping', tone: 'saddle' };
+    case 'ended':
+      return { label: 'Stopped', tone: 'saddle' };
+    case 'due':
+      return { label: 'Not set up', tone: 'oat' };
+    case 'free':
+      return free ? { label: `Free until ${formatDate(free, { weekday: false })}`, tone: 'moss' } : undefined;
+    case 'waiting':
+      return undefined;
+  }
+}
+
+const NOT_OPEN = {
+  off: {
+    title: 'Yards can’t pay yet',
+    text: 'Stripe isn’t connected. In Supabase, add your live secret key from Stripe to the Vault, with the name stripe_secret_key.',
+  },
+  wrong: {
+    title: 'That isn’t the right key',
+    text: 'The stripe_secret_key in Supabase’s Vault should be your live secret key from Stripe, which starts with sk_live_.',
+  },
+  test: {
+    title: 'Only admins can try paying',
+    text: 'The key in Supabase’s Vault is one of Stripe’s test keys, so it only works for an admin’s own yard, with pretend cards. Swap it for the live one when you’re ready for yards to pay.',
+  },
+};
+
+/** Whether yards can pay Hoof & Home yet, and how many do. */
+function Payments({ overview, stripeSays }: { overview: AdminOverview; stripeSays?: string }) {
+  const { payments, yards } = overview;
+  if (!payments) return null; // the server is older than paying
+  const count = (label: string) => yards.filter((y) => paying(y)?.label === label).length;
+  const failed = count('Payment failed');
+  const others = [
+    failed ? plural(failed, 'failed payment') : '',
+    ...['Stopping', 'Stopped', 'Not set up'].map((l) => (count(l) ? `${count(l)} ${l.toLowerCase()}` : '')),
+  ].filter(Boolean);
+  return (
+    <>
+      {payments !== 'live' && <Notice icon="credit-card" {...NOT_OPEN[payments]} />}
+      {!!stripeSays && <Notice icon="alert-circle" tone="rose" title="Stripe couldn’t be asked" text={stripeSays} />}
+      {(payments === 'live' || payments === 'test') && (
+        <Card style={{ paddingVertical: space.md, marginBottom: space.md }}>
+          <Strong>{`${count('Paying')} of ${plural(yards.length, 'yard')} paying`}</Strong>
+          {others.length > 0 && <Small>{others.join(' · ')}</Small>}
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -167,7 +238,7 @@ function People({ people, query }: { people: AdminPerson[]; query: string }) {
 }
 
 function Yards({ yards, query }: { yards: AdminYard[]; query: string }) {
-  const list = yards.filter((y) => matches(query, y.name, y.owner ?? ''));
+  const list = yards.filter((y) => matches(query, y.name, y.owner ?? '', paying(y)?.label ?? ''));
   if (list.length === 0) return <Empty icon="search" text="No yards match." />;
   return (
     <>
@@ -177,16 +248,25 @@ function Yards({ yards, query }: { yards: AdminYard[]; query: string }) {
         first={50}
         step={50}
         noun="yards"
-        row={(y, last) => (
-          <ListItem
-            last={last}
-            strong
-            title={y.name}
-            subtitle={[y.owner || 'Owner not known', `set up ${when(y.created)}`].join(' · ')}
-            note={[plural(y.horses, 'horse'), plural(y.horseOwners, 'horse owner'), `${y.staff} staff`].join(' · ')}
-            right={y.deleteOn ? <Pill tone="rose" label={`Closing ${formatDate(y.deleteOn, { weekday: false })}`} /> : undefined}
-          />
-        )}
+        row={(y, last) => {
+          const pays = paying(y);
+          return (
+            <ListItem
+              last={last}
+              strong
+              title={y.name}
+              subtitle={[y.owner || 'Owner not known', `set up ${when(y.created)}`].join(' · ')}
+              note={[plural(y.horses, 'horse'), plural(y.horseOwners, 'horse owner'), `${y.staff} staff`].join(' · ')}
+              right={
+                y.deleteOn ? (
+                  <Pill tone="rose" label={`Closing ${formatDate(y.deleteOn, { weekday: false })}`} />
+                ) : pays ? (
+                  <Pill {...pays} />
+                ) : undefined
+              }
+            />
+          );
+        }}
       />
     </>
   );

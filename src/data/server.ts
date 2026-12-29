@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { type Loaded, NoSignal, Overtaken } from './keeper';
 import { type Change, type Changes, type Row, KINDS, fromRows, settingsOf, toRows } from './sync';
-import type { Account, Role } from './types';
+import type { Account, Role, YardPlan } from './types';
 import { blankYard } from './yards';
 
 /**
@@ -150,7 +150,8 @@ export async function loadYard(yardId: string): Promise<Loaded & { seen: Seen }>
   };
   const [yard, codes] = await Promise.all([
     sb().from('yards').select('id, settings, former, updated_at').eq('id', yardId).single(),
-    sb().from('yard_codes').select('code, staff_code, referral_code').eq('yard_id', yardId).maybeSingle(),
+    // Everything it has, as `plan` isn't there until its migration has been run. Only the yard owner is sent any of it.
+    sb().from('yard_codes').select('*').eq('yard_id', yardId).maybeSingle(),
     page(0),
   ]);
   refusal(codes);
@@ -288,6 +289,29 @@ export async function makeYard(owner: Account, name: string): Promise<string> {
   const no = refusal(a);
   if (no) throw new Error(no);
   return y.yard.id;
+}
+
+/**
+ * How a yard stands with its monthly payment to us, for its owner. `fresh` has the server ask Stripe there and then.
+ * Nothing if the server doesn't know how to say yet (supabase/migrations/20270101000000_yard_plans.sql hasn't been run).
+ */
+export async function askPlan(yardId: string, fresh: boolean): Promise<YardPlan | undefined> {
+  const a = await sb().rpc('yard_plan', { p_yard: yardId, p_fresh: fresh });
+  return refusal(a) ? undefined : ((a.data as YardPlan | null) ?? undefined);
+}
+
+/** The address of Stripe's page to set up the monthly payment, or to change or stop it. It comes back to the app after. */
+export async function planPage(
+  yardId: string,
+  what: 'pay' | 'manage',
+): Promise<{ url?: string; problem?: string; done?: string }> {
+  const app = `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}`;
+  const back = { p_yard: yardId, p_back: `${app}/yard-settings?tab=Subscription` };
+  const a = await (what === 'pay'
+    ? sb().rpc('pay_for_yard', { ...back, p_paid: `${app}/paid` })
+    : sb().rpc('manage_yard_plan', back));
+  const no = refusal(a);
+  return no ? { problem: say(no) } : (a.data as { url?: string; problem?: string; done?: string });
 }
 
 /**

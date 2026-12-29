@@ -3,7 +3,7 @@ import { Image, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack } from '@/data/nav';
-import { priceWords } from '@/data/plan';
+import { SHOWS_PRICE, priceWords } from '@/data/plan';
 import { colors, fonts, lining, space } from '@/theme';
 
 import { BrandMark } from './AppHeader';
@@ -88,7 +88,7 @@ function BrandPanel({ points }: { points?: readonly string[] }) {
   const lines = points ?? [
     'Horse care, requests, the diary, messages and livery bills in one place',
     'Horse owners add their own horses, so you don’t have to type a thing',
-    `${price.title}. ${price.text}`,
+    ...(SHOWS_PRICE ? [`${price.title}. ${price.text}`] : []),
   ];
   return (
     <ImageBackground

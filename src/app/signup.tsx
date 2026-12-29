@@ -7,6 +7,7 @@ import { type Press, eased } from '@/components/press';
 import { Button, Card, Field, Icon, IconBadge, type IconName, LinkText, Notice, Row, Small, Strong } from '@/components/ui';
 import { tellMyYard } from '@/data/invites';
 import { afterSignIn } from '@/data/nav';
+import { SHOWS_PRICE, signUpWords } from '@/data/plan';
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
 import { homeFor } from '@/data/util';
@@ -245,6 +246,9 @@ export default function SignUp() {
             problem={show('password')}
           />
           {!!problem && <Notice icon="alert-circle" tone="rose" title="That didn’t work" text={problem} />}
+          {kind === 'yard' && SHOWS_PRICE && (
+            <Small style={{ textAlign: 'center', marginBottom: space.md, color: colors.ink }}>{signUpWords()}</Small>
+          )}
           <Button busy={busy} label={kind === 'yard' ? 'Create my yard' : 'Create my account'} onPress={submit} />
           <Small style={{ textAlign: 'center', marginTop: space.md }}>
             By going on you agree to our {policy('terms', 'terms of use')}. Our {policy('privacy', 'privacy policy')} explains how

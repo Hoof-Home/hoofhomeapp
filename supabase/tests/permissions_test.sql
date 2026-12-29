@@ -213,7 +213,7 @@ select tests.ok(public.set_yard_code('y_test', 'staff-111111') is not null, 'the
 select tests.ok(public.set_yard_code('y_test', 'new code') is null, 'the yard owner changes the yard code');
 select tests.ok((select code from yard_codes) = 'NEW-CODE', 'the new code is written the usual way');
 
--- Someone at another yard sees nothing here, and a referral rewards the yard that shared its code.
+-- Someone at another yard sees nothing here, and can say which yard told them about Hoof & Home (plans_test.sql has more).
 select tests.login('00000000-0000-0000-0000-00000000000e');
 select tests.ok((select count(*) from records) = 0 and (select count(*) from yards) = 0, 'someone outside the yard sees nothing');
 select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_test', 'horses', 'hx', '{"ownerId":"00000000-0000-0000-0000-00000000000e"}')$q$), 'someone outside the yard can''t add to it');
@@ -222,7 +222,7 @@ select tests.ok((select code from yard_codes) <> 'NEW-CODE', 'a taken code is re
 select tests.ok(public.apply_referral('y_other', 'hh-111111') ? 'done', 'a referral code is accepted');
 select tests.ok(public.apply_referral('y_other', 'hh-111111') ? 'problem', 'a yard can only use one referral code');
 select tests.login('00000000-0000-0000-0000-00000000000a');
-select tests.ok((select settings -> 'subscription' ->> 'freeUntil' from yards where id = 'y_test') is not null, 'the referring yard earns free months');
+select tests.ok((select settings -> 'subscription' -> 'referrals' -> 0 ->> 'name' from yards where id = 'y_test') = 'Other Yard', 'the referring yard sees who used its code');
 
 -- Someone the yard owner added by hand signs up and gets their horse and invoice.
 insert into records (yard_id, kind, id, data) values

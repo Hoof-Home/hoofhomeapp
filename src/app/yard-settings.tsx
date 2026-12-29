@@ -40,7 +40,6 @@ import {
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
 import { RemoveYard } from '@/components/YardData';
-import { newSetupFee } from '@/data/billing';
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import type { User } from '@/data/types';
@@ -59,7 +58,7 @@ const TABS: { key: string; icon: IconName; about: string }[] = [
   { key: 'Services', icon: 'shopping-bag', about: 'Extras you charge for' },
   { key: 'Lessons', icon: 'award', about: 'Instructor, arena and prices' },
   { key: 'Notifications', icon: 'bell', about: 'Quiet hours' },
-  { key: 'Subscription', icon: 'star', about: 'Your Hoof & Home plan' },
+  { key: 'Subscription', icon: 'star', about: 'What you pay Hoof & Home' },
   { key: 'Support', icon: 'help-circle', about: 'Get in touch with us' },
   { key: 'Your data', icon: 'download', about: 'Download it, or remove the yard' },
 ];
@@ -68,7 +67,7 @@ const TABS: { key: string; icon: IconName; about: string }[] = [
 function YardSettings() {
   const { db } = useStore();
   const wide = useWide();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; paid?: string }>();
   const tabs = TABS.filter((t) => t.key !== 'Lessons' || on(db, 'lessons'));
   const [tab, setTab] = useState(() => tabs.find((t) => t.key === params.tab)?.key ?? 'About');
   const [open, setOpen] = useState(false);
@@ -86,7 +85,7 @@ function YardSettings() {
       {tab === 'Services' && <ServicePrices />}
       {tab === 'Lessons' && <Lessons />}
       {tab === 'Notifications' && <QuietHours />}
-      {tab === 'Subscription' && <Subscription />}
+      {tab === 'Subscription' && <Subscription justPaid={params.paid === '1'} />}
       {tab === 'Support' && (
         <>
           <Support />
@@ -445,7 +444,6 @@ function AddPerson({ onClose }: { onClose: () => void }) {
         email: person.email.trim(),
         phone: person.phone.trim(),
         role: person.role,
-        setupFee: person.role === 'owner' ? newSetupFee(d) : undefined,
       });
     });
     onClose();

@@ -2,12 +2,13 @@ import { autoInvoices } from './billing';
 import { gapsText, setupGaps } from './setup';
 import { on } from './features';
 import { daysUntil, remind, vaccineReminders } from './notify';
+import { PRICE, PRICE_FROM, PRICE_FROM_WORDS, SHOWS_PRICE, standing } from './plan';
 import type { DB, Role } from './types';
 import { addDays, formatDate, invoiceOutstanding, money, today } from './util';
 
 /**
  * Rules that run by the calendar: polite reminders for overdue invoices, farrier visits for horse
- * owners, and clearing away farrier payment screenshots 4 days after the visit.
+ * owners, what the yard pays Hoof & Home, and clearing away farrier payment screenshots 4 days after the visit.
  *
  * They run on the device. In the demo, every rule runs. With the server, each person's device runs only what they
  * may change there: the yard owner's runs everything, a horse owner's runs the rules about their own horses, and
@@ -116,6 +117,42 @@ export function setupReminders(d: DB, now = today()): boolean {
   return changed;
 }
 
+/**
+ * What the yard pays Hoof & Home: its owner hears once before the price starts, once when it's time to set up the payment,
+ * and once each time a payment fails. A yard still being set up, or one that's leaving, is left in peace.
+ */
+export function planReminders(d: DB, now = today()): boolean {
+  if (!SHOWS_PRICE || d.yard.setupDone === false || d.yard.closing) return false;
+  const tell = (key: string, title: string, body: string) =>
+    d.users
+      .filter((u) => u.role === 'yard')
+      .map((u) => remind(d, { userId: u.id, kind: 'payment', key: `${key}:${u.id}`, title, body, href: PLAN_PAGE }))
+      .some(Boolean);
+  const one = 'one price for your whole yard, however many horses and people';
+  switch (standing(d.yard, now)) {
+    case 'free':
+      if (now >= PRICE_FROM) return false;
+      return tell(
+        'price-soon',
+        `Hoof & Home is ${PRICE} from ${PRICE_FROM_WORDS}`,
+        `It’s free until then, and there’s nothing to do yet. It’s ${one}, and you can share it between your horse owners.`,
+      );
+    case 'due':
+      return tell('price-due', 'Set up your Hoof & Home payment', `It’s ${PRICE} by card: ${one}. It only takes a minute.`);
+    case 'late':
+      return tell(
+        `price-late:${d.yard.plan?.next ?? now}`,
+        'Your Hoof & Home payment didn’t go through',
+        'Check your card, or use another one. Tap to put it right.',
+      );
+    default:
+      return false;
+  }
+}
+
+/** Where the yard owner sees and sets up what they pay us. */
+const PLAN_PAGE = '/yard-settings?tab=Subscription';
+
 type Rule = (d: DB, now?: string) => boolean;
 
 /** The rules this person's device runs (see the top). Without a role, all of them. */
@@ -124,7 +161,7 @@ function rulesFor(db: DB, role?: Role): Rule[] {
   const all = role === undefined || role === 'yard';
   return [
     ...(on(db, 'vaccineReminders') ? [vaccineReminders] : []),
-    ...(all ? [autoInvoices, invoiceReminders] : []),
+    ...(all ? [autoInvoices, invoiceReminders, planReminders] : []),
     farrierNotices,
     clearOldProofs,
     setupReminders,

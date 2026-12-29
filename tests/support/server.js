@@ -52,14 +52,17 @@ module.exports = async function startServer({ port, database }) {
   const asked = [];
   const refused = [];
 
-  /** Asks the database something as this person would, so its rules about who sees what apply. */
-  async function as(user, ask) {
+  /**
+   * Asks the database something. A test may have chosen the day, or a key for Stripe (helpers.js): its browsers then say
+   * so with everything they ask, and it's only so for them.
+   */
+  async function inTest(req, ask) {
+    const { 'x-test-day': day = '', 'x-test-stripe-key': key = '' } = req.headers;
     const c = await pool.connect();
     try {
       await c.query('begin');
-      const claims = user ? { sub: user, role: 'authenticated' } : { role: 'anon' };
-      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
-      await c.query(`set local role ${claims.role}`);
+      if (day || key)
+        await c.query("select set_config('tests.today', $1, true), set_config('tests.stripe_key', $2, true)", [day, key]);
       const answer = await ask(c);
       await c.query('commit');
       return answer;
@@ -70,6 +73,14 @@ module.exports = async function startServer({ port, database }) {
       c.release();
     }
   }
+  /** The same, as the person asking, so the rules about who sees what apply. */
+  const as = (req, ask) =>
+    inTest(req, async (c) => {
+      const claims = req.user ? { sub: req.user, role: 'authenticated' } : { role: 'anon' };
+      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      await c.query(`set local role ${claims.role}`);
+      return ask(c);
+    });
 
   // ---- Reading and saving records. Only what the app asks for is understood; anything else fails loudly.
 
@@ -104,8 +115,15 @@ module.exports = async function startServer({ port, database }) {
       })
       .join(', ');
 
-  const TYPES = { p_settings: 'jsonb', p_codes: 'jsonb', p_records: 'jsonb', p_rows: 'jsonb', p_months: 'int' };
-  async function records(req, url, body, user) {
+  const TYPES = {
+    p_settings: 'jsonb',
+    p_codes: 'jsonb',
+    p_records: 'jsonb',
+    p_rows: 'jsonb',
+    p_months: 'int',
+    p_fresh: 'boolean',
+  };
+  async function records(req, url, body) {
     const table = url.pathname.slice('/rest/v1/'.length);
     const params = url.searchParams;
     const args = [];
@@ -115,7 +133,7 @@ module.exports = async function startServer({ port, database }) {
         args.push(TYPES[key] === 'jsonb' ? JSON.stringify(value) : value);
         return `${name(key)} => $${args.length}::${TYPES[key] ?? 'text'}`;
       });
-      const { rows } = await as(user, (c) => c.query(`select public.${name(table.slice(4))}(${given.join(', ')}) as r`, args));
+      const { rows } = await as(req, (c) => c.query(`select public.${name(table.slice(4))}(${given.join(', ')}) as r`, args));
       const answer = rows[0]?.r;
       return answer === '' || answer === undefined ? [204] : [200, answer];
     }
@@ -132,7 +150,7 @@ module.exports = async function startServer({ port, database }) {
         params.get('limit') && `limit ${Number(params.get('limit'))}`,
         params.get('offset') && `offset ${Number(params.get('offset'))}`,
       ];
-      const { rows } = await as(user, (c) =>
+      const { rows } = await as(req, (c) =>
         c.query(`select row_to_json(t) as r from (${sql.filter(Boolean).join(' ')}) t`, args),
       );
       if (!/vnd\.pgrst\.object/.test(req.headers.accept)) return [200, rows.map((x) => x.r)];
@@ -145,7 +163,7 @@ module.exports = async function startServer({ port, database }) {
       const rows = [JSON.parse(body)].flat();
       const keys = Object.keys(rows[0]).map(name).join(', ');
       const sql = `insert into public.${name(table)} (${keys}) select ${keys} from jsonb_populate_recordset(null::public.${name(table)}, $1::jsonb)`;
-      const saved = await as(user, (c) => c.query(sql + back, [JSON.stringify(rows)]));
+      const saved = await as(req, (c) => c.query(sql + back, [JSON.stringify(rows)]));
       return back ? [201, saved.rows] : [201];
     }
     if (req.method === 'PATCH') {
@@ -154,11 +172,11 @@ module.exports = async function startServer({ port, database }) {
         return `${name(key)} = $${args.length}`;
       });
       const sql = `update public.${name(table)} set ${set.join(', ')}${where(params, args)}`;
-      const saved = await as(user, (c) => c.query(sql + back, args));
+      const saved = await as(req, (c) => c.query(sql + back, args));
       return back ? [200, saved.rows] : [204];
     }
     if (req.method === 'DELETE') {
-      await as(user, (c) => c.query(`delete from public.${name(table)}${where(params, args)}`, args));
+      await as(req, (c) => c.query(`delete from public.${name(table)}${where(params, args)}`, args));
       return [204];
     }
     return [405, { message: `The stand-in server doesn’t know ${req.method}` }];
@@ -179,15 +197,17 @@ module.exports = async function startServer({ port, database }) {
     created_at: u.created_at,
     identities: [],
   });
-  const signIn = (u) => {
-    const expires = Math.floor(Date.now() / 1000) + 24 * 3600;
+  /** It lasts a day, from the day it is for whoever's signing in. */
+  const signIn = (u, day) => {
+    const ahead = Math.max(0, day ? Date.parse(`${day}T23:59:59`) - Date.now() : 0);
+    const expires = Math.floor((Date.now() + ahead) / 1000) + 24 * 3600;
     const renewal = crypto.randomBytes(9).toString('hex');
     renewals.set(renewal, u.id);
     const claims = { sub: u.id, email: u.email, role: 'authenticated', aud: 'authenticated', exp: expires, session_id: renewal };
     return {
       access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64(claims)}.c2ln`,
       token_type: 'bearer',
-      expires_in: 24 * 3600,
+      expires_in: expires - Math.floor(Date.now() / 1000),
       expires_at: expires,
       refresh_token: renewal,
       user: userFor(u),
@@ -195,7 +215,9 @@ module.exports = async function startServer({ port, database }) {
   };
   const no = (status, code, message) => [status, { code: status, error_code: code, msg: message, message }];
 
-  async function accounts(req, url, body, user) {
+  async function accounts(req, url, body) {
+    const { user } = req;
+    const day = req.headers['x-test-day'];
     const what = url.pathname.slice('/auth/v1/'.length);
     const given = body ? JSON.parse(body) : {};
     if (what === 'signup') {
@@ -208,7 +230,7 @@ module.exports = async function startServer({ port, database }) {
          values (lower($1), $2, $3, case when $4 then null else now() end) returning *`,
         [given.email, given.password, JSON.stringify(given.data ?? {}), confirm],
       );
-      return [200, confirm ? userFor(u) : signIn(u)];
+      return [200, confirm ? userFor(u) : signIn(u, day)];
     }
     if (what === 'token') {
       const renewing = url.searchParams.get('grant_type') === 'refresh_token';
@@ -218,7 +240,7 @@ module.exports = async function startServer({ port, database }) {
       if (!u) return no(400, 'invalid_credentials', 'Invalid login credentials');
       if (!u.email_confirmed_at) return no(400, 'email_not_confirmed', 'Email not confirmed');
       await pool.query('update auth.users set last_sign_in_at = now() where id = $1', [u.id]);
-      return [200, signIn(u)];
+      return [200, signIn(u, day)];
     }
     if (what === 'user') {
       if (!user) return no(401, 'no_authorization', 'No session');
@@ -233,7 +255,7 @@ module.exports = async function startServer({ port, database }) {
     }
     if (what === 'verify') {
       const u = given.token === '123456' && (await one('select * from auth.users where email = lower($1)', [given.email]));
-      return u ? [200, signIn(u)] : no(403, 'otp_expired', 'Token has expired or is invalid');
+      return u ? [200, signIn(u, day)] : no(403, 'otp_expired', 'Token has expired or is invalid');
     }
     if (what === 'recover') return [200, {}];
     if (what === 'logout') return [204];
@@ -242,12 +264,12 @@ module.exports = async function startServer({ port, database }) {
 
   // ---- Photos.
 
-  async function photos(req, url, raw, user) {
+  async function photos(req, url, raw) {
     const SIGN = '/storage/v1/object/sign/yard-files';
     const link = (file) => `/object/sign/yard-files/${file}?token=t`;
     if (req.method === 'POST' && url.pathname === SIGN) {
       const { paths } = JSON.parse(raw);
-      const { rows } = await as(user, (c) => c.query('select name from storage.objects where name = any($1)', [paths]));
+      const { rows } = await as(req, (c) => c.query('select name from storage.objects where name = any($1)', [paths]));
       const theirs = new Set(rows.map((x) => x.name));
       const why = 'Either the object does not exist or you do not have access to it';
       return [
@@ -264,11 +286,11 @@ module.exports = async function startServer({ port, database }) {
       return found ? [200, found.body, found.mime] : [404, { message: 'Object not found' }];
     }
     if (sign) {
-      const { rows } = await as(user, (c) => c.query('select 1 from storage.objects where name = $1', [file]));
+      const { rows } = await as(req, (c) => c.query('select 1 from storage.objects where name = $1', [file]));
       return rows.length ? [200, { signedURL: link(file) }] : [400, { message: 'Object not found' }];
     }
     const sql = "insert into storage.objects (bucket_id, name, body, mime) values ('yard-files', $1, $2, $3)";
-    await as(user, (c) => c.query(sql, [file, raw, req.headers['content-type']]));
+    await as(req, (c) => c.query(sql, [file, raw, req.headers['content-type']]));
     return [200, { Key: `yard-files/${file}`, path: file }];
   }
 
@@ -281,7 +303,8 @@ module.exports = async function startServer({ port, database }) {
 
   async function putYard(id, yard, isNew) {
     const db = JSON.parse(swap(yard, Object.entries(names.get(id))));
-    const { id: _id, code: _code, staffCode: _staffCode, referralCode: _referralCode, ...settings } = db.yard;
+    // How it stands with what it pays us is worked out by the database, from what the stand-in for Stripe says.
+    const { id: _id, code: _code, staffCode: _staffCode, referralCode: _referralCode, plan: _plan, ...settings } = db.yard;
     const c = await pool.connect();
     const add = (kind, itemId, data, pos = null) =>
       c.query('insert into public.records (yard_id, kind, id, data, pos) values ($1, $2, $3, $4, $5)', [
@@ -296,7 +319,8 @@ module.exports = async function startServer({ port, database }) {
       if (isNew) {
         const code = id.slice(2).toUpperCase();
         await c.query('insert into public.yards (id, settings, former) values ($1, $2, $3)', [id, settings, db.former ?? {}]);
-        await c.query('insert into public.yard_codes values ($1, $2, $3, $4)', [id, `W-${code}`, `STAFF-${code}`, `H-${code}`]);
+        const codes = [`W-${code}`, `STAFF-${code}`, `H-${code}`, { on: false }];
+        await c.query('insert into public.yard_codes values ($1, $2, $3, $4, $5)', [id, ...codes]);
         for (const u of db.users) {
           u.email = u.email.replace('@', `.${code.toLowerCase()}@`); // two people can't have the same one
           await c.query(
@@ -338,7 +362,7 @@ module.exports = async function startServer({ port, database }) {
     const all = (kind) =>
       rows.filter((r) => r.kind === kind).map((r) => ({ ...r.data, ...hidden.get(`private_${kind}:${r.id}`) }));
     const yard = {
-      yard: { ...y.settings, id, code: y.code, staffCode: y.staff_code, referralCode: y.referral_code },
+      yard: { ...y.settings, id, code: y.code, staffCode: y.staff_code, referralCode: y.referral_code, plan: y.plan },
       former: y.former,
       ...Object.fromEntries(KINDS.map((kind) => [kind, all(kind)])),
     };
@@ -364,7 +388,8 @@ module.exports = async function startServer({ port, database }) {
     },
     db: ({ params }) => getYard(params.get('yard')),
     put: async ({ params, body }) => void (await putYard(params.get('yard'), JSON.parse(body))),
-    session: async ({ params }) => signIn(await one('select * from auth.users where id = $1', [params.get('user')])),
+    session: async ({ params, req }) =>
+      signIn(await one('select * from auth.users where id = $1', [params.get('user')]), req.headers['x-test-day']),
     /** What these people have asked for since a moment, and what they've been refused. */
     asked: ({ params }) =>
       asked.filter((a) => a.at >= Number(params.get('since')) && params.get('users').includes(a.user ?? 'nobody')),
@@ -374,7 +399,7 @@ module.exports = async function startServer({ port, database }) {
       return (await pool.query(sql, [`${params.get('yard')}/%`])).rows;
     },
     /** Asks the database anything, as someone who may do anything. */
-    sql: async ({ body }) => (await pool.query(body)).rows ?? [],
+    sql: ({ body, req }) => inTest(req, async (c) => (await c.query(body)).rows ?? []),
     /** Milliseconds to take over the last of someone hearing about a yard, when they swap to another. */
     goodbye: ({ params }) => void (slowGoodbye = Number(params.get('ms'))),
   };
@@ -471,7 +496,7 @@ module.exports = async function startServer({ port, database }) {
     const pieces = [];
     for await (const piece of req) pieces.push(piece);
     const raw = Buffer.concat(pieces);
-    const user = personIn(req.headers.authorization ?? '');
+    const user = (req.user = personIn(req.headers.authorization ?? ''));
     const test = /^\/test\/(\w+)$/.exec(url.pathname)?.[1];
     // Only the tests may use what's here for them: no web page that happens to be open on this computer can.
     if (test && (req.headers.origin || req.headers.host !== `127.0.0.1:${port}`)) return res.writeHead(403).end();
@@ -492,10 +517,10 @@ module.exports = async function startServer({ port, database }) {
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
     let out;
     try {
-      if (test) out = [200, (await forTests[test]({ params: url.searchParams, body: String(raw) })) ?? {}];
-      else if (url.pathname.startsWith('/rest/')) out = await records(req, url, String(raw), user);
-      else if (url.pathname.startsWith('/auth/')) out = await accounts(req, url, String(raw), user);
-      else if (url.pathname.startsWith('/storage/')) out = await photos(req, url, raw, user);
+      if (test) out = [200, (await forTests[test]({ params: url.searchParams, body: String(raw), req })) ?? {}];
+      else if (url.pathname.startsWith('/rest/')) out = await records(req, url, String(raw));
+      else if (url.pathname.startsWith('/auth/')) out = await accounts(req, url, String(raw));
+      else if (url.pathname.startsWith('/storage/')) out = await photos(req, url, raw);
       else out = [404, {}];
     } catch (e) {
       const status = e.code === '42501' ? 403 : /^23(505|503)$/.test(e.code) ? 409 : 400;

@@ -29,7 +29,7 @@ import {
   addInvoice,
   billableRequest,
   billedFor,
-  feeLines,
+  feeShares,
   lastMonth,
   lessonLine,
   liveryBilled,
@@ -38,8 +38,8 @@ import {
   monthOf,
   nextMonth,
   nextNumber,
+  SHARE_LINE,
   serviceLine,
-  setupFeeDue,
   sum,
   waitingToBill,
 } from '@/data/billing';
@@ -195,26 +195,23 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
       lines: [lessonLine(db, l)],
       suggested: l.date <= t,
     }));
-  const feeDue = setupFeeDue(db, owner);
-  const fee: Offer[] = feeDue
-    ? [
-        {
-          key: 'fee',
-          title: 'Hoof & Home set-up fee',
-          sub: `Goes on ${first}’s first invoice`,
-          lines: feeLines(feeDue.amount),
-          suggested: true,
-        },
-      ]
-    : [];
-
   const ticked = (o: Offer) => ticks[o.key] ?? o.suggested;
   const tick = (o: Offer) => (v: boolean) => setTicks((s) => ({ ...s, [o.key]: v }));
-  const charges = [...livery, ...extras, ...lessons].filter(ticked).flatMap((o) => o.lines);
-  const real = [...charges, ...added];
-  // The fee goes last, and only alongside something else while it's free.
-  const lines =
-    real.length || sum(fee.flatMap((o) => o.lines)) > 0 ? [...real, ...fee.filter(ticked).flatMap((o) => o.lines)] : [];
+  // Their share of what the yard pays Hoof & Home, if it's passed on. It only goes with a month's livery.
+  const share: Offer[] = livery.some(ticked)
+    ? feeShares(
+        db,
+        month,
+      )(owner).map((line) => ({
+        key: `share:${month}`,
+        title: SHARE_LINE,
+        sub: `Their share for ${monthName(month).split(' ')[0]}`,
+        lines: [line],
+        suggested: true,
+      }))
+    : [];
+  const linesOf = (offers: Offer[]) => offers.filter(ticked).flatMap((o) => o.lines);
+  const lines = [...linesOf([...livery, ...extras, ...lessons]), ...added, ...linesOf(share)];
   const total = sum(lines);
   const months = [lastMonth(thisMonth), thisMonth, nextMonth(thisMonth)];
 
@@ -270,7 +267,7 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
                 title={o.title}
                 sub={o.sub}
                 amount={sum(o.lines)}
-                last={i === livery.length - 1}
+                last={i === livery.length - 1 && !share.length}
                 link={
                   ticked(o)
                     ? {
@@ -281,17 +278,20 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
                 }
               />
             ))}
+            {share.map((o) => (
+              <BillRow key={o.key} on={ticked(o)} onChange={tick(o)} title={o.title} sub={o.sub} amount={sum(o.lines)} last />
+            ))}
           </Card>
         </Section>
       )}
 
-      {(extras.length > 0 || lessons.length > 0 || priceless.length > 0 || fee.length > 0) && (
+      {(extras.length > 0 || lessons.length > 0 || priceless.length > 0) && (
         <Section
           title={lessons.length ? 'Extras and lessons' : 'Extras'}
           note="Not on an invoice yet. Untick any to leave for another time."
         >
           <Card style={{ paddingVertical: 4 }}>
-            {[...extras, ...lessons, ...fee].map((o, i, all) => (
+            {[...extras, ...lessons].map((o, i, all) => (
               <BillRow
                 key={o.key}
                 on={ticked(o)}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { dailyRate, daysInMonth, monthName, partMonth, sum } from '@/data/billing';
+import { dailyRate, daysInMonth, isSetupFee, monthName, partMonth, sum } from '@/data/billing';
 import { useStore } from '@/data/store';
 import type { DB, Horse, Invoice, InvoiceLine } from '@/data/types';
 import {
@@ -459,8 +459,8 @@ export function Lines({ lines, onChange }: { lines: InvoiceLine[]; onChange: (l:
   const { db } = useStore();
   const [open, setOpen] = useState<'prices' | 'new' | InvoiceLine>();
   const close = () => setOpen(undefined);
-  // The free set-up fee and its discount go on and come off together.
-  const takeOff = (l: InvoiceLine) => onChange(lines.filter((x) => (l.from?.setupFee ? !x.from?.setupFee : x.id !== l.id)));
+  // An old set-up fee and the same amount off come off together.
+  const takeOff = (l: InvoiceLine) => onChange(lines.filter((x) => (isSetupFee(l) ? !isSetupFee(x) : x.id !== l.id)));
   return (
     <>
       {lines.length > 0 && (

@@ -1,8 +1,9 @@
 // What works differently on a phone from in a browser: pop-ups over pop-ups, the phone's own share sheet and questions,
 // its camera and photos, and what's left out.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { screen } from '@testing-library/react-native';
 
-import { controls, db, fill, go, phone, sayYes, signIn, tap, text } from '../support/phone';
+import { controls, db, fill, go, phone, signIn, tap, text } from '../support/phone';
 
 const bramble = (yard) => yard.horses.find((h) => h.id === 'h_bramble');
 
@@ -49,6 +50,33 @@ test('an invoice has no printing or copying, which only a browser can do', async
   await go('/invoice/i2');
   expect(text()).toMatch(/40-12-34/);
   expect(controls(/Print|^Copy/)).toHaveLength(0);
+});
+
+test('nothing about what Hoof & Home costs, or paying it, as the App Store and Google Play don’t allow it', async () => {
+  const price = /£10\b|a month|Hoof & Home payment/;
+  await signIn('nobody');
+  await go('/');
+  expect(text()).toMatch(/Ready to start\?/);
+  expect(text()).not.toMatch(price);
+  await go('/signup');
+  await tap(/^I run a yard/);
+  expect(text()).not.toMatch(price);
+
+  await signIn('u_yard');
+  await go('/yard');
+  const yard = await db();
+  yard.yard.plan = { on: true, state: 'late', since: '2027-01-05', next: '2027-02-05' };
+  await AsyncStorage.setItem('hoofandhome:yard:y_willowbrook', JSON.stringify(yard));
+  for (const page of ['/yard', '/attention', '/notifications']) {
+    await go(page);
+    expect(text()).not.toMatch(price);
+  }
+  await go('/help');
+  expect(text()).not.toMatch(/£10\b/);
+  await go('/yard-settings?tab=Subscription');
+  expect(text()).toMatch(/Your plan.*Payment failed.*You can’t change this in the app/);
+  expect(text()).not.toMatch(/£10\b/);
+  expect(controls(/payment|Put it right/i)).toHaveLength(0);
 });
 
 test('the phone itself asks before anyone is taken off the yard', async () => {

@@ -5,7 +5,9 @@ import { Text, View } from 'react-native';
 import { saveCsv } from '@/data/accounts';
 import { CLOSE_DAYS, closeYard, daysLeft, deletionNotice, keepYard } from '@/data/closing';
 import { dataFileName, ownerDataRows, yardDataRows } from '@/data/export';
+import { standing } from '@/data/plan';
 import { useMe, useStore } from '@/data/store';
+import type { DB } from '@/data/types';
 import { today } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
@@ -44,10 +46,16 @@ export function DownloadMyData({ small }: { small?: boolean }) {
 
 /** Yard settings › Your data: download everything, and remove the yard from Hoof & Home (two clicks to confirm). */
 export function RemoveYard() {
-  const { db, mutate } = useStore();
+  const { db, mutate, settle, checkPlan } = useStore();
   const me = useMe();
   const [asking, setAsking] = useState(false);
   const closing = db.yard.closing;
+  const pays = ['paying', 'late', 'ending'].includes(standing(db.yard));
+  /** Closing the yard, or keeping it, stops its payments to us or starts them again. The server sees to it. */
+  const change = (recipe: (d: DB) => void) => {
+    mutate(recipe);
+    void settle().then(() => checkPlan(true));
+  };
 
   return (
     <>
@@ -71,7 +79,7 @@ export function RemoveYard() {
             owners have been told and offered their data as a CSV file. Download your own data before then.
           </Small>
           <Row>
-            <Button icon="rotate-ccw" label={`Keep ${db.yard.name}`} onPress={() => mutate((d) => keepYard(d))} />
+            <Button icon="rotate-ccw" label={`Keep ${db.yard.name}`} onPress={() => change(keepYard)} />
           </Row>
         </Card>
       ) : (
@@ -80,6 +88,7 @@ export function RemoveYard() {
           <Small style={{ marginBottom: space.md }}>
             Closes {db.yard.name} in the app for everyone. Horse owners and staff are told, and each horse owner is offered their
             own data as a CSV file. The yard’s data stays for {CLOSE_DAYS} days only, then it is deleted permanently.
+            {pays && ' Your payments to Hoof & Home stop too.'}
           </Small>
           {!asking ? (
             <Row>
@@ -103,7 +112,7 @@ export function RemoveYard() {
                   icon="trash-2"
                   label={`Yes, remove ${db.yard.name}`}
                   onPress={() => {
-                    mutate((d) => closeYard(d, me.id));
+                    change((d) => closeYard(d, me.id));
                     setAsking(false);
                   }}
                 />

@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { on } from '@/data/features';
 import { overdueVaccinations } from '@/data/notify';
+import { PRICE, SHOWS_PRICE, standing } from '@/data/plan';
 import { answerBooster, answerPaymentClaim, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import type { DB, Invoice, Role } from '@/data/types';
@@ -13,7 +14,7 @@ import { colors, space } from '@/theme';
 import { type Press, eased } from './press';
 import { HorseJobs, RequestRow } from './requests';
 import { toast } from './Toast';
-import { Button, Card, Empty, Heading, Pill, Row, Section, Small, Strong, confirm } from './ui';
+import { Button, Card, Empty, Heading, Notice, Pill, Row, Section, Small, Strong, confirm } from './ui';
 
 /** Everything waiting on the yard: owner requests, overdue vaccinations, service requests and payments to confirm. */
 export function attentionFor(db: DB, role: Role) {
@@ -31,12 +32,21 @@ export function attentionFor(db: DB, role: Role) {
     ? db.serviceRequests.filter((r) => r.status === 'Requested' || (r.status === 'Confirmed' && r.date <= addDays(t, 1)))
     : [];
   const payments = !staff && on(db, 'billing') ? db.invoices.filter((i) => i.paidClaim && invoiceOutstanding(db, i) > 0.005) : [];
-  return { asks, overdue, services, payments, count: asks.length + overdue.length + services.length + payments.length };
+  const plan = role === 'yard' && planWaiting(db);
+  const jobs = asks.length + overdue.length + services.length + payments.length;
+  return { asks, overdue, services, payments, plan, jobs, count: jobs + (plan ? 1 : 0) };
+}
+
+/** What the yard's own payment to Hoof & Home needs, if anything. */
+function planWaiting(db: DB): 'due' | 'late' | 'ended' | undefined {
+  if (!SHOWS_PRICE || db.yard.setupDone === false || db.yard.closing) return undefined;
+  const now = standing(db.yard);
+  return now === 'due' || now === 'late' || now === 'ended' ? now : undefined;
 }
 
 /** What the count is made of: "3 new requests · 2 to do · 1 booster overdue". */
 export function attentionSummary(db: DB, role: Role): string {
-  const { asks, overdue, services, payments } = attentionFor(db, role);
+  const { asks, overdue, services, payments, plan } = attentionFor(db, role);
   const fresh = asks.filter((r) => r.status === 'Sent').length + services.filter((r) => r.status === 'Requested').length;
   const accepted = asks.length + services.length - fresh;
   return [
@@ -44,6 +54,7 @@ export function attentionSummary(db: DB, role: Role): string {
     accepted && `${accepted} to do`,
     overdue.length && `${overdue.length} booster${overdue.length === 1 ? '' : 's'} overdue`,
     payments.length && `${payments.length} payment${payments.length === 1 ? '' : 's'} to check`,
+    plan && 'your subscription',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -53,7 +64,7 @@ export function attentionSummary(db: DB, role: Role): string {
 export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
   const { db, mutate } = useStore();
   const me = useMe();
-  const { asks, overdue, services, payments, count } = attentionFor(db, me.role);
+  const { asks, overdue, services, payments, plan, count } = attentionFor(db, me.role);
 
   if (!count) return <Empty icon="check-circle" title="All clear" text="Nothing needs attention right now." />;
 
@@ -158,9 +169,32 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
           ))}
         </Section>
       )}
+
+      {plan && (
+        <Notice
+          icon="credit-card"
+          tone={plan === 'late' ? 'rose' : 'saddle'}
+          {...PLAN_WORDS[plan]}
+          onPress={() => router.push('/yard-settings?tab=Subscription')}
+        />
+      )}
     </>
   );
 }
+
+const PLAN_WORDS = {
+  due: { title: 'Set up your Hoof & Home payment', text: `${PRICE} for your whole yard`, action: 'Set it up' },
+  late: {
+    title: 'Your Hoof & Home payment didn’t go through',
+    text: 'Check your card, or use another one',
+    action: 'Put it right',
+  },
+  ended: {
+    title: 'Your Hoof & Home payments have stopped',
+    text: `Start them again: ${PRICE} for your whole yard`,
+    action: 'Start again',
+  },
+};
 
 /** An owner says they've paid. Has it arrived? Also at the top of the invoice itself, where there's nothing to open. */
 export function PaymentToCheck({ inv, onOpen }: { inv: Invoice; onOpen?: () => void }) {

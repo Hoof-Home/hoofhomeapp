@@ -97,19 +97,25 @@ type Kept = Unsent & { by: string };
 /** The ones this copy of the app is looking after. Another tab may have put its own there. */
 const ours = new Set<string>();
 
+/** Whether a change is this person's, and still worth sending: after so many days it's let go. */
+const worthSending = (myId: string) => {
+  const from = addDays(today(), -DAYS);
+  return (u: Kept) => u.by === myId && u.at.slice(0, 10) >= from;
+};
+
 /** The changes this person made that the server hasn't got yet, oldest first. Whoever asks looks after them from now on. */
 export const readUnsent = async (myId: string): Promise<Unsent[]> => {
   const all = (await soon(() => read<Kept[]>(UNSENT))) ?? [];
-  const mine = all.filter((u) => u.by === myId && u.at.slice(0, 10) >= addDays(today(), -DAYS));
+  const mine = all.filter(worthSending(myId));
   for (const u of mine) ours.add(u.id);
   return mine;
 };
 
-/** Keeps the changes still to be sent. Anything left by someone else who used this device goes. */
+/** Keeps the changes still to be sent. Anything too old, or left by someone else who used this device, goes. */
 export const keepUnsent = (myId: string, unsent: Unsent[]) =>
   soon(async () => {
     for (const u of unsent) ours.add(u.id);
-    const others = ((await read<Kept[]>(UNSENT)) ?? []).filter((u) => u.by === myId && !ours.has(u.id));
+    const others = ((await read<Kept[]>(UNSENT)) ?? []).filter(worthSending(myId)).filter((u) => !ours.has(u.id));
     const all = [...others, ...unsent.map((u) => ({ ...u, by: myId }))].sort((a, b) => a.at.localeCompare(b.at));
     await (all.length ? write(UNSENT, all) : clear(UNSENT));
   });

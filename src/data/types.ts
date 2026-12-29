@@ -18,8 +18,6 @@ export type User = {
   setupDue?: boolean;
   /** How-to tips: on for people who signed up in the app; the tips they've already seen. */
   tips?: { on: boolean; seen: string[] };
-  /** The Hoof & Home set-up fee for a new livery: added once to this owner's first invoice. */
-  setupFee?: { amount: number; date: string; invoiceId?: string };
   /** Quiet hours: no push notifications between these times (HH:MM), e.g. 21:00 to 07:00. They still go in the inbox. */
   quiet?: { from: string; to: string };
   /**
@@ -309,7 +307,8 @@ export type LineSource = {
   service?: string; // an extra service the owner asked for
   lesson?: string;
   livery?: { horseId: string; month: string }; // month: YYYY-MM
-  setupFee?: boolean;
+  feeShare?: string; // their share of what the yard pays Hoof & Home for this month (YYYY-MM)
+  setupFee?: boolean; // on invoices from 2026, when each new owner had a set-up fee and the same amount off
   price?: string; // something on the price list, added by hand
 };
 
@@ -351,6 +350,18 @@ export type YardPayment = {
   cardLink?: string; // a card payment link from the yard's payment provider (Stripe, SumUp, Square…)
 };
 
+/** How a yard stands with its monthly payment to Hoof & Home, as Stripe last told the server. See plan.ts. */
+export type YardPlan = {
+  /** Payments are open, so it can be set up. */
+  on: boolean;
+  /** late: the last payment didn't go through. ending: they've stopped it, so it runs out on `next`. ended: it has. */
+  state?: 'paying' | 'late' | 'ending' | 'ended';
+  /** The day of the next payment, or when it ends (YYYY-MM-DD). */
+  next?: string;
+  /** The day its payments began, after any free months (YYYY-MM-DD). */
+  since?: string;
+};
+
 export type Yard = {
   id: string;
   /** The yard owner chose to remove the yard from Hoof & Home: its data is kept until deleteOn, then deleted for good. */
@@ -359,21 +370,21 @@ export type Yard = {
   staffCode?: string;
   /** False while a new yard owner is still going through set-up. */
   setupDone?: boolean;
-  /** The yard's Hoof & Home subscription: the one-off fee, and when it was paid. */
+  /** Telling other yards about Hoof & Home, and the free months that has earned. The server looks after it. */
   subscription?: {
-    paid?: string;
-    amount?: number;
-    /** A promo code applied to the yard fee. */
-    promo?: string;
     /** The yard whose referral code this yard used, if any. */
     referredBy?: string;
     /** That yard's name, kept by the server (other yards aren't visible to this one). */
     referredByName?: string;
-    /** Yards that signed up with this yard's referral code. */
-    referrals?: { yardId: string; name: string; date: string }[];
-    /** Free months earned by referring other yards run until this date (YYYY-MM-DD). */
+    /** Yards that used this yard's referral code. `waiting`: they haven't made their first payment yet. */
+    referrals?: { yardId: string; name: string; date: string; waiting?: boolean }[];
+    /** Free months earned that way run until this date (YYYY-MM-DD). */
     freeUntil?: string;
   };
+  /** How the yard stands with what it pays Hoof & Home. The server only tells the yard owner. */
+  plan?: YardPlan;
+  /** Share what the yard pays Hoof & Home between its horse owners, on their monthly invoices. */
+  shareFee?: boolean;
   /** This yard's code to share with other yards: they get set up, this yard gets free months. */
   referralCode?: string;
   /** The yard's own look: its logo (an image) and the app's main colour. */

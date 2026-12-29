@@ -96,29 +96,37 @@ test('taking a lesson off without billing later keeps it off', async ({ api, pre
   ok(told(yard, 'u_olivia', /updated/i), 'Olivia told it changed');
 });
 
-test('editing a first invoice keeps the free fee free', async ({ api, prep, go, tap, fill, db, see }) => {
-  await prep((yard) => {
-    yard.users.find((u) => u.id === 'u_james').setupFee = { amount: 2, date: '2026-12-01' };
-  });
-  await go('/invoice/new?ownerId=u_james');
-  await chooseMonth(api);
-  await see('Hoof & Home set-up fee');
-  await tap(/Send · £554/);
-  await see('Sent to James');
-  const yard = await db();
-  const [invoice] = added(yard);
-  const discounts = (i) => i.lines.filter((l) => l.unitPrice < 0).length;
-  same([total(invoice), discounts(invoice)], [554, 1], 'total, with the discount');
-  same(yard.users.find((u) => u.id === 'u_james').setupFee.invoiceId, invoice.id, 'fee marked as billed');
+test('an invoice from 2026, with a set-up fee and the same off it, can still be changed', async ({
+  prep,
+  go,
+  tap,
+  fill,
+  db,
+  see,
+}) => {
+  const fee = { id: 'l_fee', description: 'Hoof & Home setup', qty: 1, unitPrice: 2 };
+  const off = { id: 'l_off', description: 'Hoof & Home setup — 100% off for now', qty: 1, unitPrice: -2 };
+  await prep((yard) => void yard.invoices.find((i) => i.id === 'i3').lines.push(fee, off));
+  const now = async () => {
+    const { lines } = (await db()).invoices.find((i) => i.id === 'i3');
+    return lines.map((l) => l.unitPrice);
+  };
+  await go('/invoice/i3');
   await tap('More for this invoice');
   await tap(/Edit invoice/);
-  await tap(/Bale of hay/, { role: 'link' });
-  await fill('How many', '3');
-  await tap(/^Save · /);
+  await tap('Something else');
+  await fill('What’s it for?', 'Broken fence rail');
+  await fill('Price', '40');
+  await tap(/^Add it/);
   await tap('Save changes');
   await see('Saved');
-  const [now] = added(await db());
-  same([total(now), discounts(now)], [554 + 8, 1], 'one more bale, and still the discount');
+  same(await now(), [520, 2, -2, 40], 'still both there');
+  await tap('More for this invoice');
+  await tap(/Edit invoice/);
+  await tap('Take off Hoof & Home setup');
+  await tap('Save changes');
+  await see('Left to pay of £560.00');
+  same(await now(), [520, 40], 'they come off together');
 });
 
 test('money off comes off', async ({ api, go, tap, fill, db, see }) => {

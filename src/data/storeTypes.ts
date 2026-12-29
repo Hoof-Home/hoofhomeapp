@@ -74,8 +74,15 @@ export type Store = {
   sendResetCode: (email: string) => Promise<Result>;
   /** Forgotten password, step 2: sets the new password (with the emailed code, on the server). */
   resetPassword: (email: string, next: string, code?: string) => Promise<Result>;
-  /** Applies a promo code or another yard's referral code to the current yard. */
+  /** Thanks another yard for telling this one about Hoof & Home, by its code. */
   applyCode: (code: string) => Promise<{ problem?: string; done?: string }>;
+  /**
+   * Finds out how the yard stands with its monthly payment to Hoof & Home (`db.yard.plan`), for its owner. `fresh` has the
+   * server ask Stripe there and then; otherwise it answers from what it last heard, if that's recent.
+   */
+  checkPlan: (fresh?: boolean) => Promise<void>;
+  /** Takes the yard owner to Stripe's own pages to set up the monthly payment, or to change or stop it. */
+  openPlan: (what: 'pay' | 'manage') => Promise<{ problem?: string; done?: string; leaving?: boolean }>;
   /** Set when the server said no to something, so it has been taken back: what happened, in words for the person. */
   syncProblem?: string;
   /** The person has read it. */

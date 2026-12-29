@@ -1,6 +1,6 @@
 import { on } from './features';
 import { postTo } from './messages';
-import { LIVERY_FEE, LIVERY_FEE_LINE, setupFeeLines } from './plan';
+import { MONTHLY_PRICE, paysFor } from './plan';
 import type { DB, Horse, Invoice, InvoiceLine, Lesson, LineSource, ServiceRequest, User } from './types';
 import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
 
@@ -116,9 +116,52 @@ export function lessonLine(db: DB, l: Lesson): InvoiceLine {
   };
 }
 
-/** The lines for an owner's one-off set-up fee: the fee, and any money off it. */
-export function feeLines(amount: number): InvoiceLine[] {
-  return setupFeeLines(amount).map((l) => ({ id: uid('l'), ...l, from: { setupFee: true } }));
+/* ---------- Passing on what the yard pays Hoof & Home ---------- */
+
+/** Who it's shared between: the owners with a horse here. */
+export const sharers = (db: DB): User[] =>
+  db.users.filter((u) => u.role === 'owner' && db.horses.some((h) => h.ownerId === u.id));
+
+/** What each of them pays (£). It's rounded down, so together they never pay more than the yard does. */
+export function shareEach(db: DB): number {
+  return Math.floor((MONTHLY_PRICE * 100) / Math.max(1, sharers(db).length)) / 100;
+}
+
+/** What it says on their invoice, before the month. */
+export const SHARE_LINE = 'Hoof & Home app';
+
+/**
+ * Hands out the shares for a month, if the yard passes on what it pays: give it an owner, and it gives back their line.
+ * Each owner has one share a month, and none are left once they come to what the yard pays, so someone who joins after
+ * the others have been invoiced can't tip it over.
+ */
+export function feeShares(db: DB, month: string): (u: User) => InvoiceLine[] {
+  if (!db.yard.shareFee || !paysFor(db.yard, month)) return () => [];
+  const had = new Set<string>();
+  let left = Math.round(MONTHLY_PRICE * 100);
+  for (const inv of db.invoices)
+    for (const l of inv.lines)
+      if (l.from?.feeShare === month) {
+        had.add(inv.ownerId);
+        left -= Math.round(l.qty * l.unitPrice * 100);
+      }
+  const owners = new Set(sharers(db).map((u) => u.id));
+  const each = Math.round(shareEach(db) * 100);
+  return (u) => {
+    const share = Math.min(each, left);
+    if (share <= 0 || had.has(u.id) || !owners.has(u.id)) return [];
+    had.add(u.id);
+    left -= share;
+    return [
+      {
+        id: uid('l'),
+        description: `${SHARE_LINE} (${monthName(month, true)})`,
+        qty: 1,
+        unitPrice: share / 100,
+        from: { feeShare: month },
+      },
+    ];
+  };
 }
 
 const months = (month: string) => {
@@ -145,6 +188,9 @@ export function liveryBilled(db: DB, h: Horse, month: string): Invoice | undefin
       ),
   );
 }
+
+/** In 2026 each new owner's first invoice had a set-up fee on it, and the same amount off: whether this is one of those. */
+export const isSetupFee = (l: InvoiceLine) => !!l.from?.setupFee || l.description.startsWith('Hoof & Home setup');
 
 /** What each line on an invoice came from. Lines from before this was kept are matched by their words. */
 export function lineSources(db: DB, inv: Invoice): Map<string, LineSource> {
@@ -173,7 +219,7 @@ export function lineSources(db: DB, inv: Invoice): Map<string, LineSource> {
       return x && lessonLine(db, x);
     });
     if (lesson) found.set(l.id, { lesson });
-    else if (l.description.startsWith(LIVERY_FEE_LINE)) found.set(l.id, { setupFee: true });
+    else if (isSetupFee(l)) found.set(l.id, { setupFee: true });
   }
   return found;
 }
@@ -218,18 +264,18 @@ export function waitingToBill(db: DB, ownerId: string, upTo = today()): InvoiceL
 export function planRun(db: DB, o: RunOptions) {
   const done = billedFor(db, o.month);
   const owners = db.users.filter((u) => u.role === 'owner' && !done.has(u.id) && (!o.ownerIds || o.ownerIds.includes(u.id)));
+  const share = feeShares(db, o.month);
   return owners
     .map((u) => {
       const lines: InvoiceLine[] = db.horses
         // A horse whose livery is already on an invoice made by hand isn't charged again.
         .filter((h) => h.ownerId === u.id && (o.days?.[h.id] ?? 1) > 0 && !liveryBilled(db, h, o.month))
         .map((h) => liveryLine(db, h, o.month, o.days?.[h.id], o.daily?.[h.id]));
+      const livery = lines.length > 0;
       if (o.extras) lines.push(...waitingToBill(db, u.id, o.issued));
-      // The set-up fee goes on their first invoice, but isn't a reason to send one by itself while it's free.
-      const due = setupFeeDue(db, u);
-      const fee = due ? feeLines(due.amount) : [];
-      const total = sum([...lines, ...fee]);
-      return { owner: u, lines: lines.length || total > 0.005 ? [...lines, ...fee] : [], total };
+      // Their share of what the yard pays Hoof & Home goes with their livery, never by itself.
+      if (livery) lines.push(...share(u));
+      return { owner: u, lines, total: sum(lines) };
     })
     .filter((p) => p.lines.length);
 }
@@ -258,7 +304,6 @@ export type NewInvoice = {
 export function addInvoice(d: DB, v: NewInvoice, fromId?: string): Invoice {
   const services = v.lines.flatMap((l) => l.from?.service ?? []);
   const lessons = v.lines.flatMap((l) => l.from?.lesson ?? []);
-  const setupFee = v.lines.some((l) => l.from?.setupFee) || undefined;
   const inv: Invoice = {
     id: v.id ?? uid('i'),
     number: nextNumber(d.invoices.map((i) => i.number)),
@@ -269,10 +314,9 @@ export function addInvoice(d: DB, v: NewInvoice, fromId?: string): Invoice {
     status: v.send ? 'Sent' : 'Draft',
     note: v.note?.trim() || undefined,
     period: v.period,
-    sources: { services, lessons, setupFee },
+    sources: { services, lessons },
   };
   d.invoices.push(inv);
-  if (setupFee) billSetupFee(d, v.ownerId, inv.id);
   for (const r of d.serviceRequests) if (services.includes(r.id)) r.invoiced = true;
   for (const l of d.lessons) if (l.booking && lessons.includes(l.id)) l.booking.invoiced = true;
   if (v.send) notifyInvoice(d, inv, fromId);
@@ -375,38 +419,12 @@ export function sendInvoice(d: DB, id: string, fromId?: string): void {
   notifyInvoice(d, inv, fromId);
 }
 
-/** A new livery's Hoof & Home set-up fee, to go on their first invoice. */
-export function newSetupFee(_d: DB): User['setupFee'] {
-  return { amount: LIVERY_FEE, date: today() };
-}
-
-/**
- * The set-up fee still to go on this owner's invoice, if any: their own one, or, for an owner who has never had an
- * invoice and has no fee on record, the standard fee, so every first invoice carries it.
- */
-export function setupFeeDue(d: DB, u: User): { amount: number; date: string } | undefined {
-  if (u.role !== 'owner') return undefined;
-  if (u.setupFee) return u.setupFee.invoiceId ? undefined : u.setupFee;
-  if (d.invoices.some((i) => i.ownerId === u.id)) return undefined;
-  return { amount: LIVERY_FEE, date: today() };
-}
-
-/** Marks an owner's set-up fee as billed on this invoice. */
-export function billSetupFee(d: DB, ownerId: string, invoiceId: string): void {
-  const u = d.users.find((x) => x.id === ownerId);
-  if (!u) return;
-  if (!u.setupFee) u.setupFee = { amount: LIVERY_FEE, date: today() };
-  if (!u.setupFee.invoiceId) u.setupFee.invoiceId = invoiceId;
-}
-
 /** Deletes a draft, and frees the services and lessons it had pulled in so they can be billed again. */
 export function deleteDraft(d: DB, id: string): void {
   const inv = d.invoices.find((x) => x.id === id);
   if (!inv || inv.status !== 'Draft') return;
   for (const r of d.serviceRequests) if (inv.sources?.services.includes(r.id)) r.invoiced = false;
   for (const l of d.lessons) if (l.booking && inv.sources?.lessons.includes(l.id)) l.booking.invoiced = false;
-  const owner = d.users.find((u) => u.id === inv.ownerId);
-  if (owner?.setupFee?.invoiceId === inv.id) owner.setupFee.invoiceId = undefined;
   d.invoices = d.invoices.filter((x) => x.id !== id);
 }
 

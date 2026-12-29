@@ -229,20 +229,20 @@ test('lessons: who gives them, and prices that follow the 30 minutes', async ({ 
 });
 
 test('subscription: another yard’s code, but not your own or a made-up one', async ({ api, tap, fill, see, codes, oakfield }) => {
+  // plan.js has the rest of what's on this page.
   const use = async (code) => {
     await fill('Code', code);
     await tap('Use this code');
   };
   const theirs = await oakfield();
   await open(api, 'Subscription');
-  await see('You’ve nothing to pay');
   await tap(/^Enter a code/, { role: 'link' });
   await use('NOPE-1');
   await see(/^That code isn.t recognised\./);
   await use(codes.referral);
   await see(/^That.s your own referral code/);
   await use(theirs.referral);
-  await see(/^Thanks! Oakfield Livery referred you, and they.ve earned \d+ months free\./);
+  await see(/^Thanks! Oakfield Livery gets 3 months free( when you make your first payment)?\.$/);
 });
 
 /* ---------- People ---------- */
@@ -257,8 +257,8 @@ test('people: by hand, make them staff, take them out', async ({ api, go, tap, a
   await fill('Phone', '07700 900999');
   await tap('Add them');
   await see('Amy Green added');
-  const { role, phone, setupFee } = await amy();
-  same([role, phone, !!setupFee], ['owner', '07700 900999', true], 'added');
+  const { role, phone } = await amy();
+  same([role, phone], ['owner', '07700 900999'], 'added');
   await tap('More for Amy Green');
   await tap(/^Make them staff/);
   await answer('Make staff');

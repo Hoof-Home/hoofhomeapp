@@ -84,7 +84,7 @@ function groupMessages(db: DB, barns: string[]): Row[] {
 /** Everything the yard holds, for the yard owner. */
 export function yardDataRows(db: DB): string[][] {
   const name = namer(db);
-  const { subscription: _s, ...yard } = db.yard;
+  const { subscription: _s, plan: _p, ...yard } = db.yard;
   return build(db, `${db.yard.name}: all yard data from Hoof & Home`, [
     { title: 'Yard details', rows: [flatten(yard, name)] },
     { title: 'People', rows: records(db, db.users) },

@@ -57,6 +57,7 @@ const yard = [
   '/setup/yard',
   '/policy',
   '/join',
+  '/paid',
 ];
 const staff = [
   '/yard',
@@ -120,7 +121,7 @@ const olivia = [
   '/client/u_james',
 ];
 /** Before anyone has signed in. */
-const nobody = ['/', '/signup', '/signup?code=WILLOWBROOK', '/login', '/join', '/policy?doc=terms', '/nowhere'];
+const nobody = ['/', '/signup', '/signup?code=WILLOWBROOK', '/login', '/join', '/policy?doc=terms', '/paid', '/nowhere'];
 
 /** What no page should ever say: something that isn't there, or the screen for when a page fell over. */
 const WRONG = /.{0,40}(undefined|NaN|\[object|Invalid Date|That didn’t open).{0,40}/;

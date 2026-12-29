@@ -1,5 +1,5 @@
 import { DB_VERSION } from './seed';
-import type { AutoInvoice, DB, Yard } from './types';
+import type { AutoInvoice, DB, Yard, YardPlan } from './types';
 
 /**
  * Turns a yard (one `DB` object, as the screens use it) into the server's rows and back, and works out which rows
@@ -41,13 +41,14 @@ export const PRIVATE_FIELDS: Partial<Record<Kind, string[]>> = {
 };
 
 /** Yard fields the server keeps itself, apart from the settings. */
-const CODE_FIELDS = ['id', 'code', 'staffCode', 'referralCode'] as const;
+const CODE_FIELDS = ['id', 'code', 'staffCode', 'referralCode', 'plan'] as const;
 
 export type Row = { kind: string; id: string; data: Record<string, unknown>; pos?: number | null };
 /** Where each item comes in its list, by `kind:id`. */
 export type Positions = Map<string, number>;
 export type YardRow = { id: string; settings: Record<string, unknown>; former?: Record<string, string> | null };
-export type CodesRow = { code: string; staff_code: string; referral_code: string } | null;
+/** What only the yard owner is sent. `plan` came later, so it isn't there until its migration has been run. */
+export type CodesRow = { code: string; staff_code: string; referral_code: string; plan?: YardPlan | null } | null;
 
 type Item = Record<string, unknown>;
 
@@ -144,6 +145,7 @@ export function fromRows(yard: YardRow, codes: CodesRow, rows: Row[]): { db: DB;
       code: codes?.code ?? '',
       staffCode: codes?.staff_code,
       referralCode: codes?.referral_code,
+      plan: codes?.plan ?? undefined,
     },
     ...lists,
     former: yard.former && Object.keys(yard.former).length ? yard.former : undefined,

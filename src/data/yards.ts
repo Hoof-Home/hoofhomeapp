@@ -1,4 +1,3 @@
-import { newSetupFee } from './billing';
 import { DB_VERSION, DEFAULT_PRICE_ITEMS, SEED_ARENAS, seed } from './seed';
 import type { Account, DB, User } from './types';
 import { setStableCount, uid } from './util';
@@ -100,6 +99,8 @@ export function blankYard(world: World, name: string, owner: Account): DB {
       staffCode: makeStaffCode(world),
       referralCode: makeReferralCode(world),
       subscription: undefined,
+      plan: { on: true },
+      shareFee: undefined,
       brand: undefined,
       setupDone: false,
     },
@@ -134,7 +135,6 @@ export function addOwner(yard: DB, person: Account, role: 'owner' | 'staff' = 'o
     ...person,
     role,
     setupDue: role === 'owner' ? true : undefined,
-    setupFee: role === 'owner' ? newSetupFee(yard) : undefined,
     tips: { on: true, seen: [] },
   });
   for (const u of yard.users.filter((x) => x.role === 'yard')) {
