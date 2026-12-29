@@ -450,7 +450,7 @@ export default function HorseProfile() {
       ),
     },
     {
-      // Paperwork for a new arrival: only the yard owner sees and ticks it.
+      // Paperwork for a new arrival. Only the yard owner ticks it; the horse's owner sees the dates on their Account page.
       key: 'paperwork',
       title: 'Paperwork',
       place: 'side',
@@ -804,8 +804,13 @@ function Training({ horse, onAdd, onOpen }: { horse: Horse; onAdd?: () => void; 
 function Paperwork({ horse }: { horse: Horse }) {
   const { db, mutate } = useStore();
   const me = useMe();
+  // The yard's own horses have no one else to show, and with invoices switched off there's no Account page.
+  const shown = on(db, 'billing') && db.users.some((u) => u.id === horse.ownerId && u.role === 'owner');
   return (
-    <Section title="Paperwork" note="Only you see this.">
+    <Section
+      title="Paperwork"
+      note={shown ? 'Only you can tick these. The owner sees the dates on their Account page.' : 'Only you see this.'}
+    >
       <Card style={{ paddingVertical: 8, borderRadius: radius.md }}>
         {PAPERWORK.map(([key, label]) => {
           const done = horse.paperwork?.[key];

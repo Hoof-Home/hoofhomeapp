@@ -1,5 +1,5 @@
 // A horse's page: adding and changing one, its records and photos, vet care, and moving stable.
-const { test, ok, same, call, day } = require('../support/helpers');
+const { test, ok, same, call, day, label } = require('../support/helpers');
 
 const horse = (yard, id) => yard.horses.find((h) => h.id === id);
 const strangles = (yard) => horse(yard, 'h_bramble').vaccinations.find((v) => v.type === 'Strangles');
@@ -206,10 +206,31 @@ test('horse photo: small, and shown in the list', { tag: '@olivia' }, async ({ g
   same(links, 0, 'times it asked where the picture is, having been told already');
 });
 
-test('paperwork ticks', async ({ go, page, db }) => {
+test('paperwork: the yard ticks it, and the owner sees when', async ({ go, see, text, db, as, page }) => {
   await go('/horse/h_bramble');
+  await see('Only you can tick these. The owner sees the dates on their Account page.');
   await page.getByRole('checkbox', { name: 'Yard induction done' }).click();
   same(horse(await db(), 'h_bramble').paperwork.induction?.by, 'u_yard', 'ticked by');
+  await as('u_olivia', '/owner/account');
+  await see('Your paperwork');
+  const today = label(0).replace(/^\w+ /, ''); // such as "29 Dec"
+  ok(new RegExp(`Yard induction done · Bramble\\s+Done ${today}`).test(await text()), 'done, and when');
+  ok(/Livery contract signed · Bramble\s+Not yet/.test(await text()), 'not done yet');
+});
+
+test('paperwork: “Only you see this” when nobody else does', async ({ prep, go, see, gone }) => {
+  await prep((yard) => {
+    horse(yard, 'h_pip').ownerId = yard.users.find((u) => u.role === 'yard').id; // the yard's own horse
+  });
+  await go('/horse/h_pip');
+  await see('Only you see this.');
+  await go('/horse/h_bramble');
+  await gone('Only you see this.');
+  await prep((yard) => {
+    yard.yard.features = { billing: false }; // so there's no Account page
+  });
+  await go('/horse/h_bramble');
+  await see('Only you see this.');
 });
 
 /* ---------- Vet care, and where they live ---------- */

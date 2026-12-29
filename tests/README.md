@@ -140,7 +140,7 @@ Tests in `phone/` are written the same way, with words from `support/phone.js`. 
 DAYS=9 npm test
 ```
 
-**Known faults.** A test that starts with `test.fail(…)` is of something that's known to be wrong. It counts as passed until that's put right, and then fails, to say that the line can go. There's one at the moment, in `settings.js`.
+**Known faults.** A test that starts with `test.fail(…)` is of something that's known to be wrong. It counts as passed until that's put right, and then fails, to say that the line can go. There are none at the moment.
 
 ## How it works
 

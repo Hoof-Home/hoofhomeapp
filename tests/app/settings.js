@@ -298,16 +298,13 @@ test('new owner checklist: add, rename, tick on their page', async ({ api, go, t
   same((await db()).users.find((u) => u.id === 'u_olivia').checks[id].by, 'u_yard', 'who ticked it');
 });
 
-test('owners aren’t told “Not yet” about something that’s been ticked', async ({ go, see, db, text, as, page, home }) => {
-  // A fault that's still to be put right: the server doesn't send owners the yard's ticks (PRIVATE_FIELDS, src/data/sync.ts),
-  // but their page lists what's to be ticked. Once it's mended, this will complain that it passed: take this line out then.
-  test.fail(!!home, 'Owners see “Not yet” whatever the yard has ticked');
+test('owners don’t see the yard’s own checklist', async ({ go, see, gone, db, as, page }) => {
   await go('/client/u_olivia');
   await page.getByRole('checkbox', { name: 'Passport seen' }).click();
   await db();
   await as('u_olivia', '/owner/account');
   await see('Your paperwork');
-  ok(!/Passport seen\s+Not yet/.test(await text()), 'says it isn’t done');
+  await gone(/Yard rules read|Insurance details seen|Passport seen/);
 });
 
 test('yard code: too short, taken, a new one, one made up', async ({ api, tap, fill, value, see, db, oakfield }) => {

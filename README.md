@@ -72,7 +72,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Add yard events to the diary, with a start and end time, an optional arena (which then shows as booked in the arena diary) and an optional announcement to everyone. Add your own event types or rename them.
 - Calendars: tap the month name (or "Month view") to open the whole month.
 - Horse profile: a **Last seen** section with the last farrier, dentist, physio, saddle fitter and vaccination dates. Adding a newer vaccination clears the older one's overdue warning.
-- **Paperwork** on each horse's page: tick "Yard induction done" and "Livery contract signed". It records who ticked it and when. Only the yard owner sees it.
+- **Paperwork** on each horse's page: tick "Yard induction done" and "Livery contract signed". It records who ticked it and when. Only the yard owner can tick it; the horse's owner sees the dates on their Account page.
 - Owner requests (Tell the yard and extra services) show in the diary under "Requests" on the day they're for, listing every horse's requests with who sent them and whether they're waiting, done or not done. Tap one to open that request, with Done / Not done. Staff see the same list, and horse owners see their own requests in their diary.
 - Owner requests list (yard owner and staff): open *Requests* on Today, or *Tick off & add notes* in the diary, to see every request for a day. Tick each one when it's done (the owner is told), untick it if it still needs doing, and add a yard note that only the yard owner and staff can see.
 - Arenas (indoor, outdoor and isolation): block one hour or several at once as hired out, maintenance or yard use, with details. The lesson arena shows lesson times.
