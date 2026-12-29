@@ -34,7 +34,7 @@ function OwnerAccount() {
   const open = db.invoices
     .filter((i) => i.ownerId === me.id && i.status === 'Sent' && invoiceOutstanding(db, i) > 0.005)
     .sort((a, b) => (a.due < b.due ? -1 : 1));
-  // The yard's paperwork: per horse (induction, contract) and the yard's own checklist for this owner, with the date each was ticked.
+  // Each horse's paperwork (induction, contract), with the date the yard ticked it. The yard's own checklist is only for the yard.
   const horses = db.horses.filter((h) => h.ownerId === me.id);
   const paperwork = horses.flatMap((h) =>
     PAPERWORK.map(([k, label]) => ({
@@ -43,11 +43,6 @@ function OwnerAccount() {
       at: h.paperwork?.[k]?.at,
     })),
   );
-  // The yard's own checklist, less induction and contract, which are already listed per horse above.
-  const checklist = (db.yard.checklist ?? [])
-    .filter((c) => !paperwork.length || !/induction|contract/i.test(c.label))
-    .map((c) => ({ key: c.id, label: c.label, at: me.checks?.[c.id]?.at }));
-  const forms = [...paperwork, ...checklist];
   const requests = db.serviceRequests.filter((r) => r.ownerId === me.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const next = open[0];
   const canAsk = canAskForExtras(me);
@@ -131,13 +126,13 @@ function OwnerAccount() {
     </Section>
   );
 
-  const paper = forms.length > 0 && (
+  const paper = paperwork.length > 0 && (
     <Section title="Your paperwork" note="Ticked off by the yard.">
       <Card style={{ paddingVertical: 4 }}>
-        {forms.map((p, i) => (
+        {paperwork.map((p, i) => (
           <ListItem
             key={p.key}
-            last={i === forms.length - 1}
+            last={i === paperwork.length - 1}
             title={p.label}
             subtitle={p.at ? `Done ${formatDate(p.at.slice(0, 10), { year: true, weekday: false })}` : 'Not yet'}
             left={<IconBadge name={p.at ? 'check' : 'clock'} tone={p.at ? 'moss' : 'oat'} size={36} />}

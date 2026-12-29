@@ -72,7 +72,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
 - Add yard events to the diary, with a start and end time, an optional arena (which then shows as booked in the arena diary) and an optional announcement to everyone. Add your own event types or rename them.
 - Calendars: tap the month name (or "Month view") to open the whole month.
 - Horse profile: a **Last seen** section with the last farrier, dentist, physio, saddle fitter and vaccination dates. Adding a newer vaccination clears the older one's overdue warning.
-- **Paperwork** on each horse's page: tick "Yard induction done" and "Livery contract signed". It records who ticked it and when. Only the yard owner sees it.
+- **Paperwork** on each horse's page: tick "Yard induction done" and "Livery contract signed". It records who ticked it and when. Only the yard owner can tick it; the horse's owner sees the dates on their Account page.
 - Owner requests (Tell the yard and extra services) show in the diary under "Requests" on the day they're for, listing every horse's requests with who sent them and whether they're waiting, done or not done. Tap one to open that request, with Done / Not done. Staff see the same list, and horse owners see their own requests in their diary.
 - Owner requests list (yard owner and staff): open *Requests* on Today, or *Tick off & add notes* in the diary, to see every request for a day. Tick each one when it's done (the owner is told), untick it if it still needs doing, and add a yard note that only the yard owner and staff can see.
 - Arenas (indoor, outdoor and isolation): block one hour or several at once as hired out, maintenance or yard use, with details. The lesson arena shows lesson times.
@@ -159,7 +159,7 @@ Without any settings the app runs as the demo above. Give it a [Supabase](https:
 insert into public.app_admins (user_id) select id from auth.users where email = 'their login email' on conflict do nothing;
 ```
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. Run them against a test project (they undo everything when they finish):
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page. `npm test -- rules` runs both on a database of their own (see [tests/README.md](tests/README.md)). To run them on a Supabase test project instead (they undo everything when they finish):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
@@ -223,11 +223,12 @@ assets/                 logo, app icon, splash, arch pattern, fonts
 supabase/
   migrations/           the database: tables, privacy rules, server functions, photo storage
   tests/                permission checks for each kind of person
+tests/                  npm test: uses the app the way people do and checks it all still works (its README explains)
 ```
 
 **Brand:** Hunter Green `#1B3526`, Warm Cream `#F5E7D6`, Stone Taupe `#B8A38C` and Saddle Brown `#7A4A34`, with Montserrat for text and Playfair Display for headings. The font files in `assets/fonts` are trimmed to the letters the app uses so it opens quickly; the README there says how to make them again. The app icon and logo files come from the Hoof & Home logo.
 
-Checks: `npm run typecheck` and `npx expo-doctor`.
+Checks: `npm test` (what it covers and what it needs is in [tests/README.md](tests/README.md)), `npm run typecheck` and `npx expo-doctor`.
 
 ## Next steps
 
