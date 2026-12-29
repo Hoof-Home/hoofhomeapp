@@ -6,7 +6,7 @@ They only ever touch this computer. The app they test is built to talk to a stan
 
 ## Running them
 
-You need [Node.js](https://nodejs.org) 20 or newer, and Postgres, which only has to be installed, not set up or running. They were written with version 16. On a Mac that's `brew install postgresql@16`, and on Ubuntu or Debian `sudo apt-get install postgresql`.
+You need [Node.js](https://nodejs.org) 20 or newer, and Postgres, which only has to be installed, not set up or running. They were written with version 16. On a Mac that's `brew install postgresql@16`, and on Ubuntu or Debian `sudo apt-get install postgresql`. On Windows, do all of this inside [WSL](https://learn.microsoft.com/windows/wsl/), as on Ubuntu.
 
 The first time, in the app's folder:
 
@@ -132,7 +132,7 @@ Tags say how a test is to be run:
 | `@sample` `@server`                     | only on the sample yard, or only on a server                                        |
 | `@errors-expected` `@refusals-expected` | when an error on the page, or the server refusing something, is what's being tested |
 
-Tests in `phone/` are written the same way, with words from `support/phone.js`: `signIn`, `go`, `tap`, `fill`, `text`, `db` and `prep` do the same there, and the comments explain the rest.
+Tests in `phone/` are written the same way, with words from `support/phone.js`. `go`, `tap`, `fill`, `text` and `db` do the same there, `signIn('u_olivia')` says who's using the phone, and the comments explain the rest.
 
 **On other days.** Some things only go wrong at the end of a month, or on a Sunday. This runs the sample yard's tests as if it were nine days from now:
 

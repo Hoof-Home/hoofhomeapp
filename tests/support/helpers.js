@@ -12,6 +12,7 @@ const { SAMPLE, SERVER } = require('./places');
  */
 const AHEAD = Number(process.env.DAYS ?? 0) * 864e5;
 const moveClock = (ms) => {
+  if (!ms) return;
   const Real = Date;
   globalThis.Date = class extends Real {
     constructor(...when) {
@@ -23,7 +24,7 @@ const moveClock = (ms) => {
     }
   };
 };
-if (AHEAD && process.env.TEST_WORKER_INDEX) moveClock(AHEAD);
+if (process.env.TEST_WORKER_INDEX) moveClock(AHEAD);
 
 /** Stops a test, pointing at the line in it that asked. */
 const stop = (why, asker) => {
@@ -307,11 +308,13 @@ const test = base.extend({
     const meet = async (home) => {
       const theirs = await browser.newContext(PHONE);
       others.push(theirs);
+      await theirs.addInitScript(moveClock, AHEAD);
       const screen = await theirs.newPage();
       watch(screen);
       return inSteps(words({ page: screen, context: theirs, home, meet }));
     };
     watch(page);
+    await context.addInitScript(moveClock, AHEAD);
     const home = sampleYard && (await call('seed', sampleYard));
     const { signIn, ...api } = words({ page, context, home, meet });
     await signIn(info.tags.map((t) => PEOPLE[t]).find(Boolean) ?? 'u_yard');

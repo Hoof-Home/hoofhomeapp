@@ -29,7 +29,7 @@ const options = part === 'web' ? process.argv.slice(2) : others;
 const say = (line) => console.log(line);
 const time = (from) => {
   const seconds = Math.round((Date.now() - from) / 1000);
-  return seconds < 60 ? `${seconds} seconds` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 };
 
 /** Checks everything's here, and says how to get anything that isn't. */

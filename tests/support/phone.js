@@ -100,8 +100,11 @@ const called = (control) => control.props.accessibilityLabel ?? control.props['a
 /** Every control with this name, whatever sort it is. Icons are letters in a font of their own, so a name can start with one. */
 export const controls = (name) => {
   const icons = '[\\ue000-\\uf8ff\\s]*';
-  const pattern = name instanceof RegExp ? name.source.replace(/^\^/, `^${icons}`) : `^${icons}${name}${icons}$`;
-  return ROLES.flatMap((role) => screen.queryAllByRole(role, { name: new RegExp(pattern) }));
+  const pattern =
+    name instanceof RegExp
+      ? new RegExp(name.source.replace(/^\^/, `^${icons}`), name.flags)
+      : new RegExp(`^${icons}${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${icons}$`);
+  return ROLES.flatMap((role) => screen.queryAllByRole(role, { name: pattern }));
 };
 /** Presses something: by its name, or having found it. If there are pop-ups, `nth: -1` is the one on top. */
 export const tap = async (which, { nth = 0 } = {}) => {

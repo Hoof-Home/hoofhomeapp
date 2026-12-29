@@ -131,7 +131,11 @@ test('yard books somebody in, then cancels; owner told both times', async ({ go,
   await see('You’re booked in for a lesson');
 });
 
-test('owner books and cancels her own', { tag: '@olivia' }, async ({ go, tap, see, db, fill, page }) => {
+test('owner books and cancels her own', { tag: '@olivia' }, async ({ prep, go, tap, see, db, fill }) => {
+  // The one she has in the sample may be over already, depending on the time of day.
+  await prep((yard) => {
+    yard.lessons = yard.lessons.filter((l) => l.booking?.ownerId !== 'u_olivia');
+  });
   await go('/lessons?date=' + day(LESSONS));
   await tap('Book', { exact: true });
   await see('Choose flat or jumping');
@@ -140,12 +144,11 @@ test('owner books and cancels her own', { tag: '@olivia' }, async ({ go, tap, se
   await tap('Book it');
   await see(/Booked for/);
   const yard = await db();
-  const booked = on(yard, day(LESSONS)).find((l) => l.booking?.ownerId === 'u_olivia' && l.booking.notes === 'Trot poles');
-  ok(booked, 'booked');
+  const booked = on(yard, day(LESSONS)).find((l) => l.booking?.ownerId === 'u_olivia');
+  same(booked?.booking.notes, 'Trot poles', 'booked');
   ok(/I’ve booked a flat lesson/.test(lastMessage(yard, 'u_olivia')), 'yard messaged');
-  await see('Your lessons');
-  // She has two now: this one, and the sample's.
-  await page.getByRole('button', { name: 'Cancel', exact: true }).nth(1).click();
+  await see('Your lesson', { exact: true });
+  await tap('Cancel', { exact: true });
   await see('Cancel your lesson on');
   await tap('Cancel lesson', { exact: true });
   await see('Cancelled. The yard has been told');

@@ -1,4 +1,4 @@
-// What a phone test runs in: Expo's own, with two changes.
+// What a phone test runs in: Expo's own, with a few changes.
 const path = require('path');
 const Environment = require('jest-expo/src/preset/nativeEnvironment');
 const { SERVER } = require('./places');
@@ -16,5 +16,7 @@ module.exports = class extends (Environment.default ?? Environment) {
     }
     // Expo swaps the network for a pretend one. This is the real one, for talking to that server.
     this.global.realFetch = (...args) => fetch(...args);
+    // How the app hears of other people's changes. Every phone has it, but Node only from version 22.
+    this.global.WebSocket ??= require('ws');
   }
 };
