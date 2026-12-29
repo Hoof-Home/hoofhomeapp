@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 
 import { signalBack } from '@/lib/supabase';
 import { passwordProblem } from './auth';
+import { noticesUp } from './closing';
 import { setUploader } from './images';
 import { GOOD_SIGNAL, NoSignal, type Signal, makeKeeper } from './keeper';
 import { forgetLastSeen, forgetUnsent, keepInvite, keepLastSeen, keepUnsent, readLastSeen, readUnsent } from './lastSeen';
@@ -15,6 +16,7 @@ import {
   type Seen,
   accountOf,
   claimInvites,
+  endNotices,
   confirmedUrl,
   loadYard,
   isLater,
@@ -92,7 +94,9 @@ function connect(update: (patch: Partial<View>) => void) {
   const keeper = makeKeeper({
     load: async (yardId) => {
       await signedIn();
-      const y = await loadYard(yardId);
+      let y = await loadYard(yardId);
+      // Someone's notice has run out since the app was opened. If it's this person's, the yard won't load: see check.
+      if (noticesUp(y.db) && (await endNotices())) y = await loadYard(yardId);
       if (keeper.yard() === yardId) seen = y.seen;
       return y;
     },
@@ -230,8 +234,9 @@ function connect(update: (patch: Partial<View>) => void) {
     const mine = visit;
     const done = (async (): Promise<Result> => {
       const who = accountOf(user);
-      const [added, first, last] = await Promise.all([
+      const [added, ended, first, last] = await Promise.all([
         claimInvites(),
+        endNotices(),
         yardsOf(user.id),
         AsyncStorage.getItem(YARD_KEY).catch(() => null),
       ]);
@@ -248,7 +253,7 @@ function connect(update: (patch: Partial<View>) => void) {
         }
       } else if (pending && 'yardName' in pending) joined = await makeYard(who, pending.yardName);
       if (pending) await sb().auth.updateUser({ data: { pending: null } });
-      const now = added || pending ? await yardsOf(user.id) : first;
+      const now = added || ended || pending ? await yardsOf(user.id) : first;
       if (mine !== visit) return {};
 
       const wanted = joined ?? keeper.yard() ?? last;

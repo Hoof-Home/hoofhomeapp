@@ -100,6 +100,16 @@ export async function claimInvites(): Promise<number> {
   return typeof a.data === 'number' ? a.data : 0;
 }
 
+/**
+ * Takes out anyone whose notice has run out, this person included, in the yards they're in. Returns how many went. If the
+ * server doesn't know how yet (the migration hasn't been run), nobody goes and the app carries on.
+ */
+export async function endNotices(): Promise<number> {
+  const a = await sb().rpc('end_notices');
+  refusal(a);
+  return typeof a.data === 'number' ? a.data : 0;
+}
+
 /** Joins a yard with its code, or finds the yard if they're in it already. Returns why not, if it can't. */
 export async function joinWith(
   code: string,

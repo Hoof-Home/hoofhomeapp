@@ -34,6 +34,7 @@ import {
   confirm,
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
+import { canAskForExtras } from '@/data/closing';
 import { on } from '@/data/features';
 import { SMALL, pickImage } from '@/data/images';
 import { goBack, upFrom } from '@/data/nav';
@@ -95,7 +96,7 @@ export default function HorseProfile() {
   // Yard staff see everything about a horse's care, but not its passport or vaccinations.
   const staff = me.role === 'staff';
   // Horse owners ask the yard for extras (a clip, a bag of feed) straight from their horse.
-  const askService = isOwner && me.role === 'owner' && on(db, 'services');
+  const askService = isOwner && me.role === 'owner' && on(db, 'services') && canAskForExtras(me);
   const askCare = isOwner && me.role === 'owner' && on(db, 'requests');
   const t = today();
 

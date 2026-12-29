@@ -16,7 +16,7 @@ import { signUpProblem } from './storeTypes';
 import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, addMonths } from './plan';
 import type { Account, DB, User } from './types';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
-import { dueForDeletion } from './closing';
+import { dueForDeletion, endNotices } from './closing';
 import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
   type World,
@@ -187,6 +187,8 @@ export function useLocalStore(keep = true): BaseStore {
             const y = r ? upgradeYard(JSON.parse(r) as DB) : undefined;
             return y ? [y] : [];
           });
+          // Horse owners whose notice has run out are taken out of the yard.
+          for (const y of read) endNotices(y);
           // A yard removed from Hoof & Home more than 7 days ago: its data is deleted for good.
           const gone = read.filter((y) => dueForDeletion(y));
           await Promise.all(gone.map((y) => AsyncStorage.removeItem(yardKey(y.yard.id)).catch(() => {})));

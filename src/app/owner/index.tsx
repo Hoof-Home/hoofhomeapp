@@ -16,7 +16,9 @@ import {
 } from '@/components/shared';
 import { Card, Empty, IconBadge, ListItem, Notice, Pill, Screen, Section, Tiles } from '@/components/ui';
 import { usePageTitle } from '@/components/usePageTitle';
+import { NoticeBanner } from '@/components/RemovalNotice';
 import { ClosingBanner } from '@/components/YardData';
+import { canAskForExtras } from '@/data/closing';
 import { on } from '@/data/features';
 import { gapsText, setupGaps } from '@/data/setup';
 import { useMe, useStore } from '@/data/store';
@@ -61,6 +63,7 @@ export default function OwnerHome() {
       />
 
       <ClosingBanner />
+      <NoticeBanner />
       {on(db, 'noticeboard') && <NoticeTicker db={db} />}
 
       {gaps.length > 0 && (
@@ -100,11 +103,12 @@ export default function OwnerHome() {
                   items={[
                     on(db, 'requests') && { icon: 'home', label: 'Tell the yard', onPress: () => router.push('/care-request') },
                     on(db, 'lessons') && { icon: 'user-check', label: 'Book a lesson', onPress: () => router.push('/lessons') },
-                    on(db, 'services') && {
-                      icon: 'shopping-bag',
-                      label: 'Request a service',
-                      onPress: () => router.push('/service-request'),
-                    },
+                    on(db, 'services') &&
+                      canAskForExtras(me) && {
+                        icon: 'shopping-bag',
+                        label: 'Request a service',
+                        onPress: () => router.push('/service-request'),
+                      },
                     on(db, 'messages') && {
                       icon: 'message-circle',
                       label: 'Message the yard',

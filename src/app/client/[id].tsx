@@ -3,7 +3,8 @@ import { Linking, View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { MoreMenu } from '@/components/MoreMenu';
-import { OwnerChecklist, confirmRemove } from '@/components/people';
+import { OwnerChecklist } from '@/components/people';
+import { OwnerNotice, useRemove } from '@/components/RemovalNotice';
 import { BalanceCard, HorseRow, LedgerList } from '@/components/shared';
 import {
   Card,
@@ -34,6 +35,7 @@ function Client() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
   const me = useMe();
+  const { remove, sheet } = useRemove(() => goBack('/yard/yard'));
   // Staff get the contact details and horses; billing, the checklist and removing people stay with the yard owner.
   const staff = me.role === 'staff';
   const owner = db.users.find((u) => u.id === id);
@@ -62,11 +64,12 @@ function Client() {
                   title={owner.name}
                   label={`More for ${owner.name}`}
                   items={[
-                    {
+                    // Once they're on notice, it's all in the card at the top.
+                    !owner.notice && {
                       icon: 'user-x',
                       label: `Remove ${first} from the yard`,
                       danger: true,
-                      onPress: () => confirmRemove(db, owner, mutate, () => goBack('/yard/yard')),
+                      onPress: () => remove(owner),
                     },
                   ]}
                 />
@@ -81,6 +84,7 @@ function Client() {
             <Small>{horseNames(db, owner.id) || 'No horses yet'}</Small>
           </View>
         </Row>
+        {!staff && owner.role === 'owner' && <OwnerNotice owner={owner} />}
         <View style={{ marginBottom: 28 }}>
           <Tiles
             items={[
@@ -163,6 +167,7 @@ function Client() {
           </Section>
         )}
       </Screen>
+      {sheet}
     </>
   );
 }

@@ -104,6 +104,16 @@ export const YARD_FAQS: Faq[] = [
     for: ['owner'],
   },
   {
+    q: 'What happens if the yard removes me?',
+    a: 'You’re told straight away and have 7 days to download your data. After that you won’t see the yard, and your horses come off its list. The yard decides whether you can still ask for extras in those 7 days.',
+    for: ['owner'],
+  },
+  {
+    q: 'How do I remove a horse owner?',
+    a: 'Open their page (or Yard settings → Users), tap the three dots, then Remove. They get 7 days’ notice to download their data, and you choose whether they can still ask for extras. Until the 7 days are up you can change that, or keep them, on their page.',
+    for: ['yard'],
+  },
+  {
     q: 'How do I delete my account?',
     a: 'Tap the settings button, then “Delete my account” at the bottom. Type DELETE to confirm. You leave every yard, your horses and requests are deleted, and you can’t log in again. Invoices and payments stay with the yard. If you run a yard, remove the yard first (Yard settings → Your data).',
   },

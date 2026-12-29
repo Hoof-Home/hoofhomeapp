@@ -22,6 +22,7 @@ import {
   Tick,
   styles,
 } from '@/components/ui';
+import { canAskForExtras } from '@/data/closing';
 import { goBack } from '@/data/nav';
 import { notifyNewService, notifyRequestChanged } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
@@ -98,6 +99,17 @@ function ServiceRequestScreen() {
     goBack();
     toast(editing ? 'Change sent to the yard' : 'Sent. You’ll hear when the yard accepts it');
   };
+
+  if (!canAskForExtras(me))
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Request a service' }} />
+        <Empty
+          icon="shopping-bag"
+          text={`${db.yard.name} has turned off extras until you leave. Contact them if you need something.`}
+        />
+      </Screen>
+    );
 
   return (
     <>

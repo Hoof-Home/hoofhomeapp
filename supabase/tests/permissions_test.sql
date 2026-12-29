@@ -294,5 +294,74 @@ select tests.ok(not exists (select 1 from auth.users where id = '00000000-0000-0
 select tests.ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000000e'), 'nobody else''s login is touched');
 select tests.ok(public.delete_my_account() = 'Log in first.', 'it needs someone signed in');
 
+-- Notice: a horse owner being removed has 7 days, which they can't change, and is then taken out.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000021', 'nora@example.com', now()),
+  ('00000000-0000-0000-0000-000000000022', 'ned@example.com', now()),
+  ('00000000-0000-0000-0000-000000000023', 'nell@example.com', now());
+select tests.login('00000000-0000-0000-0000-000000000021');
+select public.create_yard('y_note', '{"name":"Notice Yard"}', '{"code":"NOTEYARD","staffCode":"STAFF-333333","referralCode":"HH-333333"}',
+  '[{"kind":"users","id":"00000000-0000-0000-0000-000000000021","data":{"name":"Nora","role":"yard"}}]');
+select tests.login('00000000-0000-0000-0000-000000000023');
+select public.join_yard('NOTEYARD', 'Nell', '');
+insert into records (yard_id, kind, id, data) values ('y_note', 'horses', 'h_nell', '{"name":"Fern","ownerId":"00000000-0000-0000-0000-000000000023"}');
+select tests.login('00000000-0000-0000-0000-000000000022');
+select public.join_yard('NOTEYARD', 'Ned', '');
+insert into records (yard_id, kind, id, data) values
+  ('y_note', 'horses', 'h_ned', '{"name":"Teasel","ownerId":"00000000-0000-0000-0000-000000000022"}'),
+  ('y_note', 'visits', 'v_ned', '{"horseId":"h_ned","kind":"Farrier"}'),
+  ('y_note', 'serviceRequests', 's_ned', '{"ownerId":"00000000-0000-0000-0000-000000000022","horseId":"h_ned","serviceId":"sv1","status":"Requested"}');
+select tests.login('00000000-0000-0000-0000-000000000021');
+insert into records (yard_id, kind, id, data) values
+  ('y_note', 'serviceRequests', 's_billed', '{"ownerId":"00000000-0000-0000-0000-000000000022","horseId":"h_ned","serviceId":"sv1","invoiced":true}'),
+  ('y_note', 'invoices', 'i_ned', '{"ownerId":"00000000-0000-0000-0000-000000000022","number":"12"}'),
+  ('y_note', 'lessons', 'l_ned', '{"date":"2099-01-01","time":"10:00","booking":{"ownerId":"00000000-0000-0000-0000-000000000022","invoiced":false}}');
+update records set data = data || '{"notice":{"from":"2098-12-25","until":"2099-01-01","canRequest":false}}'
+  where yard_id = 'y_note' and kind = 'users' and id = '00000000-0000-0000-0000-000000000022';
+select tests.login('00000000-0000-0000-0000-000000000022');
+select tests.ok((select data -> 'notice' ->> 'until' from records where kind = 'users' and id = '00000000-0000-0000-0000-000000000022') = '2099-01-01',
+  'someone on notice sees when they leave');
+update records set data = (data - 'notice') || '{"phone":"07711"}' where kind = 'users' and id = '00000000-0000-0000-0000-000000000022';
+select tests.ok((select data ->> 'phone' = '07711' and data -> 'notice' ->> 'until' = '2099-01-01' from records
+  where kind = 'users' and id = '00000000-0000-0000-0000-000000000022'), 'they can change their details but not end their notice');
+update records set data = jsonb_set(data, '{notice}', '{"until":"2199-01-01","canRequest":true}')
+  where kind = 'users' and id = '00000000-0000-0000-0000-000000000022';
+select tests.ok((select data -> 'notice' ->> 'until' = '2099-01-01' and data -> 'notice' ->> 'canRequest' = 'false' from records
+  where kind = 'users' and id = '00000000-0000-0000-0000-000000000022'), 'or put it off, or turn extras back on');
+select tests.ok(tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_note', 'serviceRequests', 's_more', '{"ownerId":"00000000-0000-0000-0000-000000000022","horseId":"h_ned"}')$q$),
+  'with extras turned off they can''t ask for one');
+select tests.ok(tests.refused($q$update records set data = data || '{"serviceId":"sv2"}' where kind = 'serviceRequests' and id = 's_ned'$q$),
+  'or swap one they''ve asked for');
+select tests.ok(not tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_note', 'careRequests', 'c_ned', '{"ownerId":"00000000-0000-0000-0000-000000000022","horseId":"h_ned","keepIn":true}')$q$),
+  'they can still tell the yard to keep their horse in');
+select tests.ok(public.end_notices() = 0, 'nobody is taken out before their time is up');
+select tests.ok(tests.refused('select public.hh_end_notices(null)'), 'the job for every yard isn''t for the app');
+select tests.login('00000000-0000-0000-0000-000000000023');
+update records set data = data || '{"notice":{"until":"2000-01-01"}}' where kind = 'users' and id = '00000000-0000-0000-0000-000000000023';
+select tests.ok((select not data ? 'notice' from records where kind = 'users' and id = '00000000-0000-0000-0000-000000000023'),
+  'a horse owner can''t give themselves notice');
+select tests.login('00000000-0000-0000-0000-000000000021');
+update records set data = jsonb_set(data, '{notice,canRequest}', 'true')
+  where yard_id = 'y_note' and kind = 'users' and id = '00000000-0000-0000-0000-000000000022';
+select tests.login('00000000-0000-0000-0000-000000000022');
+select tests.ok(not tests.refused($q$insert into records (yard_id, kind, id, data) values ('y_note', 'serviceRequests', 's_more', '{"ownerId":"00000000-0000-0000-0000-000000000022","horseId":"h_ned"}')$q$),
+  'once the yard turns extras back on they can ask');
+select tests.login('00000000-0000-0000-0000-000000000021');
+update records set data = jsonb_set(data, '{notice,until}', '"2000-01-01"')
+  where yard_id = 'y_note' and kind = 'users' and id = '00000000-0000-0000-0000-000000000022';
+select tests.login('00000000-0000-0000-0000-00000000000e');
+select tests.ok(public.end_notices() = 0, 'someone from another yard doesn''t touch it');
+select tests.login('00000000-0000-0000-0000-000000000022');
+select tests.ok(public.end_notices() = 1, 'when the time is up they''re taken out, even by their own app');
+select tests.ok((select count(*) from records) = 0, 'and see nothing of the yard');
+select tests.logout();
+select tests.ok(not exists (select 1 from records where yard_id = 'y_note' and id in ('h_ned', 'v_ned', 's_ned', 's_more', 'c_ned', '00000000-0000-0000-0000-000000000022')),
+  'their horse, visits, requests and record are gone');
+select tests.ok((select count(*) from records where id in ('i_ned', 's_billed')) = 2, 'what''s been billed stays');
+select tests.ok((select former ->> '00000000-0000-0000-0000-000000000022' from yards where id = 'y_note') = 'Ned', 'with their name');
+select tests.ok(not (select data ? 'booking' from records where id = 'l_ned'), 'their lesson is free again');
+select tests.ok(exists (select 1 from records where id = 'h_nell') and exists (select 1 from memberships where yard_id = 'y_note' and user_id = '00000000-0000-0000-0000-000000000023'),
+  'nobody else is touched');
+
 select tests.ok(true, 'ALL CHECKS PASSED');
 rollback;

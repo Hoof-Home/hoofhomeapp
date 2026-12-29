@@ -21,6 +21,7 @@ import {
   Strong,
   confirm,
 } from '@/components/ui';
+import { canAskForExtras } from '@/data/closing';
 import { goBack } from '@/data/nav';
 import { notifyRequestChanged } from '@/data/notify';
 import { requestStatusForOwner, requestsById } from '@/data/requests';
@@ -137,14 +138,16 @@ export default function RequestScreen() {
         )}
         {mine && open && !billed && (
           <Row style={{ marginTop: space.md }}>
-            <Button
-              small
-              variant="secondary"
-              icon="edit-2"
-              label="Change"
-              onPress={() => router.push({ pathname: care ? '/care-request' : '/service-request', params: { id: r.id } })}
-              style={{ flex: 1 }}
-            />
+            {(care || canAskForExtras(me)) && (
+              <Button
+                small
+                variant="secondary"
+                icon="edit-2"
+                label="Change"
+                onPress={() => router.push({ pathname: care ? '/care-request' : '/service-request', params: { id: r.id } })}
+                style={{ flex: 1 }}
+              />
+            )}
             <Button small variant="danger" label="Withdraw" onPress={withdraw} style={{ flex: 1 }} />
           </Row>
         )}

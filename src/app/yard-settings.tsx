@@ -9,10 +9,11 @@ import { only } from '@/components/guards';
 import { Support } from '@/components/help';
 import { MenuList, type MenuItem, MoreMenu } from '@/components/MoreMenu';
 import { type PayDetails, PaymentFields, payDetails, tidyPay } from '@/components/PaymentFields';
-import { checklistSummary, confirmRemove } from '@/components/people';
+import { checklistSummary } from '@/components/people';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
 import { type Press, eased } from '@/components/press';
 import { QuietHours } from '@/components/QuietHours';
+import { useRemove } from '@/components/RemovalNotice';
 import { SavingField } from '@/components/SavingField';
 import { Sheet } from '@/components/Sheet';
 import { Subscription } from '@/components/Subscription';
@@ -43,7 +44,7 @@ import { newSetupFee } from '@/data/billing';
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import type { User } from '@/data/types';
-import { hourLabel, renameArena, uid } from '@/data/util';
+import { formatDate, hourLabel, renameArena, uid } from '@/data/util';
 import { colors, fonts, radius, space } from '@/theme';
 
 /** Every section, in the order of the menu. Links open one with /yard-settings?tab=… */
@@ -306,6 +307,7 @@ function Users() {
   const { db, mutate } = useStore();
   const me = useMe();
   const [adding, setAdding] = useState(false);
+  const { remove, sheet } = useRemove();
   const staff = db.users.filter((u) => u.role === 'staff');
   const owners = db.users.filter((u) => u.role === 'owner');
   const horsesOf = (id: string) => db.horses.filter((h) => h.ownerId === id).map((h) => h.name);
@@ -320,7 +322,10 @@ function Users() {
       () =>
         mutate((d) => {
           const x = d.users.find((y) => y.id === u.id);
-          if (x) x.role = role;
+          if (!x) return;
+          x.role = role;
+          // Making them staff means they're staying.
+          delete x.notice;
         }),
       role === 'staff' ? 'Make staff' : 'Make horse owner',
     );
@@ -331,7 +336,11 @@ function Users() {
       key={u.id}
       title={u.name}
       subtitle={
-        [horsesOf(u.id).join(' & ') || (u.role === 'owner' ? 'No horses yet' : u.email || 'Yard staff'), checklistSummary(db, u)]
+        [
+          u.role === 'owner' && u.notice && `Leaving ${formatDate(u.notice.until)}`,
+          horsesOf(u.id).join(' & ') || (u.role === 'owner' ? 'No horses yet' : u.email || 'Yard staff'),
+          checklistSummary(db, u),
+        ]
           .filter(Boolean)
           .join(' · ') || undefined
       }
@@ -348,12 +357,14 @@ function Users() {
             u.role === 'owner'
               ? { icon: 'user-check', label: 'Make them staff', hint: ACCESS.staff, onPress: () => setRole(u, 'staff') }
               : { icon: 'heart', label: 'Make them a horse owner', hint: ACCESS.owner, onPress: () => setRole(u, 'owner') },
-            {
-              icon: 'user-x',
-              label: 'Remove from the yard',
-              danger: true,
-              onPress: () => confirmRemove(db, u, mutate),
-            },
+            u.role === 'owner' && u.notice
+              ? {
+                  icon: 'clock',
+                  label: 'Their notice',
+                  hint: 'Keep them, or change what they can ask for',
+                  onPress: () => router.push(`/client/${u.id}`),
+                }
+              : { icon: 'user-x', label: 'Remove from the yard', danger: true, onPress: () => remove(u) },
           ]}
         />
       }
@@ -384,6 +395,7 @@ function Users() {
       </Section>
       <Checklist />
       {adding && <AddPerson onClose={() => setAdding(false)} />}
+      {sheet}
     </>
   );
 }

@@ -4,10 +4,12 @@ import { View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { Tip } from '@/components/help';
+import { NoticeBanner } from '@/components/RemovalNotice';
 import { BalanceCard, LedgerList, requestStatus } from '@/components/shared';
 import { Card, Empty, HorseAvatar, IconBadge, ListItem, LongList, Pill, Screen, Section, Strong } from '@/components/ui';
 import { Narrow, useWide } from '@/components/useWide';
 import { ClosingBanner } from '@/components/YardData';
+import { canAskForExtras } from '@/data/closing';
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import {
@@ -48,6 +50,7 @@ function OwnerAccount() {
   const forms = [...paperwork, ...checklist];
   const requests = db.serviceRequests.filter((r) => r.ownerId === me.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const next = open[0];
+  const canAsk = canAskForExtras(me);
 
   const toPay = open.length > 0 && (
     <Section title="To pay" note="Open one to see how to pay.">
@@ -87,15 +90,21 @@ function OwnerAccount() {
     <Section
       title="Extras you’ve asked for"
       action={
-        requests.length ? { label: 'Ask for one', icon: 'plus', onPress: () => router.push('/service-request') } : undefined
+        requests.length && canAsk
+          ? { label: 'Ask for one', icon: 'plus', onPress: () => router.push('/service-request') }
+          : undefined
       }
     >
       {requests.length === 0 ? (
         <Card>
           <Empty
             icon="shopping-bag"
-            text="Rug changes, clipping, holding for the farrier: ask the yard and it goes on your next invoice."
-            action={{ label: 'Ask for an extra', onPress: () => router.push('/service-request') }}
+            text={
+              canAsk
+                ? 'Rug changes, clipping, holding for the farrier: ask the yard and it goes on your next invoice.'
+                : 'The yard has turned off extras until you leave.'
+            }
+            action={canAsk ? { label: 'Ask for an extra', onPress: () => router.push('/service-request') } : undefined}
           />
         </Card>
       ) : (
@@ -147,6 +156,7 @@ function OwnerAccount() {
   return (
     <Screen roomy>
       <ClosingBanner />
+      <NoticeBanner />
       <Tip screen="account" />
       <BalanceCard
         amount={balance(db, me.id)}
