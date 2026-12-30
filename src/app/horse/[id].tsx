@@ -163,6 +163,12 @@ export default function HorseProfile() {
                   { icon: 'file-plus', label: 'Add a document', onPress: () => record('document') },
                 ]
               : [
+                  owner?.role === 'owner' &&
+                    on(db, 'services') && {
+                      icon: 'shopping-bag',
+                      label: 'Log an extra',
+                      onPress: () => router.push({ pathname: '/log-extra', params: { horse: horse.id } }),
+                    },
                   me.role === 'yard' &&
                     owner &&
                     !isOwner &&

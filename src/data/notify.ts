@@ -1,3 +1,4 @@
+import { on } from './features';
 import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, Visit, YardVisit } from './types';
 import { addDays, careLabel, fixedId, formatDate, money, parseDate, today, uid, withQty } from './util';
 
@@ -190,6 +191,33 @@ export function notifyNewService(d: DB, rs: ServiceRequest[]) {
       title: `${horse?.name ?? 'Horse'}: ${rs.length > 1 ? `${rs.length} requests` : 'request'} from ${owner?.name.split(' ')[0] ?? 'an owner'}`,
       body: `${formatDate(r.date)}: ${what.join(', ')}`,
       href: rs.length > 1 ? `/requests?date=${r.date}` : `/request?id=${r.id}`,
+    });
+  }
+}
+
+/** The yard put some extras down itself: tell each owner what they were and what they come to, once for all of theirs. */
+export function notifyExtrasLogged(d: DB, extras: ServiceRequest[]) {
+  for (const ownerId of new Set(extras.map((r) => r.ownerId))) {
+    const theirs = extras.filter((r) => r.ownerId === ownerId);
+    const [r] = theirs;
+    const horses = d.horses.filter((h) => theirs.some((x) => x.horseId === h.id)).map((h) => h.name);
+    const service = (x: ServiceRequest) => d.services.find((s) => s.id === x.serviceId);
+    const what = [...new Set(theirs.map((x) => withQty(service(x)?.name ?? 'Extra service', x.quantity)))].join(', ');
+    const total = theirs.reduce((n, x) => n + (service(x)?.price ?? 0) * (x.quantity ?? 1), 0);
+    const by = d.users.find((u) => u.id === r.loggedBy)?.name.split(' ')[0] ?? 'The yard';
+    const done = r.status === 'Done';
+    add(d, {
+      userId: ownerId,
+      kind: 'request',
+      key: `svc-log:${r.id}`,
+      title: `${horses.length > 2 ? `${horses.length} horses` : horses.join(' and ')}: ${theirs.length > 1 ? `${theirs.length} extras` : 'extra'} added`,
+      body: [
+        `${formatDate(r.date)}: ${what}, ${done ? 'done' : 'put down'} by ${by}.`,
+        total > 0.005 && on(d, 'billing') && `That’s ${money(total)} on your next invoice.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      href: theirs.length > 1 ? '/owner/account' : `/request?id=${r.id}`,
     });
   }
 }

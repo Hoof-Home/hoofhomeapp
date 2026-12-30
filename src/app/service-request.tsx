@@ -1,34 +1,19 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { only } from '@/components/guards';
-import { type Press, eased } from '@/components/press';
+import { type Picks, ServicePicks, howMany, picksTotal } from '@/components/ServicePicks';
 import { HorsePicker } from '@/components/shared';
 import { toast } from '@/components/Toast';
-import {
-  Button,
-  Card,
-  DateField,
-  Empty,
-  Field,
-  Figure,
-  IconButton,
-  Row,
-  Screen,
-  Section,
-  Small,
-  Strong,
-  Tick,
-  styles,
-} from '@/components/ui';
+import { Button, Card, DateField, Empty, Field, Figure, Row, Screen, Small } from '@/components/ui';
 import { canAskForExtras } from '@/data/closing';
 import { goBack } from '@/data/nav';
 import { notifyNewService, notifyRequestChanged } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
 import type { ServiceRequest } from '@/data/types';
-import { money, priceGroups, takesQuantity, today, uid } from '@/data/util';
-import { colors, space, tabular } from '@/theme';
+import { money, today, uid } from '@/data/util';
+import { space } from '@/theme';
 
 /** Horse owners ask the yard for extras; the yard confirms them and can add them to an invoice. */
 function ServiceRequestScreen() {
@@ -42,26 +27,12 @@ function ServiceRequestScreen() {
     editing?.horseId ?? horses.find((h) => h.id === horse)?.id ?? horses[0]?.id,
   );
   // The services ticked, each with how many. A new request can tick several; changing one keeps it to one.
-  const [picks, setPicks] = useState<Record<string, number>>(editing ? { [editing.serviceId]: editing.quantity ?? 1 } : {});
+  const [picks, setPicks] = useState<Picks>(editing ? { [editing.serviceId]: editing.quantity ?? 1 } : {});
   const [date, setDate] = useState(editing?.date ?? today());
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const chosen = db.services.filter((x) => x.id in picks);
-  const total = chosen.reduce((sum, x) => sum + x.price * (takesQuantity(x) ? picks[x.id] : 1), 0);
+  const total = picksTotal(chosen, picks);
   const offered = db.services.filter((s) => s.requestable !== false);
-
-  const toggle = (sid: string) =>
-    setPicks((p) => {
-      if (sid in p) {
-        const { [sid]: _, ...rest } = p;
-        return rest;
-      }
-      return editing ? { [sid]: 1 } : { ...p, [sid]: 1 };
-    });
-  const setQty = (sid: string, q: number) => setPicks((p) => ({ ...p, [sid]: Math.min(99, Math.max(1, q)) }));
-  const qtyOf = (sid: string) => {
-    const x = db.services.find((y) => y.id === sid);
-    return takesQuantity(x) && picks[sid] > 1 ? picks[sid] : undefined;
-  };
 
   const save = () => {
     if (!horseId || !chosen.length) return;
@@ -73,9 +44,11 @@ function ServiceRequestScreen() {
           horseId,
           serviceId: chosen[0].id,
           date,
-          quantity: qtyOf(chosen[0].id),
+          quantity: howMany(picks[chosen[0].id]),
           notes: notes.trim() || undefined,
           status: 'Requested',
+          // One the yard put down for them is theirs once they've changed it.
+          loggedBy: undefined,
         });
         notifyRequestChanged(d, old, 'changed');
         return;
@@ -87,7 +60,7 @@ function ServiceRequestScreen() {
         horseId,
         serviceId: x.id,
         date,
-        quantity: qtyOf(x.id),
+        quantity: howMany(picks[x.id]),
         notes: notes.trim() || undefined,
         status: 'Requested',
         invoiced: false,
@@ -132,56 +105,13 @@ function ServiceRequestScreen() {
             <Empty icon="shopping-bag" text="Your yard hasn’t listed any extra services yet." />
           </Card>
         )}
-        {priceGroups(offered).map(([cat, items]) => (
-          <Section key={cat} title={cat}>
-            <Card style={{ paddingVertical: 4 }}>
-              {items.map((s, i) => {
-                const on = s.id in picks;
-                const counted = on && takesQuantity(s);
-                return (
-                  <View key={s.id} style={i ? { borderTopWidth: 1, borderTopColor: colors.oat } : undefined}>
-                    <Pressable
-                      onPress={() => toggle(s.id)}
-                      accessibilityRole={editing ? 'radio' : 'checkbox'}
-                      aria-checked={on}
-                      accessibilityLabel={`${s.name}, ${money(s.price)} ${s.unit}`}
-                      style={({ pressed, hovered }: Press) => [
-                        styles.listItem,
-                        eased,
-                        hovered && { backgroundColor: 'rgba(122, 74, 52, 0.05)' },
-                        pressed && { backgroundColor: 'rgba(122, 74, 52, 0.09)' },
-                      ]}
-                    >
-                      <Tick on={on} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.listTitle}>{s.name}</Text>
-                        {s.unit !== 'each' && <Small>{s.unit}</Small>}
-                      </View>
-                      <Strong style={tabular}>{money(s.price)}</Strong>
-                    </Pressable>
-                    {counted && (
-                      <Row style={{ paddingBottom: space.sm, paddingLeft: 36 }} gap={2}>
-                        <Small style={{ flex: 1 }}>How many?</Small>
-                        <IconButton
-                          name="minus-circle"
-                          label={`One less: ${s.name}`}
-                          disabled={picks[s.id] <= 1}
-                          onPress={() => setQty(s.id, picks[s.id] - 1)}
-                        />
-                        <Strong style={[tabular, { minWidth: 28, textAlign: 'center', fontSize: 17 }]}>{picks[s.id]}</Strong>
-                        <IconButton
-                          name="plus-circle"
-                          label={`One more: ${s.name}`}
-                          onPress={() => setQty(s.id, picks[s.id] + 1)}
-                        />
-                      </Row>
-                    )}
-                  </View>
-                );
-              })}
-            </Card>
-          </Section>
-        ))}
+        <ServicePicks
+          services={offered}
+          picks={picks}
+          setPicks={setPicks}
+          single={!!editing}
+          countAll={(editing?.quantity ?? 1) > 1}
+        />
         {offered.length > 0 && (
           <Field
             label="Notes for the yard"

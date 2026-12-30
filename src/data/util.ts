@@ -108,6 +108,23 @@ export function renameBarn(d: DB, from: string, to: string): void {
   if (chat) chat.barn = name;
 }
 
+/**
+ * When the arenas open and close, put right if they can't be: closing has to come after opening, or there'd be no hours to
+ * book. Yard settings once let any numbers be typed in, so some yards have "9 to 5" or "8 to 8" saved, meaning the evening.
+ */
+export function arenaHours(yard: { arenaOpenHour?: unknown; arenaCloseHour?: unknown }): {
+  arenaOpenHour: number;
+  arenaCloseHour: number;
+} {
+  const hour = (x: unknown, from: number, to: number) =>
+    typeof x === 'number' && Number.isInteger(x) && x >= from && x <= to ? x : undefined;
+  const open = hour(yard.arenaOpenHour, 0, 23) ?? 7;
+  const close = hour(yard.arenaCloseHour, 1, 24) ?? 20;
+  if (close > open) return { arenaOpenHour: open, arenaCloseHour: close };
+  if (close <= 12 && close + 12 > open) return { arenaOpenHour: open, arenaCloseHour: close + 12 };
+  return { arenaOpenHour: 7, arenaCloseHour: 20 };
+}
+
 /** Renames an arena, along with the bookings in it. */
 export function renameArena(d: DB, from: string, to: string): void {
   d.yard.arenas = d.yard.arenas.map((a) => (a === from ? to : a));

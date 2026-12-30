@@ -17,7 +17,7 @@ import { REFERRAL_FREE_MONTHS, PRICE_FROM, addMonths, oneMoreFree } from './plan
 import type { Account, DB, User, Yard } from './types';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { dueForDeletion, endNotices } from './closing';
-import { fixArticlePrefixes, formatDate, tidyVaccinations, today, uid } from './util';
+import { arenaHours, fixArticlePrefixes, formatDate, tidyVaccinations, today, uid } from './util';
 import {
   type World,
   accountsFrom,
@@ -147,6 +147,8 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Hoof & Home began to charge in 2027. Nobody pays for a sample, so its payments just carry on, a month at a time.
     const plan = (parsed.yard.plan ??= parsed.yard.id === 'y_willowbrook' ? seed().yard.plan! : { on: true });
     while (plan.state === 'paying' && plan.next && plan.next < today()) plan.next = addMonths(plan.next, 1);
+    // Arena hours were once typed in by hand, and could close before they opened.
+    Object.assign(parsed.yard, arenaHours(parsed.yard));
     // The new-owner checklist came later.
     parsed.yard.checklist ??= DEFAULT_CHECKLIST.map((c) => ({ ...c }));
     return parsed;

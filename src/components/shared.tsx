@@ -158,6 +158,41 @@ export function HorseRow({
   );
 }
 
+/** A horse to pick, with its picture: one of a few or, with `many`, as many as you like. */
+export function HorseChip({
+  horse,
+  label = horse.name,
+  on,
+  many,
+  onPress,
+}: {
+  horse: Horse;
+  label?: string;
+  on: boolean;
+  many?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={many ? 'checkbox' : 'radio'}
+      aria-checked={on}
+      accessibilityLabel={label}
+      style={({ pressed, hovered }: Press) => [
+        styles.chip,
+        eased,
+        { minHeight: 44, paddingLeft: 6, paddingRight: 16, gap: 9 },
+        hovered && !on && { borderColor: colors.taupe },
+        on && { backgroundColor: colors.moss, borderColor: colors.forest },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={32} />
+      <Text style={{ fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 14.5, color: colors.ink }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Which of someone's horses this is for. Nothing to choose with only one. */
 export function HorsePicker({
   horses,
@@ -175,31 +210,9 @@ export function HorsePicker({
     <View style={{ marginBottom: space.lg }} accessibilityRole="radiogroup" accessibilityLabel={label}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <View style={styles.chipWrap}>
-        {horses.map((h) => {
-          const on = h.id === value;
-          return (
-            <Pressable
-              key={h.id}
-              onPress={() => onChange(h.id)}
-              accessibilityRole="radio"
-              aria-checked={on}
-              accessibilityLabel={h.name}
-              style={({ pressed, hovered }: Press) => [
-                styles.chip,
-                eased,
-                { minHeight: 44, paddingLeft: 6, paddingRight: 16, gap: 9 },
-                hovered && !on && { borderColor: colors.taupe },
-                on && { backgroundColor: colors.moss, borderColor: colors.forest },
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <HorseAvatar name={h.name} colour={h.colour} photo={h.photo} size={32} />
-              <Text style={{ fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 14.5, color: colors.ink }}>
-                {h.name}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {horses.map((h) => (
+          <HorseChip key={h.id} horse={h} on={h.id === value} onPress={() => onChange(h.id)} />
+        ))}
       </View>
     </View>
   );
@@ -407,7 +420,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       title: `${horseName(r.horseId) ?? 'Horse'} · ${withQty(service?.name ?? 'Extra service', r.quantity)}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
-        opts.ownerId ? undefined : `From ${ownerName(r.ownerId) ?? 'owner'}`,
+        opts.ownerId ? undefined : `${r.loggedBy ? 'For' : 'From'} ${ownerName(r.ownerId) ?? 'owner'}`,
         r.status === 'Cancelled' && r.reason ? r.reason : undefined,
         r.notes,
         opts.ownerId ? undefined : r.yardNote && `Note: ${r.yardNote}`,

@@ -52,7 +52,7 @@ To run only some of them:
 | `front-door.js`     | looking round, signing up, logging in, joining a yard, and having more than one         |
 | `money.js`          | invoices, payments, automatic invoices, and what's owed                                 |
 | `horses.js`         | a horse's page, records, photos, vet care, and moving stable                            |
-| `diary.js`          | requests, visits, events, the arenas, notices and what needs attention                  |
+| `diary.js`          | requests, extras, visits, events, the arenas, notices and what needs attention          |
 | `lessons.js`        | the yard offering lessons, and owners booking them                                      |
 | `people.js`         | each person's own settings, notifications and data, and messages to several people      |
 | `settings.js`       | the yard's settings, one section at a time                                              |
@@ -62,6 +62,7 @@ To run only some of them:
 | `opening.js`        | the app opening with no signal at all, and picking up new versions                      |
 | `short-messages.js` | the messages that pop up at the bottom don't cover a button                             |
 | `contact.js`        | the Help & support form                                                                 |
+| `unsent.js`         | the Unsent Invoice, the page for sharing at /unsent/, which isn't part of the app       |
 
 **The iPhone and Android apps** (`phone/`), drawn as each would draw them, but in memory rather than on a phone ([Jest](https://jestjs.io)). Every test runs twice, as iPhone and as Android.
 

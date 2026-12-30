@@ -1,6 +1,6 @@
 // The yard's day: requests, visits, events, the arenas, notices and what needs attention, with everyone told about it who
 // should be, and nobody told twice.
-const { test, ok, same, day, label } = require('../support/helpers');
+const { test, ok, same, day, label, NO_LESSONS } = require('../support/helpers');
 
 const OWNERS = ['u_olivia', 'u_james', 'u_sophie'];
 /** How many times someone's been told something with these words in it. */
@@ -160,6 +160,151 @@ test(
     await see('Done', { exact: true });
   },
 );
+
+/** The extras the yard has put down itself, as [horse, how many, where it's got to]. */
+const logged = (yard) =>
+  yard.serviceRequests
+    .filter((r) => r.loggedBy)
+    .map((r) => [r.horseId, r.quantity ?? 1, r.status])
+    .sort();
+
+test('asked over a stable door: logged for two horses at once, both told, undone, then on their next invoices', async ({
+  go,
+  tap,
+  see,
+  gone,
+  db,
+  as,
+  page,
+}) => {
+  const log = async () => {
+    await go('/yard');
+    await tap('Log an extra');
+    await see('Choose a horse');
+    for (const horse of ['Bramble', 'Monty']) await page.getByRole('checkbox', { name: horse, exact: true }).click();
+    await see('Choose what it had');
+    await page.getByRole('checkbox', { name: /^Rug change/ }).click();
+    await tap('One more: Rug change');
+    await see('£8.00');
+    await tap('Log it');
+    await see('Logged. It’s on their next invoices');
+  };
+  const both = [
+    ['h_bramble', 2, 'Done'],
+    ['h_monty', 2, 'Done'],
+  ];
+  const heard = (yard) =>
+    ['u_olivia', 'u_james', 'u_sophie'].map((who) => told(yard, who, /: extra added \| .*£4\.00 on your next/));
+
+  await log();
+  let yard = await db();
+  same(logged(yard), both, 'one each');
+  same(heard(yard), [1, 1, 0], 'both owners told, and nobody else');
+  await tap('Undo');
+  yard = await db();
+  same([logged(yard), heard(yard)], [[], [0, 0, 0]], 'undone, and nobody told');
+
+  await log();
+  await go('/invoice/new?ownerId=u_james');
+  await see('2 × Rug change');
+  await as('u_james', '/notifications');
+  await tap(/Monty: extra added/, { role: 'link' });
+  await see(/Harriet added this for you/);
+  await see('£4.00');
+  await gone('Accepted');
+});
+
+test(
+  'staff log something still to do from a horse’s page, without seeing prices, then tick it off',
+  { tag: '@staff' },
+  async ({ go, tap, see, gone, fill, db, as, page }) => {
+    await go('/horse/h_pip');
+    await tap('Log an extra');
+    await gone('Monty');
+    await gone('£');
+    const pip = page.getByRole('checkbox', { name: 'Pip', exact: true });
+    await pip.click();
+    await see('Monty'); // not that one, then: here's everybody
+    await pip.click();
+    await page.getByRole('checkbox', { name: 'Extra hay net', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'It’s already done' }).click();
+    await fill('Note for the owner', 'Asked at the gate');
+    await tap('Add to the list');
+    await see('On your list for today');
+    same(logged(await db()), [['h_pip', 1, 'Confirmed']], 'to do');
+    await go('/requests');
+    await see(/For Olivia Bennett · added by Tom/);
+    await see('“Asked at the gate”');
+    const { id } = (await db()).serviceRequests.find((r) => r.loggedBy);
+    await go('/request?id=' + id);
+    await tap('Done', { exact: true });
+    same(logged(await db()), [['h_pip', 1, 'Done']], 'done');
+    await as('u_olivia', '/owner/account');
+    await see('Extra hay net');
+  },
+);
+
+test('somebody added by hand, who’ll never open the app: logged, billed, and taken off when it’s a mistake', async ({
+  prep,
+  go,
+  tap,
+  answer,
+  see,
+  db,
+  page,
+}) => {
+  await prep((yard) => {
+    yard.users.push({ id: 'u_amy', role: 'owner', name: 'Amy Green' });
+    yard.horses.push({
+      ...byId(yard.horses, 'h_duchess'),
+      id: 'h_nettle',
+      name: 'Nettle',
+      ownerId: 'u_amy',
+      stableId: undefined,
+    });
+  });
+  await go('/requests?date=' + day(-1));
+  await tap('Log an extra');
+  await page.getByRole('checkbox', { name: 'Nettle', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Exercise/ }).click();
+  await see('1 extra · Yesterday · on the next invoice');
+  await tap('Log it');
+  await see('Logged. It’s on Amy’s next invoice');
+  const [{ id, date }] = (await db()).serviceRequests.filter((r) => r.loggedBy);
+  same(date, day(-1), 'on the day it was done');
+  await go('/invoice/new?ownerId=u_amy');
+  await see('Exercise / lunge');
+  await go('/request?id=' + id);
+  await see('Added by');
+  await tap('Take off');
+  await answer('Take it off');
+  await see('Taken off');
+  const yard = await db();
+  same(logged(yard), [], 'gone');
+  same(told(yard, 'u_amy', /extra taken off \| .*won’t be charged/), 1, 'told, for if they ever join');
+});
+
+test('asked for in the app as well: it says it’s already down, so nobody pays twice', async ({ go, see, gone, page }) => {
+  await go('/log-extra?horse=h_bramble&date=' + day(1));
+  const feed = page.getByRole('checkbox', { name: /^Bag of hard feed/ });
+  await feed.click();
+  await see('Already down for tomorrow: Bag of hard feed for Bramble.');
+  await feed.click();
+  await page.getByRole('checkbox', { name: /^Rug change/ }).click();
+  await see('1 extra · on the list for tomorrow');
+  await gone(/Already down/);
+});
+
+test('logged by staff who’ve since left: it says the yard added it', async ({ prep, go, see, as }) => {
+  await prep((yard) => {
+    const one = { ...yard.serviceRequests[0], id: 'sr_left', date: day(0), notes: undefined, invoiced: false };
+    yard.serviceRequests.push({ ...one, status: 'Confirmed', loggedBy: 'u_left' });
+  });
+  await go('/requests');
+  await see(/For Olivia Bennett.* · added by the yard/);
+  await as('u_olivia', '/request?id=sr_left');
+  await see('The yard added this for you. If it doesn’t look right, message the yard.');
+});
 
 /* ---------- Visits ---------- */
 
@@ -399,10 +544,10 @@ test('add something on the day you’re looking at', async ({ api, go, tap, see,
 test('block several hours, free them, undo', async ({ api, go, tap, see, db, page, as }) => {
   const blocked = async () =>
     (await db()).bookings
-      .filter((b) => b.date === day(3) && b.arena === 'Indoor arena')
+      .filter((b) => b.date === day(NO_LESSONS) && b.arena === 'Indoor arena')
       .map((b) => b.hour)
       .sort((a, b) => a - b);
-  await go('/booking?date=' + day(3));
+  await go('/booking?date=' + day(NO_LESSONS));
   await tap('Indoor arena', { role: 'radio' });
   const free = page.getByRole('button', { name: /Free\. Block this hour/ }).first();
   const hour = Number((await free.getAttribute('aria-label')).slice(0, 2));
@@ -413,9 +558,9 @@ test('block several hours, free them, undo', async ({ api, go, tap, see, db, pag
   await see(/Indoor arena blocked/);
   same(await blocked(), [hour, hour + 1], 'two hours');
   await as('u_olivia', '/owner/diary');
-  await pick(api, 3);
+  await pick(api, NO_LESSONS);
   await see('Unavailable · Hired out · Pony Club');
-  await as('u_yard', '/booking?date=' + day(3));
+  await as('u_yard', '/booking?date=' + day(NO_LESSONS));
   await tap('Indoor arena', { role: 'radio' });
   await tap(new RegExp(`^${String(hour).padStart(2, '0')}:00 to`));
   await see('Pony Club');
@@ -424,6 +569,21 @@ test('block several hours, free them, undo', async ({ api, go, tap, see, db, pag
   same(await blocked(), [], 'freed');
   await tap('Undo');
   same(await blocked(), [hour, hour + 1], 'undone');
+});
+
+test('arena hours saved as “9 to 5” still give hours to book', async ({ prep, go, tap, see, page }) => {
+  await prep((yard) => {
+    Object.assign(yard.yard, { arenaOpenHour: 9, arenaCloseHour: 5 });
+    yard.bookings = [];
+  });
+  await go('/booking?date=' + day(NO_LESSONS));
+  await tap('Outdoor arena', { role: 'radio' });
+  const free = page.getByRole('button', { name: /Free\. Block this hour/ });
+  await see('Free');
+  same(await free.count(), 8, 'hours from 9 to 5');
+  await free.first().click();
+  await tap('Block 09:00 to 10:00');
+  await see(/Outdoor arena blocked/);
 });
 
 /* ---------- Notices ---------- */

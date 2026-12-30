@@ -38,6 +38,28 @@ const yardCalled = async (name, home, page) => {
 
 /* ---------- Looking round ---------- */
 
+test('looking round before the horses are fed: nobody’s written from later on', { tag: '@sample' }, async ({ go, db, page }) => {
+  const [six, nine] = [6, 9].map((hour) => new Date(new Date().setHours(hour, 0, 0, 0)));
+  for (const time of [six, nine]) {
+    await page.clock.install({ time });
+    await go('/yard');
+    await page.evaluate(() => localStorage.clear());
+    await go('/yard');
+    const { threads } = await db();
+    const now = await page.evaluate(() => new Date().toISOString());
+    const later = threads.flatMap((t) => t.messages).filter((m) => m.at > now);
+    same(
+      later.map((m) => m.body),
+      [],
+      `not yet written at ${time.getHours()}`,
+    );
+    ok(
+      threads.some((t) => t.messages.some((m) => m.fromId === t.ownerId && m.at > t.lastReadByYard)),
+      'the yard has one to read',
+    );
+  }
+});
+
 test('look round, swap sides, then get started', { tag: '@nobody' }, async ({ go, tap, see, gone, arrive }) => {
   await go('/');
   await see('The whole yard, in one place');

@@ -45,6 +45,7 @@ const SECTION: Record<string, string> = {
   visit: 'diary',
   'care-request': 'index',
   'service-request': 'index',
+  'log-extra': 'index',
 };
 
 /** The tab a page sits under for this person ('index' is their home tab), or undefined for pages of their own. */

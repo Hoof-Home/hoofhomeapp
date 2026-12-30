@@ -8,6 +8,7 @@ import { Tip } from '@/components/help';
 import { HomeScreenOffer } from '@/components/HomeScreen';
 import { BrandHeader, HorseRow, NoticeTicker, Stat, UpcomingList, agendaFor, greeting } from '@/components/shared';
 import {
+  Button,
   Card,
   Empty,
   Figure,
@@ -126,6 +127,14 @@ export default function YardToday() {
             place: 'side',
             node: (
               <View style={{ marginBottom: 28 }}>
+                {on(db, 'services') && db.horses.length > 0 && (
+                  <Button
+                    icon="plus"
+                    label="Log an extra"
+                    onPress={() => router.push('/log-extra')}
+                    style={{ marginBottom: space.md }}
+                  />
+                )}
                 <Tiles
                   items={[
                     (on(db, 'requests') || on(db, 'services')) && {

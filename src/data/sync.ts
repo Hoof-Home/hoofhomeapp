@@ -1,5 +1,6 @@
 import { DB_VERSION } from './seed';
 import type { AutoInvoice, DB, Yard, YardPlan } from './types';
+import { arenaHours } from './util';
 
 /**
  * Turns a yard (one `DB` object, as the screens use it) into the server's rows and back, and works out which rows
@@ -141,6 +142,7 @@ export function fromRows(yard: YardRow, codes: CodesRow, rows: Row[]): { db: DB;
     version: DB_VERSION,
     yard: {
       ...settings,
+      ...arenaHours(settings),
       id: yard.id,
       code: codes?.code ?? '',
       staffCode: codes?.staff_code,
