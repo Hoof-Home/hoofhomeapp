@@ -295,6 +295,17 @@ test('asked for in the app as well: it says it’s already down, so nobody pays 
   await gone(/Already down/);
 });
 
+test('logged by staff who’ve since left: it says the yard added it', async ({ prep, go, see, as }) => {
+  await prep((yard) => {
+    const one = { ...yard.serviceRequests[0], id: 'sr_left', date: day(0), notes: undefined, invoiced: false };
+    yard.serviceRequests.push({ ...one, status: 'Confirmed', loggedBy: 'u_left' });
+  });
+  await go('/requests');
+  await see(/For Olivia Bennett.* · added by the yard/);
+  await as('u_olivia', '/request?id=sr_left');
+  await see('The yard added this for you. If it doesn’t look right, message the yard.');
+});
+
 /* ---------- Visits ---------- */
 
 test('farrier day: owners are told, add a horse, hear when it moves and when it’s off', async ({

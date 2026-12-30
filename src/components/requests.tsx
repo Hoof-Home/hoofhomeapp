@@ -267,7 +267,7 @@ export function RequestRow({ item, showDay = true, showPrice }: { item: RequestI
                 showDay && relativeDay(item.date),
                 `${item.loggedBy ? 'For' : 'From'} ${item.owner}`,
                 showPrice && !!item.price && money(item.price),
-                item.loggedBy && `added by ${item.loggedBy.split(' ')[0]}`,
+                item.loggedBy && `added by ${item.loggedBy}`,
               ]
                 .filter(Boolean)
                 .join(' · ')}

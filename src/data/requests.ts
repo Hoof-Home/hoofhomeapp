@@ -113,7 +113,7 @@ export type RequestItem = {
   pending: boolean;
   /** An extra service rather than a care request. */
   service?: boolean;
-  /** Who at the yard put it down, if the owner didn't ask for it in the app. */
+  /** The first name of who at the yard put it down, if the owner didn't ask for it in the app. */
   loggedBy?: string;
   /** Why it was cancelled. */
   reason?: string;
@@ -184,7 +184,7 @@ function requestItems(db: DB, keep: (r: { id: string; date: string; status: stri
     notDone: r.status === 'Not done' || r.status === 'Cancelled',
     pending: r.status === 'Requested',
     service: true,
-    loggedBy: r.loggedBy && (db.users.find((u) => u.id === r.loggedBy)?.name ?? 'the yard'),
+    loggedBy: r.loggedBy && (db.users.find((u) => u.id === r.loggedBy)?.name.split(' ')[0] ?? 'the yard'),
     reason: r.reason,
     status:
       r.status === 'Done' || r.status === 'Not done' || r.status === 'Cancelled'
