@@ -70,6 +70,7 @@ function startDatabase(bin) {
     const all = [
       ours('supabase.sql'),
       ours('stripe.sql'),
+      ours('loops.sql'),
       ...files.sort().map((f) => path.join(migrations, f)),
       ours('clock.sql'),
     ];

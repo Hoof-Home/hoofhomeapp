@@ -11,7 +11,7 @@ export type Policy = { title: string; updated: string; intro: PolicyBlock[]; sec
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
-  updated: '29 December 2026',
+  updated: '30 December 2026',
   intro: [
     {
       p: 'At Hoof & Home, we take your privacy seriously.',
@@ -391,6 +391,18 @@ export const PRIVACY: Policy = {
         },
         {
           p: 'Formspree processes messages submitted through our Contact Us form and forwards them to our customer support inbox.',
+        },
+        {
+          h: 'Loops',
+        },
+        {
+          p: 'Loops sends our welcome emails. When you set up or join a yard, we give it your email address, your first name, the name of the yard, whether you are a yard owner, a horse owner or staff, and an ID for your account.',
+        },
+        {
+          p: 'If you register a yard’s interest on our website at hoofandhome.co.uk, we give it your first name, your email address and the name of the yard.',
+        },
+        {
+          p: 'You can unsubscribe from any of these emails. If you delete your account, we ask Loops to delete your details as well.',
         },
         {
           h: 'Microsoft Clarity',
