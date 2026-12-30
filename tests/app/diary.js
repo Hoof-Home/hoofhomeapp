@@ -571,6 +571,21 @@ test('block several hours, free them, undo', async ({ api, go, tap, see, db, pag
   same(await blocked(), [hour, hour + 1], 'undone');
 });
 
+test('arena hours saved as “9 to 5” still give hours to book', async ({ prep, go, tap, see, page }) => {
+  await prep((yard) => {
+    Object.assign(yard.yard, { arenaOpenHour: 9, arenaCloseHour: 5 });
+    yard.bookings = [];
+  });
+  await go('/booking?date=' + day(NO_LESSONS));
+  await tap('Outdoor arena', { role: 'radio' });
+  const free = page.getByRole('button', { name: /Free\. Block this hour/ });
+  await see('Free');
+  same(await free.count(), 8, 'hours from 9 to 5');
+  await free.first().click();
+  await tap('Block 09:00 to 10:00');
+  await see(/Outdoor arena blocked/);
+});
+
 /* ---------- Notices ---------- */
 
 test('notice: post, change, pin, take down, undo', async ({ go, tap, see, db, fill, page, as, gone }) => {
