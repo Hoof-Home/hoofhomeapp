@@ -1,6 +1,6 @@
 // The yard's day: requests, visits, events, the arenas, notices and what needs attention, with everyone told about it who
 // should be, and nobody told twice.
-const { test, ok, same, day, label } = require('../support/helpers');
+const { test, ok, same, day, label, NO_LESSONS } = require('../support/helpers');
 
 const OWNERS = ['u_olivia', 'u_james', 'u_sophie'];
 /** How many times someone's been told something with these words in it. */
@@ -399,10 +399,10 @@ test('add something on the day you’re looking at', async ({ api, go, tap, see,
 test('block several hours, free them, undo', async ({ api, go, tap, see, db, page, as }) => {
   const blocked = async () =>
     (await db()).bookings
-      .filter((b) => b.date === day(3) && b.arena === 'Indoor arena')
+      .filter((b) => b.date === day(NO_LESSONS) && b.arena === 'Indoor arena')
       .map((b) => b.hour)
       .sort((a, b) => a - b);
-  await go('/booking?date=' + day(3));
+  await go('/booking?date=' + day(NO_LESSONS));
   await tap('Indoor arena', { role: 'radio' });
   const free = page.getByRole('button', { name: /Free\. Block this hour/ }).first();
   const hour = Number((await free.getAttribute('aria-label')).slice(0, 2));
@@ -413,9 +413,9 @@ test('block several hours, free them, undo', async ({ api, go, tap, see, db, pag
   await see(/Indoor arena blocked/);
   same(await blocked(), [hour, hour + 1], 'two hours');
   await as('u_olivia', '/owner/diary');
-  await pick(api, 3);
+  await pick(api, NO_LESSONS);
   await see('Unavailable · Hired out · Pony Club');
-  await as('u_yard', '/booking?date=' + day(3));
+  await as('u_yard', '/booking?date=' + day(NO_LESSONS));
   await tap('Indoor arena', { role: 'radio' });
   await tap(new RegExp(`^${String(hour).padStart(2, '0')}:00 to`));
   await see('Pony Club');

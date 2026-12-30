@@ -168,9 +168,11 @@ export function seed(): DB {
   const dayName = (n: number) => parseDate(d(n)).toLocaleDateString('en-GB', { weekday: 'long' });
   const now = inSeason(t);
   const showReminder = `Reminder: ${now.show} show entries close on ${dayName(3)}!`;
+  // Somebody looking round before 9 is ahead of this morning's messages, so then they came yesterday morning instead.
+  const early = new Date().getHours() < 9 ? 1 : 0;
   const ts = (n: number, h: number, m = 0) => {
     const x = new Date();
-    x.setDate(x.getDate() + n);
+    x.setDate(x.getDate() + n - early);
     x.setHours(h, m, 0, 0);
     return x.toISOString();
   };
