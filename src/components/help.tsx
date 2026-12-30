@@ -3,7 +3,6 @@ import React, { useCallback, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { ISSUE_TYPES, TIPS, faqsFor, tipsFor } from '@/data/help';
-import { standing } from '@/data/plan';
 import { sendSupportMessage } from '@/data/support';
 import { useMe, useStore } from '@/data/store';
 import { colors, fonts, space, tabular } from '@/theme';
@@ -111,7 +110,7 @@ export function Faqs() {
   const me = useMe();
   const { db } = useStore();
   const [open, setOpen] = useState<number | undefined>(0);
-  const faqs = faqsFor(me.role, standing(db.yard) === 'always');
+  const faqs = faqsFor(me.role, db);
   return (
     <Card style={{ paddingVertical: 4 }}>
       {faqs.map((f, i) => {

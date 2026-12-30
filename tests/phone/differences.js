@@ -53,7 +53,7 @@ test('an invoice has no printing or copying, which only a browser can do', async
 });
 
 test('nothing about what Hoof & Home costs, or paying it, as the App Store and Google Play don’t allow it', async () => {
-  const price = /£10\b|a month|Hoof & Home payment/;
+  const price = /£(10|25|45)\b|a month|Hoof & Home payment/;
   await signIn('nobody');
   await go('/');
   expect(text()).toMatch(/Ready to start\?/);
@@ -65,17 +65,23 @@ test('nothing about what Hoof & Home costs, or paying it, as the App Store and G
   await signIn('u_yard');
   await go('/yard');
   const yard = await db();
-  yard.yard.plan = { on: true, state: 'late', since: '2027-01-05', next: '2027-02-05' };
+  yard.yard.plan = { on: true, state: 'late', since: '2027-01-05', next: '2027-02-05', price: 25 };
+  // The server says when the price changes, whichever way they use the app.
+  const title = 'Your price goes up to £25 a month';
+  const told = { userId: 'u_yard', kind: 'payment', key: 'price-change:2027-02-05:2500', title, body: 'From 5 February.' };
+  yard.notifications.push({ ...told, id: 'n_price', at: new Date().toISOString(), read: false, delivered: false });
   await AsyncStorage.setItem('hoofandhome:yard:y_willowbrook', JSON.stringify(yard));
   for (const page of ['/yard', '/attention', '/notifications']) {
     await go(page);
     expect(text()).not.toMatch(price);
   }
+  if (controls(/^Mark all as read/).length) await tap(/^Mark all as read/);
+  expect((await db()).notifications.find((n) => n.id === 'n_price')).toMatchObject({ read: false, delivered: false });
   await go('/help');
-  expect(text()).not.toMatch(/£10\b/);
+  expect(text()).not.toMatch(/£(10|25|45)\b/);
   await go('/yard-settings?tab=Subscription');
   expect(text()).toMatch(/Your plan.*Payment failed.*You can’t change this in the app/);
-  expect(text()).not.toMatch(/£10\b/);
+  expect(text()).not.toMatch(/£(10|25|45)\b/);
   expect(controls(/payment|Put it right/i)).toHaveLength(0);
 
   // Nor for a yard that never pays.

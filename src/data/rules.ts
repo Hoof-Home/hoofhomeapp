@@ -2,7 +2,7 @@ import { autoInvoices } from './billing';
 import { gapsText, setupGaps } from './setup';
 import { on } from './features';
 import { daysUntil, remind, vaccineReminders } from './notify';
-import { PRICE, SHOWS_PRICE, standing } from './plan';
+import { SHOWS_PRICE, SIZE_WORDS, dayWords, perMonth, priceOf, standing } from './plan';
 import type { DB, Role } from './types';
 import { addDays, formatDate, invoiceOutstanding, money, today } from './util';
 
@@ -118,9 +118,10 @@ export function setupReminders(d: DB, now = today()): boolean {
 }
 
 /**
- * What the yard pays Hoof & Home: its owner hears once when it's time to set up the payment, and once each time a payment
- * fails, and the bell stops asking when that's done. A yard still being set up, or one that's leaving, is left in peace, and
- * so is one that's free for good.
+ * What the yard pays Hoof & Home: its owner hears once when it's time to set up the payment, once more in the last week that
+ * doing it keeps the price it has, and once each time a payment fails. The bell stops asking when that's done. A yard still
+ * being set up, or one that's leaving, is left in peace, and so is one that's free for good. If its price changes, it's the
+ * server that says so.
  */
 export function planReminders(d: DB, now = today()): boolean {
   if (!SHOWS_PRICE || d.yard.setupDone === false || d.yard.closing) return false;
@@ -129,10 +130,22 @@ export function planReminders(d: DB, now = today()): boolean {
       .filter((u) => u.role === 'yard')
       .map((u) => remind(d, { userId: u.id, kind: 'payment', key: `${key}:${u.id}`, title, body, href: PLAN_PAGE }))
       .some(Boolean);
-  const one = 'one price for your whole yard, however many horses and people';
-  switch (standing(d.yard, now)) {
+  const state = standing(d.yard, now);
+  const { price, keepBy } = priceOf(d, now);
+  const cost = perMonth(price);
+  if (keepBy && d.yard.plan?.on && (state === 'due' || state === 'free') && daysUntil(keepBy, now) < 7)
+    return tell(
+      `price-keep:${keepBy}`,
+      `Keep your price at ${cost}`,
+      `Set up your payment by ${formatDate(keepBy)} and it’s yours for good, however many horses you have. After that it’s ${SIZE_WORDS}.`,
+    );
+  switch (state) {
     case 'due':
-      return tell('price-due', 'Set up your Hoof & Home payment', `It’s ${PRICE} by card: ${one}. It only takes a minute.`);
+      return tell(
+        'price-due',
+        'Set up your Hoof & Home payment',
+        `It’s ${cost} by card, for your whole yard. ${keepBy ? `Do it by ${dayWords(keepBy)} and that’s your price for good.` : 'It only takes a minute.'}`,
+      );
     case 'late':
       return tell(
         `price-late:${d.yard.plan?.next ?? now}`,
@@ -140,7 +153,7 @@ export function planReminders(d: DB, now = today()): boolean {
         'Check your card, or use another one. Tap to put it right.',
       );
     default: {
-      const asking = d.notifications.filter((n) => /^price-(due|late):/.test(n.key) && !n.read);
+      const asking = d.notifications.filter((n) => /^price-(due|keep|late):/.test(n.key) && !n.read);
       for (const n of asking) n.read = n.delivered = true;
       return asking.length > 0;
     }

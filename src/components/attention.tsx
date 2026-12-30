@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { on } from '@/data/features';
 import { overdueVaccinations } from '@/data/notify';
-import { PRICE, SHOWS_PRICE, standing } from '@/data/plan';
+import { SHOWS_PRICE, dayWords, perMonth, priceOf, standing } from '@/data/plan';
 import { answerBooster, answerPaymentClaim, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import type { DB, Invoice, Role } from '@/data/types';
@@ -174,7 +174,7 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
         <Notice
           icon="credit-card"
           tone={plan === 'late' ? 'rose' : 'saddle'}
-          {...PLAN_WORDS[plan]}
+          {...planWords(plan, db)}
           onPress={() => router.push('/yard-settings?tab=Subscription')}
         />
       )}
@@ -182,19 +182,23 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
   );
 }
 
-const PLAN_WORDS = {
-  due: { title: 'Set up your Hoof & Home payment', text: `${PRICE} for your whole yard`, action: 'Set it up' },
-  late: {
-    title: 'Your Hoof & Home payment didn’t go through',
-    text: 'Check your card, or use another one',
-    action: 'Put it right',
-  },
-  ended: {
-    title: 'Your Hoof & Home payments have stopped',
-    text: `Start them again: ${PRICE} for your whole yard`,
-    action: 'Start again',
-  },
-};
+function planWords(plan: 'due' | 'late' | 'ended', db: DB) {
+  if (plan === 'late')
+    return {
+      title: 'Your Hoof & Home payment didn’t go through',
+      text: 'Check your card, or use another one',
+      action: 'Put it right',
+    };
+  const { price, keepBy } = priceOf(db);
+  const cost = `${perMonth(price)} for your whole yard`;
+  return plan === 'due'
+    ? {
+        title: 'Set up your Hoof & Home payment',
+        text: keepBy ? `${cost}, and yours for good if you do it by ${dayWords(keepBy)}` : cost,
+        action: 'Set it up',
+      }
+    : { title: 'Your Hoof & Home payments have stopped', text: `Start them again: ${cost}`, action: 'Start again' };
+}
 
 /** An owner says they've paid. Has it arrived? Also at the top of the invoice itself, where there's nothing to open. */
 export function PaymentToCheck({ inv, onOpen }: { inv: Invoice; onOpen?: () => void }) {

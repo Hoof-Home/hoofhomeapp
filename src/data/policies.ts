@@ -878,7 +878,8 @@ export const TERMS: Policy = {
         {
           ul: [
             'Yards that sign up by the end of Friday 1 January 2027 can use Hoof & Home free, forever.',
-            'Yards that sign up from 2 January 2027 pay £10 a month for the whole yard, however many horses, liveries or staff they have. A yard can stop at any time.',
+            'Yards that sign up from 2 January 2027 and set up their payment by the end of Sunday 31 January 2027 pay £10 a month for the whole yard, however many horses, liveries or staff they have, for as long as they use Hoof & Home.',
+            'Yards that set up their payment from 1 February 2027 pay by how many horses they have in the app: £10 a month for up to 20 horses, £25 for 21 to 40, and £45 for more than 40.',
             'Liveries and staff join free.',
             'A yard owner may choose to pass this cost on to their horse owners. Any such charge should be clearly shown on the relevant invoice, and is between the yard and the horse owner.',
             'If an invoice shows a Hoof & Home set-up fee for a new livery, the same invoice takes it off in full, so there is nothing to pay for it.',
@@ -888,13 +889,16 @@ export const TERMS: Policy = {
           p: 'The monthly payment is taken by card through our payment provider, Stripe. It starts when the yard owner sets it up and is then taken each month until they stop it.',
         },
         {
+          p: 'Where a yard pays by how many horses it has, a change in that number changes the price from a later monthly payment, never part-way through a month. We will tell the yard owner in the app at least 7 days before a payment that has gone up for this reason.',
+        },
+        {
           p: 'A yard owner can stop the monthly payment at any time in Yard settings. It then ends when the month already paid for does, and no further payments are taken. Removing a yard from the Platform stops its payment too.',
         },
         {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',
         },
         {
-          p: 'We reserve the right to introduce new charges or amend existing fees, but we will not charge a yard that signed up by the end of Friday 1 January 2027 for using Hoof & Home. Where changes affect yard owners, we will provide reasonable advance notice.',
+          p: 'We reserve the right to introduce new charges or amend existing fees, but we will not charge a yard that signed up by the end of Friday 1 January 2027 for using Hoof & Home, or charge more than £10 a month to a yard that set up its payment by the end of Sunday 31 January 2027. Where changes affect yard owners, we will provide reasonable advance notice.',
         },
         {
           p: 'Changes to fees will not retrospectively apply to services or transactions already paid for.',

@@ -82,6 +82,29 @@ test('makes a wanted poster of a horse, from a photo', { tag: '@nobody' }, async
   same(file.suggestedFilename(), 'wanted.png', 'the poster’s name');
 });
 
+test('says what the app costs, which changes on 1 February', { tag: '@nobody' }, async ({ date, page }) => {
+  const says = async (day, words) => {
+    await date(day);
+    await page.goto('/unsent');
+    const text = (await page.evaluate(() => document.body.textContent)).replace(/\s+/g, ' ');
+    for (const w of words) ok(text.includes(w), `on ${day} it doesn’t say “${w}”`);
+  };
+  await says('2027-01-31', [
+    'Hoof & Home for a year£120',
+    'on their next invoice by itself. £10 a month for the whole yard, however many horses. Liveries and staff join free.',
+    'It’s free for you, and £10 a month for the whole yard.',
+    'away from the feed room. £10 a month for the whole yard, and horse owners join free.',
+    '£10 a month for the whole yard, and yours for good if your card’s in by 31 January. Between 20 liveries that’s 50p each. Liveries and staff don’t pay us anything.',
+  ]);
+  await says('2027-02-01', [
+    'Hoof & Home for a yearfrom £120',
+    'on their next invoice by itself. From £10 a month for the whole yard. Liveries and staff join free.',
+    'It’s free for you, and from £10 a month for the whole yard.',
+    'away from the feed room. From £10 a month for the whole yard, and horse owners join free.',
+    '£10 a month for up to 20 horses, £25 for 21 to 40, £45 for more than 40. Between 20 liveries, £10 is 50p each. Liveries and staff don’t pay us anything.',
+  ]);
+});
+
 test('gives away the signs to print', { tag: '@nobody' }, async ({ page }) => {
   await page.goto('/unsent');
   const signs = page.getByRole('link', { name: 'Get the signs' });

@@ -13,7 +13,7 @@ import {
 } from './seed';
 import { hashPassword, passwordMatches, passwordProblem } from './auth';
 import { signUpProblem } from './storeTypes';
-import { FOR_GOOD, PRICE_FROM, REFERRAL_FREE_MONTHS, addMonths, earns, oneMoreFree } from './plan';
+import { FOR_GOOD, PRICE_FROM, REFERRAL_FREE_MONTHS, addMonths, earns, newPlan, oneMoreFree, priceOf } from './plan';
 import type { Account, DB, User, Yard } from './types';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { dueForDeletion, endNotices } from './closing';
@@ -144,11 +144,12 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Yards gained an id and a joining code when the app grew to many yards. Older saves held just the sample yard.
     parsed.yard.id ||= 'y_willowbrook';
     parsed.yard.code ||= 'WILLOWBROOK';
-    // Hoof & Home began to charge in 2027. Nobody pays for a sample, so its payments just carry on, a month at a time. Any
-    // other yard that was here before then is free for good.
-    if (!parsed.yard.plan && parsed.yard.id !== 'y_willowbrook')
-      parsed.yard.subscription = { ...parsed.yard.subscription, freeUntil: FOR_GOOD };
-    const plan = (parsed.yard.plan ??= parsed.yard.id === 'y_willowbrook' ? seed().yard.plan! : { on: true });
+    // Hoof & Home began to charge in 2027. Nobody pays for a sample, so its payments just carry on, a month at a time, and
+    // what they come to is what they would for a yard that started today. Any other yard here before then is free for good.
+    const sample = parsed.yard.id === 'y_willowbrook' ? seed().yard.plan! : undefined;
+    if (!parsed.yard.plan && !sample) parsed.yard.subscription = { ...parsed.yard.subscription, freeUntil: FOR_GOOD };
+    const plan = (parsed.yard.plan ??= sample ?? newPlan());
+    if (sample && plan.state) Object.assign(plan, { price: sample.price, kept: sample.kept });
     while (plan.state === 'paying' && plan.next && plan.next < today()) plan.next = addMonths(plan.next, 1);
     // Arena hours were once typed in by hand, and could close before they opened.
     Object.assign(parsed.yard, arenaHours(parsed.yard));
@@ -564,9 +565,11 @@ export function useLocalStore(keep = true): BaseStore {
         yards: w.yards.map((y) => {
           if (y.yard.id !== yardId && y.yard.id !== referredBy) return y;
           const copy = structuredClone(y);
-          if (y.yard.id === yardId)
-            copy.yard.plan = { on: true, state: 'paying', since, next: since > today() ? since : addMonths(since, 1) };
-          else if (since <= today()) thankReferrer(copy, here.yard);
+          if (y.yard.id === yardId) {
+            const { price, kept, keepBy } = priceOf(copy);
+            const next = since > today() ? since : addMonths(since, 1);
+            copy.yard.plan = { on: true, state: 'paying', since, next, price, kept: kept || !!keepBy || undefined };
+          } else if (since <= today()) thankReferrer(copy, here.yard);
           return copy;
         }),
       }));

@@ -5,7 +5,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui';
-import { upcomingVaccineReminders } from '@/data/notify';
+import { toldTo, upcomingVaccineReminders } from '@/data/notify';
 import { rulesDue } from '@/data/rules';
 import { useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
@@ -104,7 +104,7 @@ export function NotificationHost() {
   ]);
 
   // Deliver anything new for the signed-in person.
-  const pending = me ? db.notifications.filter((n) => n.userId === me.id && !n.delivered) : [];
+  const pending = me ? toldTo(db, me.id).filter((n) => !n.delivered) : [];
   const pendingKey = pending.map((n) => n.id).join(',');
   useEffect(() => {
     if (!upToDate || !pending.length) return;

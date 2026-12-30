@@ -4,18 +4,20 @@ import React, { useEffect, useState } from 'react';
 import { SHARE_LINE, shareEach, sharers } from '@/data/billing';
 import { on } from '@/data/features';
 import {
-  MONTHLY_PRICE,
-  PRICE,
   PRICE_FROM_WORDS,
   REFERRAL_FREE_MONTHS,
   SHOWS_PRICE,
+  SIZE_WORDS,
   type Standing,
+  dayWords,
   paysFor,
+  perMonth,
+  priceOf,
   standing,
 } from '@/data/plan';
 import { shareText } from '@/data/share';
 import { useStore } from '@/data/store';
-import type { Yard } from '@/data/types';
+import type { DB } from '@/data/types';
 import { formatDate, money, plural, today } from '@/data/util';
 import { colors, space } from '@/theme';
 
@@ -54,8 +56,13 @@ const PILLS: Record<Standing, { label: string; tone: 'moss' | 'saddle' | 'oat' |
 type Words = { text: string; button?: string; does?: 'pay' | 'manage'; hint?: string; quiet?: boolean };
 
 /** What the page says about the yard's payments, and the button that goes with it. */
-function wordsFor(yard: Yard): Words {
+function wordsFor(db: DB): Words {
+  const { yard } = db;
   const next = yard.plan?.next ?? '';
+  const p = priceOf(db);
+  const changes = p.bySize
+    ? 'If your number of horses changes, so does your next payment. You’ll hear at least a week before it goes up.'
+    : undefined;
   switch (standing(yard)) {
     case 'always':
       return {
@@ -65,20 +72,32 @@ function wordsFor(yard: Yard): Words {
       return {
         text: `You’ve earned free months, so there’s nothing to pay until ${day(yard.subscription?.freeUntil ?? '')}.`,
         ...(yard.plan?.on
-          ? { button: 'Set up payment', does: 'pay', hint: 'If you do it now, nothing is taken before then.', quiet: true }
+          ? {
+              button: 'Set up payment',
+              does: 'pay',
+              hint: p.keepBy
+                ? `Do it by ${dayWords(p.keepBy)} and ${perMonth(p.price)} is your price for good. Nothing is taken before you’ve used your free months.`
+                : 'If you do it now, nothing is taken before then.',
+              quiet: true,
+            }
           : null),
       };
     case 'due':
       return {
-        text: `Pay by card: ${money(MONTHLY_PRICE)} today, then the same each month. You can stop at any time.`,
+        text: `Pay by card: ${money(p.price)} today, then the same each month. ${p.keepBy ? `Do it by ${dayWords(p.keepBy)} and that’s your price for good. ` : ''}You can stop at any time.`,
         button: 'Set up payment',
         does: 'pay',
+        hint: changes,
       };
     case 'waiting':
       return { text: 'Payments aren’t open yet, so there’s nothing to do. You’ll be told when they are.' };
     case 'paying':
       return {
-        text: `${yard.plan?.since ? 'Your next payment is' : 'This month is free. The next one starts'} on ${day(next)}.`,
+        text:
+          `${yard.plan?.since ? 'Your next payment is' : 'This month is free. The next one starts'} on ${day(next)}.` +
+          (p.next === undefined
+            ? ''
+            : ` It ${p.next > p.price ? 'goes up' : 'goes down'} to ${perMonth(p.next)} then${p.bySize ? `, as you have ${plural(db.horses.length, 'horse')} in the app` : ''}.`),
         button: 'Manage payment',
         does: 'manage',
         hint: 'Change your card, see your receipts, or stop.',
@@ -102,6 +121,7 @@ function wordsFor(yard: Yard): Words {
         text: `Your payments stopped${next ? ` on ${day(next)}` : ''}. You can start again whenever you like.`,
         button: 'Start again',
         does: 'pay',
+        hint: changes,
       };
   }
 }
@@ -114,6 +134,7 @@ function Plan({ justPaid }: { justPaid: boolean }) {
   const now = standing(db.yard);
   const always = now === 'always';
   const settled = now === 'paying' || now === 'ending';
+  const price = priceOf(db);
 
   // Something may have changed at Stripe since this was last open.
   useEffect(() => {
@@ -159,7 +180,7 @@ function Plan({ justPaid }: { justPaid: boolean }) {
   const words: Words = checking
     ? { text: 'Checking your payment…' }
     : SHOWS_PRICE
-      ? wordsFor(db.yard)
+      ? wordsFor(db)
       : {
           text: always
             ? 'There’s nothing to pay.'
@@ -179,11 +200,15 @@ function Plan({ justPaid }: { justPaid: boolean }) {
       )}
       <Card style={{ marginBottom: 28 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Figure size={26}>{SHOWS_PRICE && !always ? PRICE : 'Your plan'}</Figure>
+          <Figure size={26}>{SHOWS_PRICE && !always ? perMonth(price.price) : 'Your plan'}</Figure>
           {!checking && <Pill {...PILLS[now === 'paying' && !db.yard.plan?.since ? 'free' : now]} />}
         </Row>
         {SHOWS_PRICE && !always && (
-          <Small style={{ marginTop: 2 }}>One price for your whole yard, however many horses and people.</Small>
+          <Small style={{ marginTop: 2 }}>
+            {price.bySize
+              ? `${SIZE_WORDS}. You have ${db.horses.length || 'none'} in the app.`
+              : `One price for your whole yard, however many horses and people${price.kept ? ', for as long as you’re with us' : ''}.`}
+          </Small>
         )}
         <Body style={{ marginTop: space.md }}>{words.text}</Body>
         {!!problem && <Small style={{ marginTop: space.md, color: colors.rose }}>{problem}</Small>}
@@ -209,7 +234,8 @@ function PassItOn() {
   const { db, mutate } = useStore();
   if (!on(db, 'billing') || standing(db.yard) === 'always') return null; // there's nothing to share
   const owners = sharers(db).length;
-  const started = paysFor(db.yard, today().slice(0, 7));
+  const month = today().slice(0, 7);
+  const started = paysFor(db.yard, month);
   return (
     <Section title="Pass it on">
       <Card style={{ paddingBottom: 4 }}>
@@ -217,7 +243,7 @@ function PassItOn() {
           label="Share it between your horse owners"
           hint={
             owners
-              ? `${money(shareEach(db))} each a month, for the ${plural(owners, 'owner')} with horses here`
+              ? `${money(shareEach(db, month))} each a month, for the ${plural(owners, 'owner')} with horses here`
               : 'An equal share each a month, once you have horse owners here'
           }
           value={!!db.yard.shareFee}

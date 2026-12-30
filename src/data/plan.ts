@@ -1,19 +1,23 @@
 import { Platform } from 'react-native';
 
-import type { Yard } from './types';
-import { MONTHS_LONG, today } from './util';
+import type { Yard, YardPlan } from './types';
+import { MONTHS_LONG, addDays, today } from './util';
 
 /**
- * What Hoof & Home costs: one price a month for the whole yard, which the yard pays. Staff and horse owners never pay
+ * What Hoof & Home costs: a price a month for the whole yard, which the yard pays. Staff and horse owners never pay
  * Hoof & Home anything, though a yard can share its payment between its horse owners on their invoices (see billing.ts).
- * Yards that signed up before the price began never pay either: they stay free for good.
+ *
+ * - Yards that signed up before PRICE_FROM never pay either: they stay free for good.
+ * - Those that have their card in before SIZES_FROM pay MONTHLY_PRICE for good, however many horses they come to have.
+ * - The rest pay by how many horses they have: see SIZES.
  *
  * Change the numbers here and they change everywhere in the app. It's the server that takes the money, so it has its own
- * copy of them, in the small functions at the top of supabase/migrations/20270101000000_yard_plans.sql: a new price needs
- * a new migration that changes those too. `npm test` says if the two don't match.
+ * copy of them, in the small functions at the top of 20270101000000_yard_plans.sql and 20270201000000_prices_by_size.sql, in
+ * supabase/migrations: a new price needs a new migration that changes those too. So does public/unsent/index.html, a page for
+ * sharing that isn't part of the app. `npm test` says if they don't match.
  */
 
-/** What a yard pays each month (£). */
+/** What a yard pays each month (£) if its card is in before SIZES_FROM. */
 export const MONTHLY_PRICE = 10;
 
 /**
@@ -21,6 +25,16 @@ export const MONTHLY_PRICE = 10;
  * so many words (policies.ts).
  */
 export const PRICE_FROM = '2027-01-02';
+
+/** The first day (YYYY-MM-DD) that a yard setting up its payment pays by how many horses it has. */
+export const SIZES_FROM = '2027-02-01';
+
+/** What that is each month (£), for up to this many horses. The last is for any more than that. */
+export const SIZES = [
+  { upTo: 20, price: 10 },
+  { upTo: 40, price: 25 },
+  { upTo: Infinity, price: 45 },
+];
 
 /** When the free months end for a yard that's free for good: the last day there is. */
 export const FOR_GOOD = '9999-12-31';
@@ -34,25 +48,45 @@ export const REFERRAL_FREE_MONTHS = 3;
  */
 export const SHOWS_PRICE = Platform.OS === 'web';
 
+const pounds = (price: number) => `£${Number.isInteger(price) ? price : price.toFixed(2)}`;
+
 /** "£10 a month". */
-export const PRICE = `£${Number.isInteger(MONTHLY_PRICE) ? MONTHLY_PRICE : MONTHLY_PRICE.toFixed(2)} a month`;
+export const perMonth = (price: number) => `${pounds(price)} a month`;
+export const PRICE = perMonth(MONTHLY_PRICE);
 
 /** "2 January", which is never split over two lines. */
-export const PRICE_FROM_WORDS = `${Number(PRICE_FROM.slice(8))}\u00a0${MONTHS_LONG[Number(PRICE_FROM.slice(5, 7)) - 1]}`;
+export const dayWords = (iso: string) => `${Number(iso.slice(8))}\u00a0${MONTHS_LONG[Number(iso.slice(5, 7)) - 1]}`;
+export const PRICE_FROM_WORDS = dayWords(PRICE_FROM);
+
+/** The last day (YYYY-MM-DD) to have a card in and pay MONTHLY_PRICE for good. */
+const KEEP_BY = addDays(SIZES_FROM, -1);
+
+/** "£10 for up to 20 horses, £25 for 21 to 40, £45 for more than 40". */
+export const SIZE_WORDS = SIZES.map(({ upTo, price }, i) => {
+  const below = i ? SIZES[i - 1].upTo : 0;
+  return `${pounds(price)} for ${!i ? `up to ${upTo} horses` : upTo < Infinity ? `${below + 1} to ${upTo}` : `more than ${below}`}`;
+}).join(', ');
 
 /** What it costs, in a few words, for the welcome page. Follows the numbers above. */
 export function priceWords(now = today()): { title: string; text: string } {
-  const text = 'One price for your whole yard, however many horses. Staff and horse owners join free.';
-  return now < PRICE_FROM
-    ? { title: `${PRICE} from\u00a0${PRICE_FROM_WORDS}`, text: `Sign your yard up before then and it’s free for good. ${text}` }
-    : { title: PRICE, text };
+  const people = 'Staff and horse owners join free.';
+  const one = 'One price for your whole yard, however many horses';
+  if (now < PRICE_FROM)
+    return {
+      title: `${PRICE} from\u00a0${PRICE_FROM_WORDS}`,
+      text: `Sign your yard up before then and it’s free for good. ${one}. ${people}`,
+    };
+  return now < SIZES_FROM
+    ? { title: PRICE, text: `${one}, and yours for good if your card’s in by ${dayWords(KEEP_BY)}. ${people}` }
+    : { title: `From ${perMonth(SIZES[0].price)}`, text: `${SIZE_WORDS}. ${people}` };
 }
 
 /** The same for someone about to set up a yard, by the button. */
 export function signUpWords(now = today()): string {
-  return now < PRICE_FROM
-    ? `Free for good if you sign up before ${PRICE_FROM_WORDS}. From then it’s ${PRICE} for new yards.`
-    : `${PRICE} for your whole yard. You don’t need a card to sign up.`;
+  if (now < PRICE_FROM) return `Free for good if you sign up before ${PRICE_FROM_WORDS}. From then it’s ${PRICE} for new yards.`;
+  return now < SIZES_FROM
+    ? `${PRICE} for your whole yard, and yours for good if your card’s in by ${dayWords(KEEP_BY)}. You don’t need one to sign up.`
+    : `Each month it’s ${SIZE_WORDS}. You don’t need a card to sign up.`;
 }
 
 /**
@@ -82,6 +116,48 @@ export function standing(yard: Pick<Yard, 'plan' | 'subscription' | 'signedUp'>,
   }
   return on ? (state ?? 'due') : 'waiting';
 }
+
+/** What a yard pays each month, and why it's that. */
+export type YardPrice = {
+  /** Each month (£): what it pays now, or would if it set its payment up today. */
+  price: number;
+  /** It goes by how many horses it has. If not, it's one price however many that is. */
+  bySize?: boolean;
+  /** It's one price for good, as its card was in soon enough. */
+  kept?: boolean;
+  /** The last day (YYYY-MM-DD) that it can put its card in and have that. */
+  keepBy?: string;
+  /** What it changes to (£) with its next payment. */
+  next?: number;
+};
+
+type Sized = { yard: Pick<Yard, 'plan'>; horses: { length: number } };
+
+export function priceOf({ yard, horses }: Sized, now = today()): YardPrice {
+  const { state, price, was, kept, keepBy = '' } = yard.plan ?? {};
+  // The server only says once it has been given the file that makes the price go by size, and until then it charges this.
+  if (price === undefined) return { price: MONTHLY_PRICE };
+  // Once it has started, that's what Stripe takes, whatever it would be now.
+  if (state && state !== 'ended') {
+    const last = was?.[was.length - 1];
+    const coming = last && last.until > now ? { price: last.price, next: price } : { price };
+    return { ...coming, kept, bySize: !kept && SIZES.some((s) => s.price === price) };
+  }
+  if (kept) return { price: MONTHLY_PRICE, kept };
+  if (keepBy >= now) return { price: MONTHLY_PRICE, keepBy };
+  return { price: SIZES.find((s) => horses.length <= s.upTo)!.price, bySize: true };
+}
+
+/** What a yard that pays does so in this month (YYYY-MM), in £. */
+export const priceIn = ({ plan }: Yard, month: string): number =>
+  plan?.was?.find((w) => month < w.until.slice(0, 7))?.price ?? plan?.price ?? MONTHLY_PRICE;
+
+/** How a new yard's payments stand, for the sample, which has no server to say. */
+export const newPlan = (now = today()): YardPlan => ({
+  on: true,
+  price: MONTHLY_PRICE,
+  keepBy: now < SIZES_FROM ? KEEP_BY : undefined,
+});
 
 /** Whether a yard pays for this month (YYYY-MM), so may share it. Not in a free month, nor while a payment is late. */
 export function paysFor(yard: Yard, month: string): boolean {

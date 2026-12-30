@@ -1,4 +1,5 @@
 import { on } from './features';
+import { SHOWS_PRICE } from './plan';
 import type { AppNotification, CareRequest, DB, Horse, Invoice, ServiceRequest, Vaccination, Visit, YardVisit } from './types';
 import { addDays, careLabel, fixedId, formatDate, money, parseDate, today, uid, withQty } from './util';
 
@@ -23,6 +24,13 @@ function add(d: DB, n: New, id = uid('n')): boolean {
  * yard's computer, the owner's phone), so they all give it the same id.
  */
 export const remind = (d: DB, n: New): boolean => add(d, n, fixedId('n', n.key));
+
+/**
+ * What this person has been told. Apps from the App Store and Google Play leave out what the yard pays us, which it may have
+ * been told about on the website (see plan.ts).
+ */
+export const toldTo = (db: DB, userId: string): AppNotification[] =>
+  db.notifications.filter((n) => n.userId === userId && (SHOWS_PRICE || !n.key.startsWith('price-')));
 
 /* ---------- New lesson times ---------- */
 

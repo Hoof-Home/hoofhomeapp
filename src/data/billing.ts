@@ -1,6 +1,6 @@
 import { on } from './features';
 import { postTo } from './messages';
-import { MONTHLY_PRICE, paysFor } from './plan';
+import { paysFor, priceIn } from './plan';
 import type { DB, Horse, Invoice, InvoiceLine, Lesson, LineSource, ServiceRequest, User } from './types';
 import { addDays, formatDate, invoiceTotal, lessonCost, lessonLabel, money, today, uid } from './util';
 
@@ -122,9 +122,9 @@ export function lessonLine(db: DB, l: Lesson): InvoiceLine {
 export const sharers = (db: DB): User[] =>
   db.users.filter((u) => u.role === 'owner' && db.horses.some((h) => h.ownerId === u.id));
 
-/** What each of them pays (£). It's rounded down, so together they never pay more than the yard does. */
-export function shareEach(db: DB): number {
-  return Math.floor((MONTHLY_PRICE * 100) / Math.max(1, sharers(db).length)) / 100;
+/** What each of them pays for a month (£). It's rounded down, so together they never pay more than the yard does. */
+export function shareEach(db: DB, month: string): number {
+  return Math.floor((priceIn(db.yard, month) * 100) / Math.max(1, sharers(db).length)) / 100;
 }
 
 /** What it says on their invoice, before the month. */
@@ -138,7 +138,7 @@ export const SHARE_LINE = 'Hoof & Home app';
 export function feeShares(db: DB, month: string): (u: User) => InvoiceLine[] {
   if (!db.yard.shareFee || !paysFor(db.yard, month)) return () => [];
   const had = new Set<string>();
-  let left = Math.round(MONTHLY_PRICE * 100);
+  let left = Math.round(priceIn(db.yard, month) * 100);
   for (const inv of db.invoices)
     for (const l of inv.lines)
       if (l.from?.feeShare === month) {
@@ -146,7 +146,7 @@ export function feeShares(db: DB, month: string): (u: User) => InvoiceLine[] {
         left -= Math.round(l.qty * l.unitPrice * 100);
       }
   const owners = new Set(sharers(db).map((u) => u.id));
-  const each = Math.round(shareEach(db) * 100);
+  const each = Math.round(shareEach(db, month) * 100);
   return (u) => {
     const share = Math.min(each, left);
     if (share <= 0 || had.has(u.id) || !owners.has(u.id)) return [];

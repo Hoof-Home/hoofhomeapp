@@ -1,7 +1,18 @@
 import { Platform } from 'react-native';
 
-import { PRICE, PRICE_FROM_WORDS, REFERRAL_FREE_MONTHS, SHOWS_PRICE } from './plan';
-import type { Role } from './types';
+import {
+  PRICE,
+  PRICE_FROM_WORDS,
+  REFERRAL_FREE_MONTHS,
+  SHOWS_PRICE,
+  SIZE_WORDS,
+  type YardPrice,
+  dayWords,
+  perMonth,
+  priceOf,
+  standing,
+} from './plan';
+import type { DB, Role } from './types';
 
 /**
  * Help content for everyone: the support address, the kinds of problem people can pick, the FAQs and the
@@ -23,9 +34,10 @@ export const ISSUE_TYPES = [
   'Something else',
 ];
 
-export type Faq = {
+type Faq = {
   q: string;
-  a: string;
+  /** Or how to write it, for an answer that depends on what the yard pays. */
+  a: string | ((price: YardPrice) => string);
   for?: Role[];
   /** Only makes sense in a browser. */
   web?: boolean;
@@ -85,19 +97,27 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: `Nothing, for your yard. It was here before ${PRICE_FROM_WORDS} 2027, so it’s free for good, for you, your staff and your horse owners. Yards that sign up from then pay ${PRICE}.`,
+    a: `Nothing, for your yard. It was here before ${PRICE_FROM_WORDS} 2027, so it’s free for good, for you, your staff and your horse owners. Yards that sign up from then pay from ${PRICE}.`,
     for: ['yard'],
     price: 'always',
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: `${PRICE} for your whole yard, however many horses and people. Staff and horse owners don’t pay us anything. Set it up in Yard settings → Subscription, with a card. The same place is where you change your card, see your receipts or stop.`,
+    a: ({ price, bySize, kept, keepBy }) =>
+      [
+        bySize
+          ? `It goes by how many horses you have in the app. Each month it’s ${SIZE_WORDS}. If your number changes, so does your next payment, and you’ll hear at least a week before it goes up.`
+          : `${perMonth(price)} for your whole yard, however many horses and people${kept ? ', for as long as you’re with us' : ''}.`,
+        'Staff and horse owners don’t pay us anything.',
+        `Set it up in Yard settings → Subscription, with a card${keepBy ? `. Do that by ${dayWords(keepBy)}, and it’s your price for good` : ''}.`,
+        'The same place is where you change your card, see your receipts or stop.',
+      ].join(' '),
     for: ['yard'],
     price: 'pays',
   },
   {
     q: 'Can I pass the cost on to my horse owners?',
-    a: `Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. It never comes to more than ${PRICE} in all, and you can take it off any invoice.`,
+    a: `Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. Together they never pay more than you do, and you can take it off any invoice.`,
     for: ['yard'],
     price: 'pays',
   },
@@ -221,14 +241,16 @@ export const OWNER_FAQS: Faq[] = [
   },
 ];
 
-/** The FAQs for one kind of user, at a yard that pays us or one that's free for good. */
-export const faqsFor = (role: Role, always: boolean): Faq[] =>
-  (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter(
-    (f) =>
-      (!f.for || f.for.includes(role)) &&
-      (!f.web || Platform.OS === 'web') &&
-      (!f.price || (SHOWS_PRICE && f.price === (always ? 'always' : 'pays'))),
-  );
+/** The FAQs for one kind of user, at this yard. */
+export function faqsFor(role: Role, db: DB): { q: string; a: string }[] {
+  const price = standing(db.yard) === 'always' ? 'always' : 'pays';
+  return (role === 'owner' ? OWNER_FAQS : YARD_FAQS)
+    .filter(
+      (f) =>
+        (!f.for || f.for.includes(role)) && (!f.web || Platform.OS === 'web') && (!f.price || (SHOWS_PRICE && f.price === price)),
+    )
+    .map(({ q, a }) => ({ q, a: typeof a === 'string' ? a : a(priceOf(db)) }));
+}
 
 export type Tip = { title: string; body: string };
 

@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { notificationIcon } from '@/components/NotificationHost';
 import { Card, Empty, IconBadge, LinkText, ListItem, Screen, Section, Small } from '@/components/ui';
 import { on } from '@/data/features';
+import { toldTo } from '@/data/notify';
 import { useMe, useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
 import { shortWhen } from '@/data/util';
@@ -15,9 +16,9 @@ export default function NotificationsScreen() {
   const { db, mutate } = useStore();
   const me = useMe();
   // What was new when the page opened stays under New, so a row doesn't jump away as it's tapped.
-  const [fresh] = useState(() => new Set(db.notifications.filter((n) => n.userId === me.id && !n.read).map((n) => n.id)));
+  const [fresh] = useState(() => new Set(toldTo(db, me.id).flatMap((n) => (n.read ? [] : n.id))));
   const [cleared, setCleared] = useState(false);
-  const mine = db.notifications.filter((n) => n.userId === me.id).sort((a, b) => (a.at < b.at ? 1 : -1));
+  const mine = toldTo(db, me.id).sort((a, b) => (a.at < b.at ? 1 : -1));
   const isNew = (n: AppNotification) => !n.read || (!cleared && fresh.has(n.id));
   const news = mine.filter(isNew);
   const earlier = mine.filter((n) => !isNew(n));
@@ -31,7 +32,7 @@ export default function NotificationsScreen() {
   };
   const readAll = () => {
     mutate((d) => {
-      for (const n of d.notifications) if (n.userId === me.id) n.read = true;
+      for (const n of toldTo(d, me.id)) n.read = true;
     });
     setCleared(true);
   };

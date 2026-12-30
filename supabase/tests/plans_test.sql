@@ -1,5 +1,5 @@
--- Checks what yards pay Hoof & Home (20270101000000_yard_plans.sql): that a yard is asked for the right money, once, and that
--- it stops when it should.
+-- Checks what yards pay Hoof & Home (20270101000000_yard_plans.sql and 20270201000000_prices_by_size.sql): that a yard is asked
+-- for the right money, once, and that it stops when it should.
 -- Only `npm test -- rules` can run this one, as it has a stand-in for Stripe (tests/support/stripe.sql). It must never be run
 -- on a real project, where Stripe would be the real one, so it stops if the stand-in isn't there.
 -- Everything is rolled back at the end.
@@ -48,10 +48,10 @@ $$;
 create function tests.day(p text) returns void language sql as $$ select set_config('tests.today', p, true) $$;
 create function tests.key(p text) returns void language sql as $$ select set_config('tests.stripe_key', p, true) $$;
 
--- What a yard owner would do and see, whoever is asking.
+-- What a yard owner would do and see, whoever is asking. What it pays comes separately from how it's going.
 create function tests.owner(p_yard text) returns uuid language sql security definer as $$
   select user_id from public.memberships where yard_id = p_yard and role = 'yard' $$;
-create function tests.plan(p_yard text, p_fresh boolean default true) returns jsonb language plpgsql as $$
+create function tests.look(p_yard text, p_fresh boolean) returns jsonb language plpgsql as $$
 declare
   a jsonb;
 begin
@@ -61,6 +61,10 @@ begin
   return a;
 end;
 $$;
+create function tests.plan(p_yard text, p_fresh boolean default true) returns jsonb language sql as $$
+  select tests.look(p_yard, p_fresh) - '{price,was,kept,keepBy}'::text[] $$;
+create function tests.price(p_yard text) returns jsonb language sql as $$
+  select tests.look(p_yard, true) - '{on,trying,state,next,since}'::text[] $$;
 create function tests.pay(p_yard text) returns jsonb language plpgsql as $$
 declare
   a jsonb;
@@ -88,6 +92,11 @@ create function tests.asked(p_what text) returns bigint language sql as $$
 create function tests.told(p_yard text, p_key text) returns text language sql as $$
   select data ->> 'title' || ': ' || (data ->> 'body') from public.records
     where yard_id = p_yard and kind = 'notifications' and data ->> 'key' = p_key $$;
+-- However many horses it had, it has this many now.
+create function tests.horses(p_yard text, p_many integer) returns void language sql as $$
+  delete from public.records where yard_id = p_yard and kind = 'horses';
+  insert into public.records (yard_id, kind, id, data)
+    select p_yard, 'horses', 'h_' || n, jsonb_build_object('name', 'Horse ' || n) from generate_series(1, p_many) n $$;
 grant execute on all functions in schema tests to anon, authenticated;
 
 -- Four yards, with staff and a horse owner at the first. The person who runs the third is one of Hoof & Home's admins, and
@@ -381,11 +390,161 @@ update public.yards set created_at = '2027-01-04 12:00+00';
 update public.yards set created_at = '2027-01-01 23:59+00' where id = 'y_elm';
 update public.yards set created_at = '2027-01-02 00:00+00' where id = 'y_elm2';
 update public.yards set created_at = '2027-01-02 09:05+00' where id = 'y_fir'; -- just after confirming their email
+drop function public.hh_sizes(); -- which is how it knows that the file after it has been run, and it won't undo that
 \ir ../migrations/20270101000000_yard_plans.sql
+\ir ../migrations/20270201000000_prices_by_size.sql
 \ir ../../tests/support/clock.sql
 select tests.ok(tests.free('y_elm'), 'a yard that was here by the end of 1 January becomes free for good');
 select tests.ok(tests.yard('y_fir') -> 'subscription' = '{"freeUntil": "9999-12-31", "referrals": [{"yardId": "y_x", "name": "X"}]}', 'so does one whose owner confirmed their email later, in place of any free months, and keeping the yards it told');
 select tests.ok((select count(*) from public.yards where settings -> 'subscription' ->> 'freeUntil' = '9999-12-31') = 2, 'and no others do, even one from the first minute of the day');
+
+-- What a yard pays from 1 February: by how many horses it has, unless its card was in before then. Juniper, Kestrel, Larch and
+-- Maple sign up in January, and Nettle and Oak in February.
+insert into auth.users (id, email, email_confirmed_at)
+  select ('00000000-0000-0000-0000-0000000000d' || n)::uuid, 'd' || n || '@example.com', now() from generate_series(1, 6) n;
+create function tests.sign_up(p_day text, p_who integer, p_yard text, p_name text) returns void language plpgsql as $$
+begin
+  perform tests.day(p_day);
+  perform tests.login(('00000000-0000-0000-0000-0000000000d' || p_who)::uuid);
+  perform public.create_yard(p_yard, jsonb_build_object('name', p_name),
+    jsonb_build_object('code', upper(replace(p_yard, '_', '')) || '1', 'staffCode', 'STAFF-30' || p_who, 'referralCode', 'HH-30' || p_who), '[]');
+  perform tests.logout();
+end;
+$$;
+-- What Stripe will take at its next payment, and what for.
+create function tests.next_payment(p_yard text) returns text language sql as $$
+  select (stripe.item(p_yard) -> 'price' ->> 'unit_amount')::integer / 100 || ' on ' || public.hh_plan_next(stripe.sub(p_yard)) $$;
+create function tests.page() returns jsonb language sql as $$
+  select fields from stripe.asked where what = 'POST checkout/sessions' order by n desc limit 1 $$;
+
+select tests.sign_up('2027-01-10', 1, 'y_juniper', 'Juniper Farm');
+select tests.sign_up('2027-01-10', 2, 'y_kestrel', 'Kestrel Farm');
+select tests.sign_up('2027-01-10', 3, 'y_larch', 'Larch Farm');
+select tests.sign_up('2027-01-31', 4, 'y_maple', 'Maple Farm');
+select tests.horses(yard, many) from (values ('y_juniper', 45), ('y_kestrel', 45), ('y_larch', 30), ('y_maple', 41)) v (yard, many);
+select tests.day('2027-01-31');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "keepBy": "2027-01-31"}', 'in January it’s £10 for any yard, and they’re told when to have their card in by to keep it');
+select tests.pay_and_finish('y_juniper');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "kept": true}' and tests.next_payment('y_juniper') = '10 on 2027-02-28', 'one that has it in on the last day keeps it');
+select tests.ok(tests.page() ->> 'custom_text[submit][message]' = 'One price for the whole of Juniper Farm, however many horses, for as long as you’re with us. You can stop at any time, in Yard settings.', 'which Stripe’s page says too');
+select tests.pay('y_kestrel');
+
+select tests.day('2027-02-01');
+select stripe.finish((select session_id from public.yard_plans where yard_id = 'y_kestrel'));
+select tests.ok(tests.price('y_kestrel') = '{"price": 10, "kept": true}', 'so does one that opened the page in time, and finished it after midnight');
+select tests.ok(tests.price('y_larch') = '{"price": 25}', 'one that didn’t pays by how many horses it has');
+select tests.pay_and_finish('y_larch');
+select tests.ok(tests.price('y_larch') = '{"price": 25}' and tests.next_payment('y_larch') = '25 on 2027-03-01'
+  and stripe.sub('y_larch') -> 'latest_invoice' ->> 'amount_paid' = '2500', 'and that’s what it’s charged');
+select tests.ok(tests.page() ->> 'custom_text[submit][message]' = 'It goes by how many horses you have in the app. Each month it’s £10 for up to 20, £25 for 21 to 40, £45 for more than 40. We’ll tell you at least a week before yours goes up. You can stop at any time, in Yard settings.'
+  and not tests.page() ? 'subscription_data[metadata][keeps]', 'which the page explains');
+select tests.pay_and_finish('y_maple');
+select tests.ok(tests.price('y_maple') = '{"price": 45}' and tests.next_payment('y_maple') = '45 on 2027-03-01', 'as is one with more than 40');
+select tests.ok((select jsonb_agg(data ->> 'product_data[name]' order by data ->> 'unit_amount') from stripe.things where kind = 'prices')
+  = '["Hoof & Home", "Hoof & Home (21 to 40 horses)", "Hoof & Home (more than 40 horses)"]', 'each price is made once, with a name that says who it’s for');
+select tests.ok(tests.price('y_elm') = '{}', 'a yard that’s free for good has no price');
+
+select tests.sign_up('2027-02-01', 5, 'y_nettle', 'Nettle Farm');
+create temp table sizes as select many, null::jsonb as price from unnest('{0,20,21,40,41}'::integer[]) many;
+do $$
+declare
+  n integer;
+begin
+  foreach n in array '{0,20,21,40,41}'::integer[] loop
+    perform tests.horses('y_nettle', n);
+    update sizes set price = tests.price('y_nettle') where many = n;
+  end loop;
+end;
+$$;
+select tests.ok((select jsonb_agg(price order by many) from sizes) = '[{"price": 10}, {"price": 10}, {"price": 25}, {"price": 25}, {"price": 45}]',
+  'a new yard’s price is right at each size, and it can’t keep January’s');
+
+-- Growing, and getting smaller again, once it's paying.
+select tests.horses('y_nettle', 20);
+select tests.pay_and_finish('y_nettle');
+select tests.ok(tests.price('y_nettle') = '{"price": 10}' and tests.next_payment('y_nettle') = '10 on 2027-03-01', 'with 20 horses it’s £10');
+select tests.horses('y_nettle', 21);
+select tests.day('2027-02-22');
+select tests.ok(tests.price('y_nettle') = '{"price": 25, "was": [{"price": 10, "until": "2027-03-01"}]}' and tests.next_payment('y_nettle') = '25 on 2027-03-01',
+  'one more, and it’s £25 from the next payment, if that’s a week away');
+select tests.ok(stripe.sub('y_nettle') -> 'latest_invoice' ->> 'amount_paid' = '1000', 'with nothing to pay until then');
+select tests.ok(tests.told('y_nettle', 'price-change:2027-03-01:2500') = 'Your price goes up to £25 a month: From 1 March, as you have 21 horses in the app and £10 a month is for up to 20. If any of them have left, take them off before then.', 'and they’re told');
+delete from stripe.asked;
+select tests.price('y_nettle');
+select tests.ok(tests.asked('POST%') = 0 and (select count(*) from public.records where yard_id = 'y_nettle' and kind = 'notifications') = 1, 'once');
+select tests.horses('y_nettle', 1);
+select tests.day('2027-02-28');
+select tests.ok(tests.price('y_nettle') = '{"price": 10}' and tests.next_payment('y_nettle') = '10 on 2027-03-01', 'if they take some off before then, it stays as it was');
+select tests.ok(tests.told('y_nettle', 'price-change:2027-03-01:1000') = 'Your price is staying at £10 a month: It isn’t changing on 1 March after all, as you have 1 horse in the app.', 'and they’re told that too');
+select tests.horses('y_nettle', 41);
+select tests.ok(tests.price('y_nettle') = '{"price": 10}' and tests.next_payment('y_nettle') = '10 on 2027-03-01', 'if the next payment is less than a week away, that one stays the same');
+select tests.day('2027-03-01');
+select stripe.payment_works('y_nettle');
+select tests.ok(tests.price('y_nettle') = '{"price": 45, "was": [{"price": 10, "until": "2027-04-01"}]}' and tests.next_payment('y_nettle') = '45 on 2027-04-01', 'and it changes from the one after');
+select tests.day('2027-04-01');
+select stripe.payment_works('y_nettle');
+select tests.ok(stripe.sub('y_nettle') -> 'latest_invoice' ->> 'amount_paid' = '4500', 'when that’s what is taken');
+select tests.horses('y_nettle', 40);
+select tests.day('2027-04-30');
+select tests.ok(tests.price('y_nettle') = '{"price": 25, "was": [{"price": 10, "until": "2027-04-01"}, {"price": 45, "until": "2027-05-01"}]}'
+  and tests.next_payment('y_nettle') = '25 on 2027-05-01', 'a lower price is from the very next payment, even tomorrow’s');
+select tests.ok(tests.told('y_nettle', 'price-change:2027-05-01:2500') = 'Your price goes down to £25 a month: From 1 May, as you have 40 horses in the app.', 'which they’re told');
+
+-- What doesn't change a price.
+select tests.horses('y_juniper', 60);
+select tests.day('2027-02-28');
+select stripe.payment_works('y_juniper');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "kept": true}' and tests.next_payment('y_juniper') = '10 on 2027-03-28', 'a yard that keeps its price can have as many horses as it likes');
+select stripe.it_ends('y_juniper');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "kept": true}', 'and even if it stops');
+select tests.day('2027-06-01');
+select tests.pay_and_finish('y_juniper');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "kept": true}' and tests.next_payment('y_juniper') = '10 on 2027-07-01', 'it’s there when it comes back');
+
+select tests.day('2027-03-01');
+select stripe.payment_fails('y_larch');
+select tests.horses('y_larch', 50);
+select tests.ok(tests.plan('y_larch') ->> 'state' = 'late' and tests.next_payment('y_larch') = '25 on 2027-03-01', 'a payment that didn’t go through isn’t made any bigger');
+select stripe.payment_works('y_larch');
+select tests.ok(tests.next_payment('y_larch') = '25 on 2027-04-01' and tests.price('y_larch') ->> 'price' = '45' and tests.next_payment('y_larch') = '45 on 2027-04-01', 'the one after it is');
+select stripe.they_stop('y_larch');
+select tests.horses('y_larch', 1);
+select tests.ok(tests.plan('y_larch') ->> 'state' = 'ending' and tests.next_payment('y_larch') = '45 on 2027-04-01', 'nor is there one to change when they’ve stopped');
+
+-- With free months still to come.
+select tests.sign_up('2027-02-02', 6, 'y_oak', 'Oak Farm');
+update public.yards set settings = settings || '{"subscription":{"freeUntil":"2027-06-01"}}' where id = 'y_oak';
+select tests.pay_and_finish('y_oak');
+select tests.horses('y_oak', 21);
+select tests.ok(tests.price('y_oak') = '{"price": 25, "was": [{"price": 10, "until": "2027-06-01"}]}' and tests.next_payment('y_oak') = '25 on 2027-06-01'
+  and stripe.sub('y_oak') ->> 'status' = 'trialing', 'a change of price leaves free months as they were');
+update public.yards set settings = jsonb_set(settings, '{subscription,freeUntil}', '"2027-09-01"') where id = 'y_oak';
+select tests.horses('y_oak', 41);
+select tests.ok(tests.price('y_oak') ->> 'price' = '45' and tests.next_payment('y_oak') = '45 on 2027-09-01', 'and one can change with more of them');
+
+-- What somebody does in Stripe itself.
+select stripe.happens('y_oak', jsonb_build_object('items', jsonb_build_object('data', jsonb_build_array(stripe.item('y_oak') || '{"price": {"unit_amount": 1500, "lookup_key": null}}'))));
+select tests.ok(tests.price('y_oak') ->> 'price' = '15' and tests.next_payment('y_oak') = '15 on 2027-09-01', 'a price that a yard has been given in Stripe is left alone');
+select tests.ok(tests.told('y_oak', 'price-change:2027-09-01:1500') = 'Your price goes up to £15 a month: From 1 September.', 'and they’re told of it');
+select stripe.happens('y_maple', jsonb_build_object('metadata', stripe.sub('y_maple') -> 'metadata' || '{"keeps": "yes"}'));
+select tests.ok(tests.price('y_maple') @> '{"price": 10, "kept": true}' and tests.next_payment('y_maple') = '10 on 2027-03-01', 'one can be let keep £10 for good there too');
+
+-- If payments don't open until February, yards from before then have two weeks more.
+delete from public.yard_payments_open;
+update public.yard_plans set kept = null, price = null, was = null, subscription_id = null, session_id = null, state = null where yard_id in ('y_juniper', 'y_kestrel', 'y_nettle');
+delete from stripe.things where kind = 'subscriptions' and data -> 'metadata' ->> 'yard_id' in ('y_juniper', 'y_kestrel', 'y_nettle');
+select tests.key('');
+select tests.day('2027-02-10');
+select tests.ok(tests.price('y_juniper') ->> 'price' = '10' and tests.price('y_nettle') = '{"price": 25}', 'until they open, a yard from January isn’t told that it has missed out');
+select tests.key('sk_' || 'live_tests');
+select tests.day('2027-02-12');
+select public.check_plans();
+select tests.day('2027-02-26');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "keepBy": "2027-02-26"}' and tests.price('y_nettle') = '{"price": 25}', 'once they do, it has two weeks, and a newer one doesn’t');
+select tests.pay_and_finish('y_juniper');
+select tests.ok(tests.price('y_juniper') = '{"price": 10, "kept": true}', 'so it can still keep its price');
+select tests.day('2027-02-27');
+select tests.ok(tests.price('y_kestrel') = '{"price": 45}', 'but not after that');
 
 -- Trying it out with Stripe's test key: only admins can, and none of it counts afterwards.
 select tests.key('sk_' || 'test_tests');
@@ -395,10 +554,12 @@ update public.yards set settings = settings || '{"subscription":{"referredBy":"y
 update public.yards set settings = settings || '{"subscription":{"referrals":[{"yardId":"y_cedar","waiting":true}]}}' where id = 'y_ash';
 select tests.ok(tests.plan('y_ash') @> '{"on": false, "state": "paying"}', 'with a test key, a yard that pays is left as it was');
 select tests.ok(tests.pay('y_ash') ? 'problem', 'and other yards can’t pay with pretend cards');
-select tests.ok(tests.pay_and_finish('y_cedar') ->> 'state' = 'paying', 'an admin can try it');
+select tests.day('2027-01-20');
+select tests.ok(tests.pay_and_finish('y_cedar') ->> 'state' = 'paying' and tests.price('y_cedar') = '{"price": 10, "kept": true}', 'an admin can try it');
+select tests.day('2027-02-27');
 select tests.ok(not tests.yard('y_ash') -> 'subscription' ? 'freeUntil', 'which earns nobody free months');
 select tests.key('sk_' || 'live_tests');
-select tests.ok(tests.plan('y_cedar') = '{"on": true}', 'and is forgotten when the live key goes in');
+select tests.ok(tests.plan('y_cedar') = '{"on": true}' and tests.price('y_cedar') = '{"price": 10}', 'and is forgotten when the live key goes in');
 
 -- An admin's own yard is free for good too, but they can still try paying with a pretend card, even before there's a price.
 select tests.day('2026-12-31');

@@ -364,6 +364,17 @@ export type YardPlan = {
   next?: string;
   /** The day its payments began, after any free months (YYYY-MM-DD). Not there while a promotion code makes them free. */
   since?: string;
+  /**
+   * What it pays each month (£) from its next payment, or would if it set that up now. Not there if the server hasn't been
+   * given 20270201000000_prices_by_size.sql, or hasn't asked Stripe since it was.
+   */
+  price?: number;
+  /** What it paid before, the oldest first, each until the first payment that wasn't at that price (YYYY-MM-DD). */
+  was?: { price: number; until: string }[];
+  /** It pays one price for good, however many horses it has, as its card was in before the price went by size. */
+  kept?: boolean;
+  /** The last day it can put its card in to have that, if it still can (YYYY-MM-DD). */
+  keepBy?: string;
 };
 
 export type Yard = {

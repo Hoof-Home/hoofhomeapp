@@ -15,12 +15,16 @@
 -- new from paying. Yards that pay already carry on, as it's Stripe that takes each payment, until they're stopped there.
 --
 -- Run this after the earlier files in this folder. Running it twice does no harm. Run it before 2 January 2027 if you can, so
--- that it's there for whoever signs up in the last few hours.
+-- that it's there for whoever signs up in the last few hours. From 1 February 2027 new yards pay by how many horses they have,
+-- which is in the file after this one: 20270201000000_prices_by_size.sql.
 
 do $$
 begin
   if to_regprocedure('public.am_i_admin()') is null then
     raise exception 'Run the earlier files in this folder first, in date order: this one needs 20261220000000_admin.sql.';
+  elsif to_regprocedure('public.hh_sizes()') is not null then
+    -- That file has newer versions of some of what's here, which this would undo.
+    raise exception 'There’s nothing to do: you’ve run 20270201000000_prices_by_size.sql, which comes after this one.';
   end if;
 end;
 $$;

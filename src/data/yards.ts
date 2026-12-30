@@ -1,4 +1,4 @@
-import { FOR_GOOD, PRICE_FROM } from './plan';
+import { FOR_GOOD, PRICE_FROM, newPlan } from './plan';
 import { DB_VERSION, DEFAULT_PRICE_ITEMS, SEED_ARENAS, seed } from './seed';
 import type { Account, DB, User } from './types';
 import { setStableCount, today, uid } from './util';
@@ -101,7 +101,7 @@ export function blankYard(world: World, name: string, owner: Account): DB {
       referralCode: makeReferralCode(world),
       // A yard made on the server has this put right there, by the day it signed up.
       subscription: today() < PRICE_FROM ? { freeUntil: FOR_GOOD } : undefined,
-      plan: { on: true },
+      plan: newPlan(),
       shareFee: undefined,
       brand: undefined,
       setupDone: false,

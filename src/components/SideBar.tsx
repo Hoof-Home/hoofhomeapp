@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { toldTo } from '@/data/notify';
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
 import { colors, fonts, space } from '@/theme';
@@ -22,7 +23,7 @@ export function SideBar() {
   const { me, db } = useStore();
   const insets = useSafeAreaInsets();
   if (!menu || !me) return null;
-  const unread = db.notifications.filter((n) => n.userId === me.id && !n.read).length;
+  const unread = toldTo(db, me.id).filter((n) => !n.read).length;
   return (
     <View
       style={{

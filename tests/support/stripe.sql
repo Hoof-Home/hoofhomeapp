@@ -39,54 +39,64 @@ create function stripe.change(p_id text, p_data jsonb) returns jsonb language sq
   update stripe.things set data = data || p_data where id = p_id returning data $$;
 
 -- What someone's paying for, which starts today.
-create function stripe.month(p_until bigint) returns jsonb language sql stable as $$
-  select jsonb_build_object('data', jsonb_build_array(jsonb_build_object(
+create function stripe.month(p_until bigint, p_item jsonb) returns jsonb language sql stable as $$
+  select jsonb_build_object('data', jsonb_build_array(p_item || jsonb_build_object(
     'current_period_start', stripe.seconds(stripe.today()), 'current_period_end', p_until))) $$;
+create function stripe.price(p_id text) returns jsonb language sql as $$
+  select jsonb_build_object('price', data) from stripe.things where kind = 'prices' and id = p_id $$;
+-- An invoice that has been paid, for what they're paying for.
+create function stripe.paid(p_item jsonb) returns jsonb language sql immutable as $$
+  select jsonb_build_object('status', 'paid', 'amount_paid', (p_item -> 'price' ->> 'unit_amount')::integer) $$;
 
 -- Someone puts their card in on a payment page.
 create function stripe.finish(p_session text) returns void language plpgsql as $$
 declare
   f jsonb;
   v_free bigint;
+  v_item jsonb;
   s jsonb;
   v_customer text;
 begin
   select data -> 'fields' into f from stripe.things where id = p_session and data ->> 'status' = 'open';
   if f is null then raise exception 'That payment page isn’t open'; end if;
   v_free := (f ->> 'subscription_data[trial_end]')::bigint;
+  v_item := stripe.price(f ->> 'line_items[0][price]') || jsonb_build_object('id', 'si_' || p_session);
   v_customer := coalesce(f ->> 'customer', stripe.make('customer', 'cus_', '{}') ->> 'id');
   s := stripe.make('subscriptions', 'sub_', jsonb_build_object(
     'customer', v_customer,
-    'metadata', jsonb_build_object('yard_id', f ->> 'subscription_data[metadata][yard_id]'),
+    'metadata', (select jsonb_object_agg(btrim(substr(key, 28), '[]'), value) from jsonb_each(f)
+                  where key like 'subscription\_data[metadata]%'),
     'status', case when v_free is null then 'active' else 'trialing' end,
     'start_date', stripe.seconds(stripe.today()),
     'created', stripe.seconds(stripe.today()),
     'trial_end', v_free,
-    'items', stripe.month(coalesce(v_free, stripe.seconds((stripe.today() + interval '1 month')::date))),
-    'latest_invoice', jsonb_build_object('status', 'paid', 'amount_paid', case when v_free is null then 1000 else 0 end)));
+    'items', stripe.month(coalesce(v_free, stripe.seconds((stripe.today() + interval '1 month')::date)), v_item),
+    'latest_invoice', stripe.paid(case when v_free is null then v_item else '{"price": {"unit_amount": 0}}' end)));
   perform stripe.change(p_session, jsonb_build_object('status', 'complete', 'customer', v_customer, 'subscription', s ->> 'id'));
 end $$;
 
--- What happens to a yard's subscription at Stripe, whether or not the app has heard yet.
+-- A yard's newest subscription, and what it pays for.
+create function stripe.sub(p_yard text) returns jsonb language sql as $$
+  select data from stripe.things where kind = 'subscriptions' and data -> 'metadata' ->> 'yard_id' = p_yard order by made desc limit 1 $$;
+create function stripe.item(p_yard text) returns jsonb language sql as $$ select stripe.sub(p_yard) -> 'items' -> 'data' -> 0 $$;
+
+-- What happens to it at Stripe, whether or not the app has heard yet.
 create function stripe.happens(p_yard text, p_change jsonb) returns void language sql as $$
-  update stripe.things set data = data || p_change
-    where made = (select max(made) from stripe.things where kind = 'subscriptions' and data -> 'metadata' ->> 'yard_id' = p_yard) $$;
+  update stripe.things set data = data || p_change where id = stripe.sub(p_yard) ->> 'id' $$;
 create function stripe.payment_fails(p_yard text) returns void language sql as $$
   select stripe.happens(p_yard, jsonb_build_object('status', 'past_due', 'latest_invoice',
     stripe.make('invoices', 'in_', '{"status": "open", "amount_paid": 0, "auto_advance": true}'))) $$;
 -- The month's payment is taken.
 create function stripe.payment_works(p_yard text) returns void language sql as $$
-  select stripe.happens(p_yard, jsonb_build_object('status', 'active', 'latest_invoice', '{"status": "paid", "amount_paid": 1000}'::jsonb,
-    'items', stripe.month(stripe.seconds((stripe.today() + interval '1 month')::date)))) $$;
+  select stripe.happens(p_yard, jsonb_build_object('status', 'active', 'latest_invoice', stripe.paid(stripe.item(p_yard)),
+    'items', stripe.month(stripe.seconds((stripe.today() + interval '1 month')::date), stripe.item(p_yard)))) $$;
 -- The month comes to nothing, as they have a promotion code for it.
 create function stripe.code_makes_it_free(p_yard text) returns void language sql as $$
   select stripe.payment_works(p_yard);
   select stripe.happens(p_yard, '{"latest_invoice": {"status": "paid", "amount_paid": 0}}') $$;
 -- They press "Cancel" on Stripe's page, so it stops when what they've paid for runs out.
 create function stripe.they_stop(p_yard text) returns void language sql as $$
-  select stripe.happens(p_yard, jsonb_build_object('cancel_at', (
-    select data -> 'items' -> 'data' -> 0 -> 'current_period_end' from stripe.things
-      where kind = 'subscriptions' and data -> 'metadata' ->> 'yard_id' = p_yard order by made desc limit 1))) $$;
+  select stripe.happens(p_yard, jsonb_build_object('cancel_at', stripe.item(p_yard) -> 'current_period_end')) $$;
 create function stripe.it_ends(p_yard text) returns void language sql as $$
   select stripe.happens(p_yard, jsonb_build_object('status', 'canceled', 'ended_at', stripe.seconds(stripe.today()))) $$;
 
@@ -137,9 +147,19 @@ begin
       t := stripe.change(v_id, jsonb_build_object('metadata',
         (t -> 'metadata') - 'closing' || jsonb_strip_nulls(jsonb_build_object('closing', nullif(f ->> 'metadata[closing]', '')))));
     end if;
+    if f ? 'items[0][price]' then
+      -- Stripe would do both of these, and neither is ever wanted.
+      if f ->> 'items[0][id]' is distinct from t -> 'items' -> 'data' -> 0 ->> 'id' then
+        raise exception 'That adds a second price to the first';
+      elsif f ->> 'proration_behavior' is distinct from 'none' then
+        raise exception 'That charges for part of a month';
+      end if;
+      t := stripe.change(v_id, jsonb_build_object('items', jsonb_build_object('data', jsonb_build_array(
+        t -> 'items' -> 'data' -> 0 || stripe.price(f ->> 'items[0][price]')))));
+    end if;
     if f ? 'trial_end' then
       t := stripe.change(v_id, jsonb_build_object('status', 'trialing', 'trial_end', (f ->> 'trial_end')::bigint,
-        'items', stripe.month((f ->> 'trial_end')::bigint),
+        'items', stripe.month((f ->> 'trial_end')::bigint, t -> 'items' -> 'data' -> 0),
         'latest_invoice', '{"status": "paid", "amount_paid": 0}'::jsonb));
     end if;
   end if;

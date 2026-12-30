@@ -21,8 +21,8 @@ import {
   matches,
 } from '@/components/ui';
 import { checkPlans, fetchAdminOverview, type AdminOverview, type AdminPerson, type AdminYard } from '@/data/admin';
-import { standing } from '@/data/plan';
-import { formatDate, plural, shortWhen, today, toISODate } from '@/data/util';
+import { PRICE, SIZES_FROM, dayWords, perMonth, priceOf, standing } from '@/data/plan';
+import { formatDate, money, plural, shortWhen, today, toISODate } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
 const TABS = ['People', 'Yards', 'Horses'] as const;
@@ -159,6 +159,12 @@ function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeo
   }
 }
 
+/** What it pays each month (£), or would if it set that up now. Nothing for one that never pays. */
+const priceFor = (y: AdminYard): number | undefined =>
+  paying(y)?.label === 'Free for good'
+    ? undefined
+    : priceOf({ yard: { plan: y.plan ?? undefined }, horses: { length: y.horses } }).price;
+
 const NOT_OPEN = {
   off: {
     title: 'Yards can’t pay yet',
@@ -174,12 +180,16 @@ const NOT_OPEN = {
   },
 };
 
-/** Whether yards can pay Hoof & Home yet, and how many do. */
+/** Whether yards can pay Hoof & Home yet, how many do, and what it comes to. */
 function Payments({ overview, stripeSays }: { overview: AdminOverview; stripeSays?: string }) {
   const { payments, yards } = overview;
   if (!payments) return null; // the server is older than paying
-  const count = (label: string) => yards.filter((y) => paying(y)?.label === label).length;
+  const those = (label: string) => yards.filter((y) => paying(y)?.label === label);
+  const count = (label: string) => those(label).length;
   const failed = count('Payment failed');
+  const total = those('Paying').reduce((sum, y) => sum + priceFor(y)!, 0);
+  // Once the price can go by size, the server says what each yard would pay that hasn't started to.
+  const oneSize = yards.some((y) => y.plan && !y.plan.state && y.plan.price === undefined && priceFor(y));
   const others = [
     failed ? plural(failed, 'failed payment') : '',
     ...['Stopping', 'Stopped', 'Not set up', 'Free this month', 'Free for good'].map((l) =>
@@ -189,10 +199,17 @@ function Payments({ overview, stripeSays }: { overview: AdminOverview; stripeSay
   return (
     <>
       {payments !== 'live' && <Notice icon="credit-card" {...NOT_OPEN[payments]} />}
+      {oneSize && (
+        <Notice
+          icon="alert-circle"
+          title="One more file to run"
+          text={`New yards pay by how many horses they have from ${dayWords(SIZES_FROM)}, but only once you’ve run 20270201000000_prices_by_size.sql in Supabase. Until then they all pay ${PRICE}.`}
+        />
+      )}
       {!!stripeSays && <Notice icon="alert-circle" tone="rose" title="Stripe couldn’t be asked" text={stripeSays} />}
       {(payments === 'live' || payments === 'test') && (
         <Card style={{ paddingVertical: space.md, marginBottom: space.md }}>
-          <Strong>{`${count('Paying')} of ${plural(yards.length, 'yard')} paying`}</Strong>
+          <Strong>{`${count('Paying')} of ${plural(yards.length, 'yard')} paying${total ? `, ${money(total)} a month` : ''}`}</Strong>
           {others.length > 0 && <Small>{others.join(' · ')}</Small>}
         </Card>
       )}
@@ -258,13 +275,19 @@ function Yards({ yards, query }: { yards: AdminYard[]; query: string }) {
         noun="yards"
         row={(y, last) => {
           const pays = paying(y);
+          const price = pays && priceFor(y);
           return (
             <ListItem
               last={last}
               strong
               title={y.name}
               subtitle={[y.owner || 'Owner not known', `set up ${when(y.created)}`].join(' · ')}
-              note={[plural(y.horses, 'horse'), plural(y.horseOwners, 'horse owner'), `${y.staff} staff`].join(' · ')}
+              note={[
+                plural(y.horses, 'horse'),
+                plural(y.horseOwners, 'horse owner'),
+                `${y.staff} staff`,
+                ...(price ? [perMonth(price).replaceAll(' ', '\u00a0')] : []), // all on one line
+              ].join(' · ')}
               right={
                 y.deleteOn ? (
                   <Pill tone="rose" label={`Closing ${formatDate(y.deleteOn, { weekday: false })}`} />

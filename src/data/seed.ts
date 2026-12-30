@@ -1,5 +1,5 @@
 import type { Booking, DB, Horse, Invoice, InvoiceLine, Lesson, LessonStyle, Payment, Service } from './types';
-import { PRICE_FROM, addMonths } from './plan';
+import { MONTHLY_PRICE, PRICE_FROM, SIZES_FROM, addMonths } from './plan';
 import { addDays, formatDate, parseDate, today } from './util';
 
 export const DB_VERSION = 5;
@@ -188,7 +188,7 @@ export function seed(): DB {
   const month = (monthsAgo: number) => formatDate(sent(monthsAgo), { weekday: false }).split(' ')[1];
 
   const earlier = earlierInvoices(sent, month);
-  // It has paid Hoof & Home each month since anyone did.
+  // It has paid Hoof & Home each month since anyone did. What for is as it would be for a yard that started today.
   let nextPayment = PRICE_FROM;
   while (nextPayment <= t) nextPayment = addMonths(nextPayment, 1);
 
@@ -211,7 +211,14 @@ export function seed(): DB {
       lessonArena: 'Indoor arena',
       payment: { accountName: 'Willowbrook Livery', sortCode: '40-12-34', accountNumber: '12345678' },
       checklist: DEFAULT_CHECKLIST,
-      plan: { on: true, state: 'paying', since: PRICE_FROM, next: nextPayment },
+      plan: {
+        on: true,
+        state: 'paying',
+        since: PRICE_FROM,
+        next: nextPayment,
+        price: MONTHLY_PRICE,
+        kept: t < SIZES_FROM || undefined,
+      },
     },
     users: [
       { id: 'u_yard', role: 'yard', name: 'Harriet Ashby', email: 'harriet@willowbrook.example', phone: '07700 900100' },

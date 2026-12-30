@@ -188,7 +188,7 @@
               <p class="big" id="year">£696</p>
               <p id="sum-note">a year. That’s £58 a month. Only you can see this: it isn’t on the picture.</p>
               <div class="bar"><span><b>What you gave away</b><b id="bar-you">£696</b></span><div id="bar-1" style="width: 100%"></div></div>
-              <div class="bar app"><span><b>Hoof &amp; Home for a year</b><b>£120</b></span><div id="bar-2" style="width: 17%"></div></div>
+              <div class="bar app"><span><b>Hoof &amp; Home for a year</b><b data-then="from&nbsp;£120">£120</b></span><div id="bar-2" style="width: 17%"></div></div>
             </div>
             <p id="bill" hidden style="margin: 18px 0 0">
               We’re adding up the whole country’s this January. Put your number in the comments on
@@ -199,8 +199,8 @@
           <div class="card ours">
             <p class="rule">If it’s not in the app, it didn’t happen. If it’s in the app, it’s on the invoice.</p>
             <p>
-              With Hoof &amp; Home, your liveries ask for extras in the app. You tick it done, and it goes on their next invoice by itself. £10 a month for the whole yard, however
-              many horses. Liveries and staff join free.
+              With Hoof &amp; Home, your liveries ask for extras in the app. You tick it done, and it goes on their next invoice by itself.
+              <span data-then="From £10 a month for the whole yard.">£10 a month for the whole yard, however many horses.</span> Liveries and staff join free.
             </p>
             <div class="buttons">
               <a class="btn" href="https://app.hoofandhome.co.uk/">Look round a sample yard</a>
@@ -245,8 +245,8 @@
           <div class="card ours">
             <p class="rule">Yard still run on a group chat and a whiteboard?</p>
             <p>
-              Show them Hoof &amp; Home. You ask for things in the app, they tick them off, and nobody has to scroll back through 214 messages. It’s free for you, and £10 a month for
-              the whole yard.
+              Show them Hoof &amp; Home. You ask for things in the app, they tick them off, and nobody has to scroll back through 214 messages. It’s free for you, and
+              <span data-then="from £10 a month">£10 a month</span> for the whole yard.
             </p>
             <div class="buttons"><a class="btn" href="https://app.hoofandhome.co.uk/">Look round a sample yard</a></div>
           </div>
@@ -290,8 +290,8 @@
           <div class="card ours">
             <p class="rule">Somebody has to look after them all.</p>
             <p>
-              Hoof &amp; Home is an app for the yard they live on: who’s in, who’s out, who’s on box rest and who needs keeping away from the feed room. £10 a month for the whole
-              yard, and horse owners join free.
+              Hoof &amp; Home is an app for the yard they live on: who’s in, who’s out, who’s on box rest and who needs keeping away from the feed room.
+              <span data-then="From £10 a month">£10 a month</span> for the whole yard, and horse owners join free.
             </p>
             <div class="buttons"><a class="btn" href="https://app.hoofandhome.co.uk/">Look round a sample yard</a></div>
           </div>
@@ -315,7 +315,15 @@
     <section class="about" aria-label="About Hoof &amp; Home">
       <div class="wrap">
         <div><h2>What it is</h2><p>An app for livery yards. Requests, the diary, messages, every horse’s details and the livery bills, in one place.</p></div>
-        <div><h2>What it costs</h2><p>£10 a month for the whole yard. Between 20 liveries that’s 50p each. Liveries and staff don’t pay us anything.</p></div>
+        <div>
+          <h2>What it costs</h2>
+          <p>
+            <span data-then="£10 a month for up to 20 horses, £25 for 21 to 40, £45 for more than 40. Between 20 liveries, £10 is 50p each."
+              >£10 a month for the whole yard, and yours for good if your card’s in by 31 January. Between 20 liveries that’s 50p each.</span
+            >
+            Liveries and staff don’t pay us anything.
+          </p>
+        </div>
         <div><h2>How to look</h2><p>There’s a sample yard you can walk round first. No sign-up and no card. It works in the browser on your phone.</p></div>
       </div>
     </section>
@@ -685,6 +693,9 @@
         $('for-yard').addEventListener('input', () => (addUp(), redraw('invoice')));
         $('for-livery').addEventListener('input', () => redraw('iou'));
         $('for-horse').addEventListener('input', () => (three(), redraw('wanted')));
+
+        // From 1 February 2027 the price goes by how many horses a yard has. It's the app's own, from src/data/plan.ts.
+        if (Date.now() >= Date.UTC(2027, 1, 1)) for (const x of document.querySelectorAll('[data-then]')) x.textContent = x.dataset.then;
 
         // Only while they're true: the country's bill is added up in January 2027, and the day is the 22nd.
         $('bill').hidden = Date.now() >= Date.UTC(2027, 0, 31);
