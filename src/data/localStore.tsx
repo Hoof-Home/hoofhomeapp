@@ -13,7 +13,7 @@ import {
 } from './seed';
 import { hashPassword, passwordMatches, passwordProblem } from './auth';
 import { signUpProblem } from './storeTypes';
-import { REFERRAL_FREE_MONTHS, PRICE_FROM, addMonths, oneMoreFree } from './plan';
+import { FOR_GOOD, PRICE_FROM, REFERRAL_FREE_MONTHS, addMonths, earns, oneMoreFree } from './plan';
 import type { Account, DB, User, Yard } from './types';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { dueForDeletion, endNotices } from './closing';
@@ -144,7 +144,10 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Yards gained an id and a joining code when the app grew to many yards. Older saves held just the sample yard.
     parsed.yard.id ||= 'y_willowbrook';
     parsed.yard.code ||= 'WILLOWBROOK';
-    // Hoof & Home began to charge in 2027. Nobody pays for a sample, so its payments just carry on, a month at a time.
+    // Hoof & Home began to charge in 2027. Nobody pays for a sample, so its payments just carry on, a month at a time. Any
+    // other yard that was here before then is free for good.
+    if (!parsed.yard.plan && parsed.yard.id !== 'y_willowbrook')
+      parsed.yard.subscription = { ...parsed.yard.subscription, freeUntil: FOR_GOOD };
     const plan = (parsed.yard.plan ??= parsed.yard.id === 'y_willowbrook' ? seed().yard.plan! : { on: true });
     while (plan.state === 'paying' && plan.next && plan.next < today()) plan.next = addMonths(plan.next, 1);
     // Arena hours were once typed in by hand, and could close before they opened.
@@ -515,6 +518,7 @@ export function useLocalStore(keep = true): BaseStore {
       if (referrer.yard.id === here.yard.id) return { problem: 'That’s your own referral code. Share it with another yard.' };
       if (here.yard.subscription?.referredBy) return { problem: 'You’ve already used a referral code.' };
       const paid = hasPaid(here.yard);
+      const earning = earns(here.yard, referrer.yard);
       setWorld((w) => ({
         ...w,
         yards: w.yards.map((y) => {
@@ -524,20 +528,24 @@ export function useLocalStore(keep = true): BaseStore {
           copy.yard.subscription = s;
           if (y.yard.id === here.yard.id) s.referredBy = referrer.yard.id;
           else {
-            s.referrals = [...(s.referrals ?? []), { yardId: here.yard.id, name: here.yard.name, date: today(), waiting: true }];
-            if (paid) thankReferrer(copy, here.yard);
+            const waiting = earning || undefined;
+            s.referrals = [...(s.referrals ?? []), { yardId: here.yard.id, name: here.yard.name, date: today(), waiting }];
+            const reward = `When they make their first payment, your next ${REFERRAL_FREE_MONTHS} months are free. `;
+            if (paid && earning) thankReferrer(copy, here.yard);
             else
               tellYardOwner(copy, {
                 key: `referral:${here.yard.id}`,
                 title: `${here.yard.name} used your code`,
-                body: `When they make their first payment, your next ${REFERRAL_FREE_MONTHS} months are free. Thank you for spreading the word!`,
+                body: `${earning ? reward : ''}Thank you for spreading the word!`,
               });
           }
           return copy;
         }),
       }));
       return {
-        done: `Thanks! ${referrer.yard.name} gets ${REFERRAL_FREE_MONTHS} months free${paid ? '' : ' when you make your first payment'}.`,
+        done: earning
+          ? `Thanks! ${referrer.yard.name} gets ${REFERRAL_FREE_MONTHS} months free${paid ? '' : ' when you make your first payment'}.`
+          : `Thanks! We’ve told ${referrer.yard.name}.`,
       };
     },
     [world, yardId],

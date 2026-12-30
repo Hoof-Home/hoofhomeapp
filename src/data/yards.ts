@@ -1,6 +1,7 @@
+import { FOR_GOOD, PRICE_FROM } from './plan';
 import { DB_VERSION, DEFAULT_PRICE_ITEMS, SEED_ARENAS, seed } from './seed';
 import type { Account, DB, User } from './types';
-import { setStableCount, uid } from './util';
+import { setStableCount, today, uid } from './util';
 
 /**
  * Many yards, each with its own data (horses, stables, diary, invoices…), and the people who sign in to them.
@@ -98,7 +99,8 @@ export function blankYard(world: World, name: string, owner: Account): DB {
       payment: {},
       staffCode: makeStaffCode(world),
       referralCode: makeReferralCode(world),
-      subscription: undefined,
+      // A yard made on the server has this put right there, by the day it signed up.
+      subscription: today() < PRICE_FROM ? { freeUntil: FOR_GOOD } : undefined,
       plan: { on: true },
       shareFee: undefined,
       brand: undefined,

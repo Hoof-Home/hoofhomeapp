@@ -77,6 +77,16 @@ test('nothing about what Hoof & Home costs, or paying it, as the App Store and G
   expect(text()).toMatch(/Your plan.*Payment failed.*You can’t change this in the app/);
   expect(text()).not.toMatch(/£10\b/);
   expect(controls(/payment|Put it right/i)).toHaveLength(0);
+
+  // Nor for a yard that never pays.
+  yard.yard.plan = { on: true };
+  yard.yard.subscription = { freeUntil: '9999-12-31' };
+  await AsyncStorage.setItem('hoofandhome:yard:y_willowbrook', JSON.stringify(yard));
+  await go('/notifications');
+  expect(text()).not.toMatch(price);
+  await go('/yard-settings?tab=Subscription');
+  expect(text()).toMatch(/Your plan.*Free for good.*There’s nothing to pay\./);
+  expect(text()).not.toMatch(/£10\b/);
 });
 
 test('the phone itself asks before anyone is taken off the yard', async () => {

@@ -132,11 +132,11 @@ function Total({ label, value }: { label: string; value: number }) {
   );
 }
 
-/** How a yard stands with its payments to Hoof & Home, in a word or two. Nothing if it has nothing to pay yet. */
+/** How a yard stands with its payments to Hoof & Home, in a word or two. Nothing if payments aren't open yet. */
 function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeof Pill>['tone'] } | undefined {
   const free = y.freeUntil ?? undefined;
   const until = (day: string) => `Free until ${formatDate(day, { weekday: false })}`;
-  switch (standing({ plan: y.plan ?? undefined, subscription: { freeUntil: free } })) {
+  switch (standing({ plan: y.plan ?? undefined, subscription: { freeUntil: free }, signedUp: y.created ?? undefined })) {
     case 'paying': {
       // Set up, but a promotion code may make it free for now, or its free months may still be going.
       const since = y.plan?.since;
@@ -150,6 +150,8 @@ function paying(y: AdminYard): { label: string; tone: React.ComponentProps<typeo
       return { label: 'Stopped', tone: 'saddle' };
     case 'due':
       return { label: 'Not set up', tone: 'oat' };
+    case 'always':
+      return { label: 'Free for good', tone: 'moss' };
     case 'free':
       return free ? { label: until(free), tone: 'moss' } : undefined;
     case 'waiting':
@@ -180,7 +182,9 @@ function Payments({ overview, stripeSays }: { overview: AdminOverview; stripeSay
   const failed = count('Payment failed');
   const others = [
     failed ? plural(failed, 'failed payment') : '',
-    ...['Stopping', 'Stopped', 'Not set up', 'Free this month'].map((l) => (count(l) ? `${count(l)} ${l.toLowerCase()}` : '')),
+    ...['Stopping', 'Stopped', 'Not set up', 'Free this month', 'Free for good'].map((l) =>
+      count(l) ? `${count(l)} ${l.toLowerCase()}` : '',
+    ),
   ].filter(Boolean);
   return (
     <>

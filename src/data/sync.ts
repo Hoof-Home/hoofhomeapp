@@ -42,12 +42,17 @@ export const PRIVATE_FIELDS: Partial<Record<Kind, string[]>> = {
 };
 
 /** Yard fields the server keeps itself, apart from the settings. */
-const CODE_FIELDS = ['id', 'code', 'staffCode', 'referralCode', 'plan'] as const;
+const CODE_FIELDS = ['id', 'signedUp', 'code', 'staffCode', 'referralCode', 'plan'] as const;
 
 export type Row = { kind: string; id: string; data: Record<string, unknown>; pos?: number | null };
 /** Where each item comes in its list, by `kind:id`. */
 export type Positions = Map<string, number>;
-export type YardRow = { id: string; settings: Record<string, unknown>; former?: Record<string, string> | null };
+export type YardRow = {
+  id: string;
+  created_at: string;
+  settings: Record<string, unknown>;
+  former?: Record<string, string> | null;
+};
 /** What only the yard owner is sent. `plan` came later, so it isn't there until its migration has been run. */
 export type CodesRow = { code: string; staff_code: string; referral_code: string; plan?: YardPlan | null } | null;
 
@@ -88,7 +93,7 @@ function split(kind: Kind, item: Item): { main: Item; priv?: Item } {
   return { main, priv: Object.keys(priv).length ? priv : undefined };
 }
 
-/** The yard's settings as the server keeps them: without its id and codes. */
+/** The yard's settings as the server keeps them: without its id, codes and so on. */
 export function settingsOf(yard: Yard): Record<string, unknown> {
   const s = clean(yard) as unknown as Item;
   for (const f of CODE_FIELDS) delete s[f];
@@ -144,6 +149,7 @@ export function fromRows(yard: YardRow, codes: CodesRow, rows: Row[]): { db: DB;
       ...settings,
       ...arenaHours(settings),
       id: yard.id,
+      signedUp: yard.created_at,
       code: codes?.code ?? '',
       staffCode: codes?.staff_code,
       referralCode: codes?.referral_code,

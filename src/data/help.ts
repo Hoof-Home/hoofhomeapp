@@ -29,8 +29,11 @@ export type Faq = {
   for?: Role[];
   /** Only makes sense in a browser. */
   web?: boolean;
-  /** About what a yard pays us, which apps from the App Store and Google Play leave out (see plan.ts). */
-  price?: boolean;
+  /**
+   * About what a yard pays us, which apps from the App Store and Google Play leave out (see plan.ts). `pays` is for yards that
+   * do, and `always` for those that are free for good.
+   */
+  price?: 'pays' | 'always';
 };
 
 const HOME_SCREEN: Faq = {
@@ -82,33 +85,39 @@ export const YARD_FAQS: Faq[] = [
   },
   {
     q: 'What does Hoof & Home cost?',
-    a: `${PRICE} for your whole yard, however many horses and people, from ${PRICE_FROM_WORDS} 2027. Staff and horse owners don’t pay us anything. Set it up in Yard settings → Subscription, with a card. The same place is where you change your card, see your receipts or stop.`,
+    a: `Nothing, for your yard. It was here before ${PRICE_FROM_WORDS} 2027, so it’s free for good, for you, your staff and your horse owners. Yards that sign up from then pay ${PRICE}.`,
     for: ['yard'],
-    price: true,
+    price: 'always',
+  },
+  {
+    q: 'What does Hoof & Home cost?',
+    a: `${PRICE} for your whole yard, however many horses and people. Staff and horse owners don’t pay us anything. Set it up in Yard settings → Subscription, with a card. The same place is where you change your card, see your receipts or stop.`,
+    for: ['yard'],
+    price: 'pays',
   },
   {
     q: 'Can I pass the cost on to my horse owners?',
     a: `Yes. Yard settings → Subscription → “Share it between your horse owners”. Everyone with a horse at your yard gets an equal share on their invoice, with that month’s livery. It never comes to more than ${PRICE} in all, and you can take it off any invoice.`,
     for: ['yard'],
-    price: true,
+    price: 'pays',
   },
   {
     q: 'How do I stop paying?',
     a: 'Yard settings → Subscription → “Manage payment”, then cancel. You won’t be charged again. If you’re leaving for good, removing your yard (Yard settings → Your data) stops your payments too.',
     for: ['yard'],
-    price: true,
+    price: 'pays',
   },
   {
     q: 'Where do I enter a promo code?',
     a: 'On the payment page, when you set up your payment: tap “Add promotion code”. A code from another yard goes in Yard settings → Subscription → “Enter a code” instead.',
     for: ['yard'],
-    price: true,
+    price: 'pays',
   },
   {
     q: 'How do I get free months?',
     a: `Yard settings → Subscription → “Share your code”. When a yard that enters it makes its first payment, your next ${REFERRAL_FREE_MONTHS} months are free.`,
     for: ['yard'],
-    price: true,
+    price: 'pays',
   },
   {
     q: 'How do I download my yard’s data?',
@@ -212,10 +221,13 @@ export const OWNER_FAQS: Faq[] = [
   },
 ];
 
-/** The FAQs for one kind of user. */
-export const faqsFor = (role: Role): Faq[] =>
+/** The FAQs for one kind of user, at a yard that pays us or one that's free for good. */
+export const faqsFor = (role: Role, always: boolean): Faq[] =>
   (role === 'owner' ? OWNER_FAQS : YARD_FAQS).filter(
-    (f) => (!f.for || f.for.includes(role)) && (!f.web || Platform.OS === 'web') && (!f.price || SHOWS_PRICE),
+    (f) =>
+      (!f.for || f.for.includes(role)) &&
+      (!f.web || Platform.OS === 'web') &&
+      (!f.price || (SHOWS_PRICE && f.price === (always ? 'always' : 'pays'))),
   );
 
 export type Tip = { title: string; body: string };

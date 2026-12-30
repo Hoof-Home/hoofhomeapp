@@ -207,7 +207,7 @@ select tests.login('00000000-0000-0000-0000-00000000000a');
 update records set data = data || '{"role":"staff"}' where kind = 'users' and id = '00000000-0000-0000-0000-00000000000d';
 select tests.ok((select role from memberships where user_id = '00000000-0000-0000-0000-00000000000d') = 'staff', 'the yard owner makes someone staff');
 update yards set settings = settings || '{"subscription":{"freeUntil":"2099-01-01"},"name":"Test Yard Ltd"}' where id = 'y_test';
-select tests.ok((select settings -> 'subscription' is null and settings ->> 'name' = 'Test Yard Ltd' from yards where id = 'y_test'),
+select tests.ok((select settings -> 'subscription' ->> 'freeUntil' is distinct from '2099-01-01' and settings ->> 'name' = 'Test Yard Ltd' from yards where id = 'y_test'),
   'the yard owner renames the yard, but can''t give themselves free months');
 select tests.ok(public.set_yard_code('y_test', 'staff-111111') is not null, 'the yard code can''t clash with a staff code');
 select tests.ok(public.set_yard_code('y_test', 'new code') is null, 'the yard owner changes the yard code');

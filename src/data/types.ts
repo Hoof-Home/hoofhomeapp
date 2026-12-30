@@ -356,6 +356,8 @@ export type YardPayment = {
 export type YardPlan = {
   /** Payments are open, so it can be set up. */
   on: boolean;
+  /** Only for Hoof & Home's admins, trying it out with a pretend card: their yard pays, even if it's really free for good. */
+  trying?: boolean;
   /** late: the last payment didn't go through. ending: they've stopped it, so it runs out on `next`. ended: it has. */
   state?: 'paying' | 'late' | 'ending' | 'ended';
   /** The day of the next payment, or when it ends (YYYY-MM-DD). */
@@ -366,6 +368,8 @@ export type YardPlan = {
 
 export type Yard = {
   id: string;
+  /** When it signed up, by the server's clock (an ISO time). */
+  signedUp?: string;
   /** The yard owner chose to remove the yard from Hoof & Home: its data is kept until deleteOn, then deleted for good. */
   closing?: { requestedAt: string; deleteOn: string; byId: string };
   /** The code staff type in to join this yard as staff, from the invite the yard owner shares. */
@@ -380,7 +384,7 @@ export type Yard = {
     referredByName?: string;
     /** Yards that used this yard's referral code. `waiting`: they haven't made their first payment yet. */
     referrals?: { yardId: string; name: string; date: string; waiting?: boolean }[];
-    /** Free months earned that way run until this date (YYYY-MM-DD). */
+    /** Free months earned that way run until this date (YYYY-MM-DD), or FOR_GOOD if it signed up before the price began. */
     freeUntil?: string;
   };
   /** How the yard stands with what it pays Hoof & Home. The server only tells the yard owner. */

@@ -91,7 +91,8 @@ create function tests.told(p_yard text, p_key text) returns text language sql as
 grant execute on all functions in schema tests to anon, authenticated;
 
 -- Four yards, with staff and a horse owner at the first. The person who runs the third is one of Hoof & Home's admins, and
--- runs the fourth as well.
+-- runs the fourth as well. They sign up once there's a price, so they pay.
+select tests.day('2027-01-04');
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000b1', 'ash@example.com', now()),
   ('00000000-0000-0000-0000-0000000000b2', 'birch@example.com', now()),
@@ -120,16 +121,16 @@ select tests.key('pk_' || 'live_tests');
 select tests.ok(public.hh_payments() = 'wrong' and tests.plan('y_ash') = '{"on": false}', 'the wrong kind of key doesn’t open them');
 select tests.ok(tests.asked('%') = 0, 'so Stripe hasn’t been asked anything');
 
--- Before the price starts.
+-- Before the price starts. A yard that's here then is free for good (see further down), so this is only to be sure.
 select tests.key('sk_' || 'live_tests' || chr(10)); -- copied with the end of the line
-select tests.day('2026-12-31');
+select tests.day('2027-01-01');
 select tests.ok(public.hh_payments() = 'live' and tests.plan('y_ash') = '{"on": true}', 'with the key, payments are open');
-select tests.ok(tests.pay('y_ash') ->> 'problem' = 'It’s free until 1 January, so there’s nothing to set up yet.', 'nobody can pay before 1 January');
+select tests.ok(tests.pay('y_ash') ->> 'problem' = 'It’s free until 2 January, so there’s nothing to set up yet.', 'nobody can pay before 2 January');
 select tests.ok(tests.asked('POST%') = 0, 'so Stripe still hasn’t been asked for money');
 
 -- Who can see it and pay.
 select tests.key('sk_' || 'live_tests');
-select tests.day('2027-01-01');
+select tests.day('2027-01-02');
 select tests.login('00000000-0000-0000-0000-0000000000b4');
 select tests.ok(tests.fails($q$select public.yard_plan('y_ash')$q$), 'staff can’t see what the yard pays');
 select tests.ok(public.pay_for_yard('y_ash', 'https://a.example/', 'https://a.example/') ? 'problem', 'staff can’t pay');
@@ -317,6 +318,75 @@ select tests.ok((select j ->> 'payments' from o) = 'live', 'the admin page says 
 select tests.ok((select y -> 'plan' ->> 'state' = 'late' from o, jsonb_array_elements(j -> 'yards') y where y ->> 'id' = 'y_cedar')
   and (select y ->> 'freeUntil' = '2027-08-10' from o, jsonb_array_elements(j -> 'yards') y where y ->> 'id' = 'y_ash'), 'and how each yard’s are going');
 
+-- Yards that signed up before the price started are free for good. Elm's owner signs up in time, and so does Fir's, who only
+-- opens the email to confirm it on 2 January. Gorse's signs up that day, and Holly's was a horse owner before then.
+insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000c1', 'elm@example.com', '2026-12-30 12:00+00', '2026-12-30 12:00+00', '{}'),
+  ('00000000-0000-0000-0000-0000000000c2', 'fir@example.com', '2027-01-02 09:00+00', '2027-01-01 23:59+00', '{"pending": {"yardName": "Fir Farm"}}'),
+  ('00000000-0000-0000-0000-0000000000c3', 'gorse@example.com', '2027-01-02 09:00+00', '2027-01-02 00:01+00', '{"pending": {"yardName": "Gorse Farm"}}'),
+  ('00000000-0000-0000-0000-0000000000c4', 'holly@example.com', '2026-12-30 12:00+00', '2026-12-30 12:00+00', '{"pending": {"code": "ASHYARD"}}');
+create function tests.free(p_yard text) returns boolean language sql as $$
+  select tests.yard(p_yard) -> 'subscription' = '{"freeUntil": "9999-12-31"}' $$;
+select tests.day('2027-01-01');
+select tests.login('00000000-0000-0000-0000-0000000000c1');
+select public.create_yard('y_elm', '{"name":"Elm Farm"}', '{"code":"ELMFARM","staffCode":"STAFF-205","referralCode":"HH-205"}', '[]');
+select tests.logout();
+select tests.ok(tests.free('y_elm'), 'a yard that signs up by the end of 1 January is free for good');
+select tests.day('2027-01-02');
+select tests.login('00000000-0000-0000-0000-0000000000c1');
+select public.create_yard('y_elm2', '{"name":"Elm Two"}', '{"code":"ELMTWO","staffCode":"STAFF-206","referralCode":"HH-206"}', '[]');
+select tests.login('00000000-0000-0000-0000-0000000000c2');
+select public.create_yard('y_fir', '{"name":"Fir Farm"}', '{"code":"FIRFARM","staffCode":"STAFF-207","referralCode":"HH-207"}', '[]');
+select public.create_yard('y_fir2', '{"name":"Fir Two"}', '{"code":"FIRTWO","staffCode":"STAFF-208","referralCode":"HH-208"}', '[]');
+select tests.login('00000000-0000-0000-0000-0000000000c3');
+select public.create_yard('y_gorse', '{"name":"Gorse","subscription":{"freeUntil":"9999-12-31"}}', '{"code":"GORSE1","staffCode":"STAFF-209","referralCode":"HH-209"}', '[]');
+select tests.login('00000000-0000-0000-0000-0000000000c4');
+select public.create_yard('y_holly', '{"name":"Holly Farm"}', '{"code":"HOLLY1","staffCode":"STAFF-210","referralCode":"HH-210"}', '[]');
+select tests.logout();
+select tests.ok(tests.free('y_fir'), 'so is one whose owner signed up in time, but confirmed their email later');
+select tests.ok(not tests.yard('y_elm2') ? 'subscription' and not tests.yard('y_fir2') ? 'subscription', 'a second yard made after that isn’t');
+select tests.ok(not tests.yard('y_gorse') ? 'subscription', 'nor is one that signs up on the day, whatever it says');
+select tests.ok(not tests.yard('y_holly') ? 'subscription', 'nor is a new yard whose owner was only a horse owner before');
+
+select tests.login('00000000-0000-0000-0000-0000000000c1');
+update public.yards set settings = settings - 'subscription' where id = 'y_elm';
+update public.yards set settings = settings || '{"subscription":{"freeUntil":"9999-12-31"}}' where id = 'y_elm2';
+select tests.logout();
+select tests.ok(tests.free('y_elm') and not tests.yard('y_elm2') ? 'subscription', 'a yard owner can’t change which it is');
+
+select tests.day('2027-02-01');
+delete from stripe.asked;
+select tests.ok(tests.pay('y_elm') = '{"problem": "Your yard is free for good, so there’s nothing to pay."}' and tests.asked('%') = 0, 'a yard that’s free for good can’t be asked to pay');
+select tests.ok(tests.pay('y_elm2') ->> 'url' like 'https://checkout.stripe.com/%', 'the others can');
+select tests.login('00000000-0000-0000-0000-0000000000b3');
+select tests.ok((select bool_and(case y ->> 'id' when 'y_elm' then y ->> 'freeUntil' = '9999-12-31' when 'y_elm2' then y ->> 'freeUntil' is null else true end)
+  from jsonb_array_elements(public.admin_overview() -> 'yards') y), 'the admin page can tell which is which');
+
+-- A code earns nothing if either yard never pays, so nothing is promised.
+select tests.login('00000000-0000-0000-0000-0000000000c1');
+select tests.ok(public.apply_referral('y_elm', 'HH-209') ->> 'done' = 'Thanks! We’ve told Gorse.', 'a yard that’s free for good can still say who told it');
+select tests.login('00000000-0000-0000-0000-0000000000c4');
+select tests.ok(public.apply_referral('y_holly', 'HH-207') ->> 'done' = 'Thanks! We’ve told Fir Farm.', 'and be told that another yard has used its code');
+select tests.logout();
+select tests.ok(tests.told('y_gorse', 'referral:y_elm') = 'Elm Farm used your code: Thank you for spreading the word!'
+  and tests.told('y_fir', 'referral:y_holly') = 'Holly Farm used your code: Thank you for spreading the word!', 'with no free months promised to either');
+select tests.ok(tests.yard('y_gorse') -> 'subscription' = '{"referrals": [{"yardId": "y_elm", "name": "Elm Farm", "date": "2027-02-01"}]}', 'or waited for');
+select tests.pay_and_finish('y_holly');
+select tests.ok(tests.told('y_fir', 'referral-paid:y_holly') is null and tests.yard('y_fir') -> 'subscription' ->> 'freeUntil' = '9999-12-31', 'when the other yard pays, it’s still free for good');
+
+-- Running the file again, or for the first time, when there are yards here already.
+update public.yards set settings = settings - 'subscription' where id in ('y_elm', 'y_ash');
+update public.yards set settings = settings || '{"subscription":{"freeUntil":"2027-03-20","referrals":[{"yardId":"y_x","name":"X"}]}}' where id = 'y_fir';
+update public.yards set created_at = '2027-01-04 12:00+00';
+update public.yards set created_at = '2027-01-01 23:59+00' where id = 'y_elm';
+update public.yards set created_at = '2027-01-02 00:00+00' where id = 'y_elm2';
+update public.yards set created_at = '2027-01-02 09:05+00' where id = 'y_fir'; -- just after confirming their email
+\ir ../migrations/20270101000000_yard_plans.sql
+\ir ../../tests/support/clock.sql
+select tests.ok(tests.free('y_elm'), 'a yard that was here by the end of 1 January becomes free for good');
+select tests.ok(tests.yard('y_fir') -> 'subscription' = '{"freeUntil": "9999-12-31", "referrals": [{"yardId": "y_x", "name": "X"}]}', 'so does one whose owner confirmed their email later, in place of any free months, and keeping the yards it told');
+select tests.ok((select count(*) from public.yards where settings -> 'subscription' ->> 'freeUntil' = '9999-12-31') = 2, 'and no others do, even one from the first minute of the day');
+
 -- Trying it out with Stripe's test key: only admins can, and none of it counts afterwards.
 select tests.key('sk_' || 'test_tests');
 delete from stripe.things where kind = 'subscriptions';
@@ -329,5 +399,17 @@ select tests.ok(tests.pay_and_finish('y_cedar') ->> 'state' = 'paying', 'an admi
 select tests.ok(not tests.yard('y_ash') -> 'subscription' ? 'freeUntil', 'which earns nobody free months');
 select tests.key('sk_' || 'live_tests');
 select tests.ok(tests.plan('y_cedar') = '{"on": true}', 'and is forgotten when the live key goes in');
+
+-- An admin's own yard is free for good too, but they can still try paying with a pretend card, even before there's a price.
+select tests.day('2026-12-31');
+select tests.login('00000000-0000-0000-0000-0000000000b3');
+select public.create_yard('y_ivy', '{"name":"Ivy Lodge"}', '{"code":"IVYLODGE","staffCode":"STAFF-211","referralCode":"HH-211"}', '[]');
+select tests.logout();
+select tests.ok(tests.pay('y_ivy') ->> 'problem' like 'Your yard is free for good%', 'an admin’s yard that’s free for good has nothing to pay either');
+select tests.key('sk_' || 'test_tests');
+select tests.ok(tests.plan('y_ivy') = '{"on": true, "trying": true}', 'until they try it with a test key');
+select tests.ok(tests.pay_and_finish('y_ivy') = '{"on": true, "trying": true, "state": "paying", "next": "2027-01-31", "since": "2026-12-31"}', 'when it pays from the same day, like any other');
+select tests.key('sk_' || 'live_tests');
+select tests.ok(tests.plan('y_ivy') = '{"on": true}' and tests.free('y_ivy'), 'and it’s free for good again with the live key');
 
 rollback;

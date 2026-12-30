@@ -759,7 +759,7 @@ export const PRIVACY: Policy = {
 
 export const TERMS: Policy = {
   title: 'Terms of use',
-  updated: '29 December 2026',
+  updated: '30 December 2026',
   intro: [
     {
       p: 'Welcome to Hoof & Home.',
@@ -877,10 +877,11 @@ export const TERMS: Policy = {
         },
         {
           ul: [
-            'Creating a yard account is free.',
-            'From 1 January 2027, each yard pays £10.00 a month. This covers the whole yard, however many horses and people are in it. The Platform is free to use until then.',
-            'Horse owners and yard staff do not pay Hoof & Home.',
+            'Yards that sign up by the end of Friday 1 January 2027 can use Hoof & Home free, forever.',
+            'Yards that sign up from 2 January 2027 pay £10 a month for the whole yard, however many horses, liveries or staff they have. A yard can stop at any time.',
+            'Liveries and staff join free.',
             'A yard owner may choose to pass this cost on to their horse owners. Any such charge should be clearly shown on the relevant invoice, and is between the yard and the horse owner.',
+            'If an invoice shows a Hoof & Home set-up fee for a new livery, the same invoice takes it off in full, so there is nothing to pay for it.',
           ],
         },
         {
@@ -893,7 +894,7 @@ export const TERMS: Policy = {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',
         },
         {
-          p: 'We reserve the right to introduce new charges or amend existing fees. Where changes affect yard owners, we will provide reasonable advance notice.',
+          p: 'We reserve the right to introduce new charges or amend existing fees, but we will not charge a yard that signed up by the end of Friday 1 January 2027 for using Hoof & Home. Where changes affect yard owners, we will provide reasonable advance notice.',
         },
         {
           p: 'Changes to fees will not retrospectively apply to services or transactions already paid for.',

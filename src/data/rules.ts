@@ -2,7 +2,7 @@ import { autoInvoices } from './billing';
 import { gapsText, setupGaps } from './setup';
 import { on } from './features';
 import { daysUntil, remind, vaccineReminders } from './notify';
-import { PRICE, PRICE_FROM, PRICE_FROM_WORDS, SHOWS_PRICE, standing } from './plan';
+import { PRICE, SHOWS_PRICE, standing } from './plan';
 import type { DB, Role } from './types';
 import { addDays, formatDate, invoiceOutstanding, money, today } from './util';
 
@@ -118,9 +118,9 @@ export function setupReminders(d: DB, now = today()): boolean {
 }
 
 /**
- * What the yard pays Hoof & Home: its owner hears once before the price starts, once when it's time to set up the payment,
- * and once each time a payment fails, and the bell stops asking when that's done. A yard still being set up, or one that's
- * leaving, is left in peace.
+ * What the yard pays Hoof & Home: its owner hears once when it's time to set up the payment, and once each time a payment
+ * fails, and the bell stops asking when that's done. A yard still being set up, or one that's leaving, is left in peace, and
+ * so is one that's free for good.
  */
 export function planReminders(d: DB, now = today()): boolean {
   if (!SHOWS_PRICE || d.yard.setupDone === false || d.yard.closing) return false;
@@ -131,13 +131,6 @@ export function planReminders(d: DB, now = today()): boolean {
       .some(Boolean);
   const one = 'one price for your whole yard, however many horses and people';
   switch (standing(d.yard, now)) {
-    case 'free':
-      if (now >= PRICE_FROM) return false;
-      return tell(
-        'price-soon',
-        `Hoof & Home is ${PRICE} from ${PRICE_FROM_WORDS}`,
-        `It’s free until then, and there’s nothing to do yet. It’s ${one}, and you can share it between your horse owners.`,
-      );
     case 'due':
       return tell('price-due', 'Set up your Hoof & Home payment', `It’s ${PRICE} by card: ${one}. It only takes a minute.`);
     case 'late':

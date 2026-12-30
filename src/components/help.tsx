@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { ISSUE_TYPES, TIPS, faqsFor, tipsFor } from '@/data/help';
+import { standing } from '@/data/plan';
 import { sendSupportMessage } from '@/data/support';
 import { useMe, useStore } from '@/data/store';
 import { colors, fonts, space, tabular } from '@/theme';
@@ -108,8 +109,9 @@ export function HowTo() {
 /** Questions and answers: one list for yard owners and staff, another for horse owners (data/help.ts). Tap one to open it. */
 export function Faqs() {
   const me = useMe();
+  const { db } = useStore();
   const [open, setOpen] = useState<number | undefined>(0);
-  const faqs = faqsFor(me.role);
+  const faqs = faqsFor(me.role, standing(db.yard) === 'always');
   return (
     <Card style={{ paddingVertical: 4 }}>
       {faqs.map((f, i) => {

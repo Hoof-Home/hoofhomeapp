@@ -149,7 +149,7 @@ export async function loadYard(yardId: string): Promise<Loaded & { seen: Seen }>
     if (got.length === PAGE) await page(from + PAGE);
   };
   const [yard, codes] = await Promise.all([
-    sb().from('yards').select('id, settings, former, updated_at').eq('id', yardId).single(),
+    sb().from('yards').select('id, created_at, settings, former, updated_at').eq('id', yardId).single(),
     // Everything it has, as `plan` isn't there until its migration has been run. Only the yard owner is sent any of it.
     sb().from('yard_codes').select('*').eq('yard_id', yardId).maybeSingle(),
     page(0),

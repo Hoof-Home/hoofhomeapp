@@ -153,7 +153,13 @@ function words({ page, context, home, meet, chosen }) {
     await context.addInitScript(enter, [signIns++, session, home?.yard]);
   };
   const ask = (text) => call('sql', text, chosen.headers);
-  const settle = () => page.waitForTimeout(250);
+  /** A moment for the app to catch up, and for a pop-up that's closing to have gone: that puts the cursor back where it was. */
+  const settle = async () => {
+    await page.waitForTimeout(250);
+    const closed = () =>
+      [...document.querySelectorAll('[aria-modal]')].every((e) => getComputedStyle(e).pointerEvents !== 'none');
+    await page.waitForFunction(closed, null, { timeout: 3000 }).catch(() => {});
+  };
   /** Waits for whatever was just done to be saved. */
   const saved = async () => {
     await page.waitForTimeout(350);

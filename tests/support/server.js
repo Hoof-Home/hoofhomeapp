@@ -226,9 +226,9 @@ module.exports = async function startServer({ port, database }) {
       }
       const confirm = given.email.includes('needs-confirming');
       const u = await one(
-        `insert into auth.users (email, password, raw_user_meta_data, email_confirmed_at)
-         values (lower($1), $2, $3, case when $4 then null else now() end) returning *`,
-        [given.email, given.password, JSON.stringify(given.data ?? {}), confirm],
+        `insert into auth.users (email, password, raw_user_meta_data, email_confirmed_at, created_at)
+         values (lower($1), $2, $3, case when $4 then null else now() end, coalesce($5::timestamptz, now())) returning *`,
+        [given.email, given.password, JSON.stringify(given.data ?? {}), confirm, day],
       );
       return [200, confirm ? userFor(u) : signIn(u, day)];
     }
@@ -317,6 +317,8 @@ module.exports = async function startServer({ port, database }) {
     try {
       await c.query('begin');
       if (isNew) {
+        // It signed up once there was a price, so it pays, whichever day the tests are run on.
+        await c.query("select set_config('tests.today', '2027-01-04', true)");
         const code = id.slice(2).toUpperCase();
         await c.query('insert into public.yards (id, settings, former) values ($1, $2, $3)', [id, settings, db.former ?? {}]);
         const codes = [`W-${code}`, `STAFF-${code}`, `H-${code}`, { on: false }];

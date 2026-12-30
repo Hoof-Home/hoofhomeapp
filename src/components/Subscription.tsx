@@ -6,7 +6,6 @@ import { on } from '@/data/features';
 import {
   MONTHLY_PRICE,
   PRICE,
-  PRICE_FROM,
   PRICE_FROM_WORDS,
   REFERRAL_FREE_MONTHS,
   SHOWS_PRICE,
@@ -42,6 +41,7 @@ export function Subscription({ justPaid }: { justPaid: boolean }) {
 const day = (iso: string) => formatDate(iso, { weekday: false, year: true });
 
 const PILLS: Record<Standing, { label: string; tone: 'moss' | 'saddle' | 'oat' | 'rose' }> = {
+  always: { label: 'Free for good', tone: 'moss' },
   free: { label: 'Free for now', tone: 'moss' },
   due: { label: 'Not set up', tone: 'saddle' },
   waiting: { label: 'Opening soon', tone: 'oat' },
@@ -56,14 +56,15 @@ type Words = { text: string; button?: string; does?: 'pay' | 'manage'; hint?: st
 /** What the page says about the yard's payments, and the button that goes with it. */
 function wordsFor(yard: Yard): Words {
   const next = yard.plan?.next ?? '';
-  const freeUntil = yard.subscription?.freeUntil ?? '';
   switch (standing(yard)) {
-    case 'free':
-      if (freeUntil <= PRICE_FROM)
-        return { text: `Free until ${PRICE_FROM_WORDS}. There’s nothing to do yet: you’ll be told when to set up your payment.` };
+    case 'always':
       return {
-        text: `You’ve earned free months, so there’s nothing to pay until ${day(freeUntil)}.`,
-        ...(yard.plan?.on && today() >= PRICE_FROM
+        text: `Your yard was here before ${PRICE_FROM_WORDS} 2027, so it never pays. Neither do your staff or horse owners.`,
+      };
+    case 'free':
+      return {
+        text: `You’ve earned free months, so there’s nothing to pay until ${day(yard.subscription?.freeUntil ?? '')}.`,
+        ...(yard.plan?.on
           ? { button: 'Set up payment', does: 'pay', hint: 'If you do it now, nothing is taken before then.', quiet: true }
           : null),
       };
@@ -111,6 +112,7 @@ function Plan({ justPaid }: { justPaid: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const now = standing(db.yard);
+  const always = now === 'always';
   const settled = now === 'paying' || now === 'ending';
 
   // Something may have changed at Stripe since this was last open.
@@ -158,7 +160,13 @@ function Plan({ justPaid }: { justPaid: boolean }) {
     ? { text: 'Checking your payment…' }
     : SHOWS_PRICE
       ? wordsFor(db.yard)
-      : { text: now === 'free' ? 'There’s nothing to pay just now.' : 'You can’t change this in the app.' };
+      : {
+          text: always
+            ? 'There’s nothing to pay.'
+            : now === 'free'
+              ? 'There’s nothing to pay just now.'
+              : 'You can’t change this in the app.',
+        };
 
   return (
     <>
@@ -171,10 +179,12 @@ function Plan({ justPaid }: { justPaid: boolean }) {
       )}
       <Card style={{ marginBottom: 28 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Figure size={26}>{SHOWS_PRICE ? PRICE : 'Your plan'}</Figure>
+          <Figure size={26}>{SHOWS_PRICE && !always ? PRICE : 'Your plan'}</Figure>
           {!checking && <Pill {...PILLS[now === 'paying' && !db.yard.plan?.since ? 'free' : now]} />}
         </Row>
-        {SHOWS_PRICE && <Small style={{ marginTop: 2 }}>One price for your whole yard, however many horses and people.</Small>}
+        {SHOWS_PRICE && !always && (
+          <Small style={{ marginTop: 2 }}>One price for your whole yard, however many horses and people.</Small>
+        )}
         <Body style={{ marginTop: space.md }}>{words.text}</Body>
         {!!problem && <Small style={{ marginTop: space.md, color: colors.rose }}>{problem}</Small>}
         {words.button && words.does && (
@@ -197,7 +207,7 @@ function Plan({ justPaid }: { justPaid: boolean }) {
 
 function PassItOn() {
   const { db, mutate } = useStore();
-  if (!on(db, 'billing')) return null;
+  if (!on(db, 'billing') || standing(db.yard) === 'always') return null; // there's nothing to share
   const owners = sharers(db).length;
   const started = paysFor(db.yard, today().slice(0, 7));
   return (
@@ -231,6 +241,7 @@ function TellAYard() {
   const { db, yards } = useStore();
   const [entering, setEntering] = useState(false);
   const sub = db.yard.subscription;
+  const always = standing(db.yard) === 'always';
   const referrals = sub?.referrals ?? [];
   const referredBy = sub?.referredBy
     ? (sub.referredByName ?? yards.find((y) => y.yard.id === sub.referredBy)?.yard.name)
@@ -244,8 +255,12 @@ function TellAYard() {
   return (
     <Section title="Know another yard?">
       <CodeCard
-        title={`Get ${REFERRAL_FREE_MONTHS} months free`}
-        text={`Share your code. When a yard that uses it makes its first payment, your next ${REFERRAL_FREE_MONTHS} months are free.`}
+        title={always ? 'Tell them about us' : `Get ${REFERRAL_FREE_MONTHS} months free`}
+        text={
+          always
+            ? 'Your yard is free already, so all it earns you is our thanks. The code tells us who to thank.'
+            : `Share your code. When a yard that uses it makes its first payment, your next ${REFERRAL_FREE_MONTHS} months are free.`
+        }
         code={db.yard.referralCode ?? '—'}
         send="Share your code"
         onShare={share}
@@ -259,7 +274,7 @@ function TellAYard() {
               title={r.name}
               subtitle={`Used your code, ${formatDate(r.date)}`}
               right={
-                r.waiting ? (
+                always ? undefined : r.waiting ? (
                   <Pill label="Not paying yet" tone="oat" />
                 ) : (
                   <Pill label={`+${REFERRAL_FREE_MONTHS} months`} tone="moss" />

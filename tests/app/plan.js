@@ -1,5 +1,5 @@
-// What a yard pays Hoof & Home: setting it up, what's said when a payment fails or stops, free months for telling another
-// yard, and sharing it between the horse owners. On the server Stripe is a stand-in, and no money goes anywhere.
+// What a yard pays Hoof & Home: who's free for good, setting it up, what's said when a payment fails or stops, free months for
+// telling another yard, and sharing it between the horse owners. On the server Stripe is a stand-in, and no money goes anywhere.
 const { readFileSync } = require('fs');
 const path = require('path');
 const { test, ok, same, sql } = require('../support/helpers');
@@ -10,6 +10,7 @@ test.describe.configure({ mode: 'default' });
 
 const PAGE = '/yard-settings?tab=Subscription';
 const NOT_PAYING = { on: true };
+const FOR_GOOD = '9999-12-31';
 const PAYING = { on: true, state: 'paying', since: '2027-01-05', next: '2027-03-05' };
 
 /** Makes it a day when payments are open and this yard hasn't set its own up yet. */
@@ -33,59 +34,152 @@ const shares = (invoices) =>
     .map((i) => `${i.ownerId}: ${i.lines.filter((l) => /^Hoof & Home app/.test(l.description)).map((l) => l.unitPrice)}`)
     .sort();
 
-test('the app and the server agree on the price', { tag: '@server' }, async () => {
-  const app = readFileSync(path.join(APP, 'src/data/plan.ts'), 'utf8');
+test('the app, its terms and the server agree on the price', { tag: '@server' }, async () => {
+  const [app, terms] = ['plan.ts', 'policies.ts'].map((file) => readFileSync(path.join(APP, 'src/data', file), 'utf8'));
   const said = (name) => new RegExp(`export const ${name} = '?([\\d.-]+)`).exec(app)?.[1];
-  const [server] = await sql('select hh_price() as pence, hh_price_from()::text as start, hh_free_months() as months');
+  const [server] = await sql(
+    'select hh_price() as pence, hh_price_from()::text as start, hh_free_months() as months, hh_for_good()::text as ever',
+  );
   same(
-    [Number(said('MONTHLY_PRICE')) * 100, said('PRICE_FROM'), Number(said('REFERRAL_FREE_MONTHS'))],
-    [server.pence, server.start, server.months],
-    'the price, the day it starts, and the free months',
+    [Number(said('MONTHLY_PRICE')) * 100, said('PRICE_FROM'), Number(said('REFERRAL_FREE_MONTHS')), said('FOR_GOOD')],
+    [server.pence, server.start, server.months, server.ever],
+    'the price, the day it starts, the free months, and what free for good is',
+  );
+  const from = new Date(said('PRICE_FROM'));
+  const inWords = (day, parts) => day.toLocaleDateString('en-GB', { timeZone: 'UTC', ...parts });
+  const date = (day) => inWords(day, { day: 'numeric', month: 'long', year: 'numeric' });
+  const lastFree = new Date(from - 864e5);
+  for (const promise of [
+    `Yards that sign up by the end of ${inWords(lastFree, { weekday: 'long' })} ${date(lastFree)} can use Hoof & Home free, forever.`,
+    `Yards that sign up from ${date(from)} pay £${said('MONTHLY_PRICE')} a month for the whole yard`,
+  ])
+    ok(terms.includes(promise), `The terms don’t say “${promise}”`);
+});
+
+/* ---------- Yards that were here before it started ---------- */
+
+/** Makes this yard one of those, with payments open to the others. */
+async function hereFirst({ prep, stripe, home }) {
+  if (home) await stripe.on();
+  await prep(({ yard }) => {
+    yard.plan = NOT_PAYING;
+    yard.subscription = { freeUntil: FOR_GOOD };
+  });
+}
+
+test('a yard that was here before it started is free for good', async ({ api, date, go, see, gone, tap, db }) => {
+  await hereFirst(api);
+  for (const day of ['2027-01-01', '2027-01-02', '2029-06-15']) {
+    await date(day);
+    await go(PAGE);
+    await see('Free for good');
+    await see('Your yard was here before 2 January 2027, so it never pays. Neither do your staff or horse owners.');
+    await gone(/£10|Set up payment|Pass it on|months free/);
+    await go('/attention');
+    await gone(/Hoof & Home payment/);
+  }
+  await go('/help?tab=FAQs');
+  await tap(/^What does Hoof & Home cost\?/);
+  await see(/^Nothing, for your yard\. It was here before 2 January 2027, so it’s free for good/);
+  await gone(/How do I (stop paying|get free months)|promo code/);
+  same(told(await db(), /£10|free for good|Hoof & Home payment/), [], 'and nobody is told anything about it');
+});
+
+test('so is one the server hasn’t marked, going by when it signed up', async ({ api, go, see, gone, db, home, prep }) => {
+  // It marks them when 20270101000000_yard_plans.sql is run on it, which may be late.
+  const signedUp = (at) =>
+    home
+      ? sql(`update public.yards set created_at = '${at}' where id = '${home.yard}'`)
+      : prep(({ yard }) => void (yard.signedUp = at));
+  await notPaying(api);
+  await signedUp('2027-01-02T00:00:00+00:00');
+  await go('/notifications');
+  await see('Set up your Hoof & Home payment');
+  await signedUp('2027-01-01T23:59:59+00:00');
+  await go(PAGE);
+  await see('Free for good');
+  await gone(/£10|Set up payment/);
+  await go('/attention');
+  await gone(/Hoof & Home payment/);
+  ok(
+    (await db()).notifications.filter((n) => /Hoof & Home payment/.test(n.title)).every((n) => n.read),
+    'and the bell stops asking',
   );
 });
 
-/* ---------- Before it starts ---------- */
+test(
+  'signing up says what it costs, and in time it’s free for good',
+  { tag: '@nobody' },
+  async ({ api, date, go, tap, fill, see, arrive, page, home }) => {
+    const signUp = async (yard, says) => {
+      await go('/signup');
+      await tap(/^I run a yard/, { role: 'radio' });
+      await see(says);
+      await fill('Your yard’s name', yard);
+      await fill('Your name', 'Sam Elm');
+      await fill('Email', `sam.${Math.random().toString(36).slice(2, 9)}@example.com`);
+      await fill('Password', 'a good password');
+      await tap('Create my yard');
+      await arrive('/setup/yard');
+      await page.waitForTimeout(500);
+      if (home)
+        return (await sql(`select settings -> 'subscription' as s from public.yards where settings ->> 'name' = '${yard}'`))[0].s;
+      return page.evaluate(
+        (name) =>
+          Object.keys(localStorage)
+            .filter((k) => k.startsWith('hoofandhome:yard:'))
+            .map((k) => JSON.parse(localStorage.getItem(k)).yard)
+            .find((y) => y.name === name).subscription,
+        yard,
+      );
+    };
+    const [early, late] = ['Early', 'Late'].map((x) => `${x} Farm ${Math.random().toString(36).slice(2, 7)}`);
+    await date('2027-01-01');
+    if (home) await api.stripe.on();
+    const inTime = await signUp(
+      early,
+      'Free for good if you sign up before 2 January. From then it’s £10 a month for new yards.',
+    );
+    same(inTime, { freeUntil: FOR_GOOD }, 'in time');
+    await go(PAGE);
+    await see('Free for good');
 
-test('before it starts: what it will cost, and nothing to do yet', async ({
-  api,
-  date,
-  stripe,
-  prep,
-  go,
-  see,
-  gone,
-  db,
-  as,
-  home,
-}) => {
-  await date('2026-12-15');
-  if (home) await stripe.on();
-  else await prep((yard) => void (yard.yard.plan = NOT_PAYING));
-  await go(PAGE);
-  await see('£10 a month');
-  await see('Free for now');
-  await see(/^Free until 1 January\. There’s nothing to do yet/);
-  await gone(/^Set up payment/);
-  await go('/notifications');
-  await see('Hoof & Home is £10 a month from 1 January');
-  await go('/attention');
-  await gone(/Hoof & Home payment/);
-  await api.go('/yard');
-  same(told(await db(), /£10 a month/), ['u_yard'], 'only the yard owner is told, and only once');
-  await as('u_olivia', '/notifications');
-  await gone(/a month from/);
-});
+    await page.evaluate(() => localStorage.clear());
+    await date('2027-01-02');
+    const after = await signUp(late, '£10 a month for your whole yard. You don’t need a card to sign up.');
+    same(after ?? null, null, 'after that');
+    await go(PAGE);
+    await see(/^Pay by card: £10\.00 today/);
+  },
+);
 
-test('signing up says what it costs', { tag: '@nobody' }, async ({ date, go, tap, see }) => {
-  await date('2026-12-15');
-  await go('/signup');
-  await tap(/^I run a yard/, { role: 'radio' });
-  await see('£10 a month for your whole yard from 1 January. Free until then.');
-  await date('2027-01-05');
-  await go('/signup');
-  await tap(/^I run a yard/, { role: 'radio' });
-  await see('£10 a month for your whole yard. You don’t need a card to sign up.');
-});
+test(
+  'signing up on New Year’s Day, and only opening the email the day after, is in time',
+  { tag: ['@server', '@nobody'] },
+  async ({ date, go, tap, fill, see, arrive }) => {
+    const email = `noel.needs-confirming.${Math.random().toString(36).slice(2, 9)}@example.com`;
+    await date('2027-01-01');
+    await go('/signup');
+    await tap(/^I run a yard/, { role: 'radio' });
+    await fill('Your yard’s name', 'Holly Farm');
+    await fill('Your name', 'Noel Eve');
+    await fill('Email', email);
+    await fill('Password', 'a good password');
+    await tap('Create my yard');
+    await see('Check your email');
+    await sql(`update auth.users set email_confirmed_at = now() where email = '${email}'`);
+
+    await date('2027-01-02');
+    await go('/login?confirmed=1');
+    await fill('Email', email);
+    await fill('Password', 'a good password');
+    await tap('Log in', { exact: true });
+    await see(/^Good .*, Noel/);
+    await arrive('/yard');
+    await go(PAGE);
+    await see('Free for good');
+  },
+);
 
 /* ---------- Paying ---------- */
 
@@ -272,7 +366,7 @@ test('nobody else at the yard hears about it', { tag: '@staff' }, async ({ api, 
 test(
   'a server that has never heard of paying',
   { tag: ['@server', '@errors-expected'] },
-  async ({ date, go, see, gone, context }) => {
+  async ({ date, go, see, gone, context, home }) => {
     // As the live one is until 20270101000000_yard_plans.sql has been run on it.
     await context.route('**/rest/v1/rpc/{yard_plan,pay_for_yard,manage_yard_plan}', (r) =>
       r.fulfill({
@@ -289,6 +383,11 @@ test(
     await gone(/Hoof & Home payment/);
     await go('/yard');
     await see('Willowbrook Farm');
+    // It doesn't know which yards are free for good either, but the app does.
+    await sql(`update public.yards set created_at = '2026-12-20' where id = '${home.yard}'`);
+    await go(PAGE);
+    await see('Free for good');
+    await gone('Opening soon');
   },
 );
 
@@ -462,5 +561,11 @@ test(
     await stripe.on('pk_live_tests');
     await go('/admin');
     await see('That isn’t the right key');
+
+    await stripe.on();
+    await says('Not set up');
+    await sql(`update public.yards set created_at = '2026-12-20' where id = '${home.yard}'`);
+    await says('Free for good');
+    await see(/\d+ free for good/);
   },
 );

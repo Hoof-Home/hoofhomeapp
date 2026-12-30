@@ -1,10 +1,11 @@
--- What each yard pays Hoof & Home: £10 a month from 1 January 2027, one price for the whole yard.
+-- What each yard pays Hoof & Home: £10 a month if it signs up from 2 January 2027, one price for the whole yard. Yards that
+-- signed up before then stay free for good.
 --
 -- Stripe takes the money. This file lets a yard owner set the payment up, change their card or stop (Yard settings ›
 -- Subscription), finds out from Stripe how each yard's payments are going, and shows that on the admin page (/admin).
 --
 -- Running it charges nobody. A yard only pays once its owner has put their own card in on Stripe's page, and nobody can do
--- that before 1 January 2027, or before Stripe is connected:
+-- that before 2 January 2027, or before Stripe is connected:
 --
 --   1. In Stripe, find your live secret key (Developers › API keys). It starts with sk_live_.
 --   2. In Supabase, open the Vault and add it as a new secret, with the name stripe_secret_key.
@@ -13,7 +14,8 @@
 -- Keep that key to yourself: it doesn't belong in this file, the app, an email or a chat. Deleting the secret stops anyone
 -- new from paying. Yards that pay already carry on, as it's Stripe that takes each payment, until they're stopped there.
 --
--- Run this after the earlier files in this folder. Running it twice does no harm.
+-- Run this after the earlier files in this folder. Running it twice does no harm. Run it before 2 January 2027 if you can, so
+-- that it's there for whoever signs up in the last few hours.
 
 do $$
 begin
@@ -24,7 +26,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- The price. The app shows people the same three numbers from src/data/plan.ts, so change them there too.
+-- The price. The app shows people the same numbers from src/data/plan.ts, so change them there too.
 -- Yards that are paying already stay on the price they signed up at.
 -- ---------------------------------------------------------------------------------------------------------------
 
@@ -32,13 +34,78 @@ $$;
 create or replace function public.hh_price() returns integer
 language sql immutable set search_path = '' as $$ select 1000 $$;
 
--- The first day anyone pays.
+-- The first day anyone pays. Yards that sign up before then never do.
 create or replace function public.hh_price_from() returns date
-language sql immutable set search_path = '' as $$ select date '2027-01-01' $$;
+language sql immutable set search_path = '' as $$ select date '2027-01-02' $$;
 
 -- Free months a yard gets for each other yard that uses its code, once that yard has made its first payment.
 create or replace function public.hh_free_months() returns integer
 language sql immutable set search_path = '' as $$ select 3 $$;
+
+-- When the free months end for a yard that's free for good: the last day there is.
+create or replace function public.hh_for_good() returns date
+language sql immutable set search_path = '' as $$ select date '9999-12-31' $$;
+
+-- The day it is in the UK.
+create or replace function public.hh_today() returns date
+language sql stable set search_path = '' as $$ select (now() at time zone 'Europe/London')::date $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Yards that signed up before the price began: free for good
+-- ---------------------------------------------------------------------------------------------------------------
+
+-- Whether this moment was in time, going by the clock in the UK.
+create or replace function public.hh_in_time(p_when timestamptz) returns boolean
+language sql stable set search_path = ''
+as $$ select (p_when at time zone 'Europe/London')::date < public.hh_price_from() $$;
+
+-- Whether a yard is one of those.
+create or replace function public.hh_free_for_good(p_yard text) returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.yards
+    where id = p_yard and (settings -> 'subscription' ->> 'freeUntil')::date = public.hh_for_good());
+$$;
+
+-- A new yard, if it's in time. So is one whose owner signed up in time but only opened the email to confirm it afterwards:
+-- until their yard is made, its name waits with their sign-up.
+create or replace function public.yards_before_insert() returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if public.hh_today() < public.hh_price_from() or (
+    exists (select 1 from auth.users
+      where id = auth.uid() and raw_user_meta_data -> 'pending' ? 'yardName' and public.hh_in_time(created_at))
+    and not exists (select 1 from public.memberships where user_id = auth.uid() and role = 'yard')
+  ) then
+    new.settings := jsonb_set(new.settings, '{subscription}',
+      coalesce(new.settings -> 'subscription', '{}'::jsonb) || jsonb_build_object('freeUntil', public.hh_for_good()));
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists yards_before_insert on public.yards;
+create trigger yards_before_insert
+  before insert on public.yards
+  for each row execute function public.yards_before_insert();
+
+-- Those that are here already. In case this is first run after the price began, that takes in anyone's first yard if they
+-- signed up in time and only confirmed their email afterwards.
+update public.yards y
+  set settings = jsonb_set(y.settings, '{subscription}',
+    coalesce(y.settings -> 'subscription', '{}'::jsonb) || jsonb_build_object('freeUntil', public.hh_for_good()))
+  where not public.hh_free_for_good(y.id) and (public.hh_in_time(y.created_at) or exists (
+    select 1 from public.memberships m join auth.users u on u.id = m.user_id
+      where m.yard_id = y.id and m.role = 'yard'
+        and public.hh_in_time(u.created_at) and not public.hh_in_time(u.email_confirmed_at)
+        and not exists (select 1 from public.memberships n join public.yards o on o.id = n.yard_id
+          where n.user_id = u.id and n.role = 'yard' and o.created_at < y.created_at)));
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- What's kept
@@ -78,10 +145,6 @@ begin
   end if;
 end;
 $$;
-
--- The day it is in the UK.
-create or replace function public.hh_today() returns date
-language sql stable set search_path = '' as $$ select (now() at time zone 'Europe/London')::date $$;
 
 -- Stripe writes moments as seconds since 1970. This is the day one falls on in the UK.
 create or replace function public.hh_day(p_seconds text) returns date
@@ -153,6 +216,15 @@ as $$
     else false
   end;
 $$;
+
+-- Whether this yard is an admin's, for trying it out with Stripe's test key. It pays then, with a pretend card, even if it's
+-- really free for good or the price hasn't begun, so that all of this can be tried before anyone pays for real.
+create or replace function public.hh_trying(p_yard text) returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$ select public.hh_payments() = 'test' and public.hh_plan_open(p_yard) $$;
 
 -- Asks Stripe something, and gives back its answer. If Stripe doesn't know the thing it was asked about, the answer has an
 -- 'error' in it. Anything else that goes wrong is raised.
@@ -304,7 +376,8 @@ declare
   v jsonb;
 begin
   select jsonb_strip_nulls(jsonb_build_object(
-      'on', public.hh_plan_open(p_yard), 'state', p.state, 'next', p.next_on, 'since', p.since))
+      'on', public.hh_plan_open(p_yard), 'trying', case when public.hh_trying(p_yard) then true end,
+      'state', p.state, 'next', p.next_on, 'since', p.since))
     into v from (select p_yard as id) y
       left join public.yard_plans p on p.yard_id = y.id and (p.live or public.hh_payments() <> 'live');
   update public.yard_codes set plan = v where yard_id = p_yard and plan is distinct from v;
@@ -332,6 +405,8 @@ begin
     into v_closing, v_free from public.yards where id = p_yard;
   if not found then
     v_closing := true; -- the yard has been deleted
+  elsif public.hh_trying(p_yard) then
+    v_free := null;
   elsif v_free > public.hh_today() + 729 then
     v_free := public.hh_today() + 729; -- Stripe can't plan more than two years ahead
   end if;
@@ -459,8 +534,9 @@ begin
     from public.yards where id = p_yard;
   select settings -> 'subscription' into v_sub from public.yards where id = v_ref for update;
   -- Until 2027 they were given as soon as the code was used, so only those still waiting are.
-  if not exists (select 1 from jsonb_array_elements(coalesce(v_sub -> 'referrals', '[]'::jsonb)) r
-                  where r ->> 'yardId' = p_yard and r ->> 'waiting' = 'true') then
+  if public.hh_free_for_good(v_ref) or not exists (
+    select 1 from jsonb_array_elements(coalesce(v_sub -> 'referrals', '[]'::jsonb)) r
+      where r ->> 'yardId' = p_yard and r ->> 'waiting' = 'true') then
     return;
   end if;
 
@@ -498,7 +574,8 @@ end;
 $$;
 
 -- Thanks another yard for telling this one about Hoof & Home, by its code. Its free months come with this yard's first
--- payment. How many is decided here: p_months is only there for older versions of the app, which send it.
+-- payment, unless one of the two is free for good: then there's nothing to earn, or no payment to earn it with. How many is
+-- decided here: p_months is only there for older versions of the app, which send it.
 create or replace function public.apply_referral(p_yard text, p_code text, p_months integer default 3)
 returns jsonb
 language plpgsql
@@ -511,6 +588,7 @@ declare
   v_ref_name text;
   v_name text;
   v_paid boolean;
+  v_earns boolean;
   u record;
 begin
   if public.my_role(p_yard) is distinct from 'yard' then
@@ -529,6 +607,7 @@ begin
   select settings ->> 'name' into v_name from public.yards where id = p_yard;
   select settings ->> 'name' into v_ref_name from public.yards where id = v_ref;
   v_paid := exists (select 1 from public.yard_plans where yard_id = p_yard and first_paid is not null);
+  v_earns := not public.hh_free_for_good(p_yard) and not public.hh_free_for_good(v_ref);
 
   perform set_config('hh.trusted', 'on', true);
   update public.yards
@@ -539,24 +618,27 @@ begin
     set settings = jsonb_set(settings, '{subscription}',
       coalesce(settings -> 'subscription', '{}'::jsonb) || jsonb_build_object(
         'referrals', coalesce(settings -> 'subscription' -> 'referrals', '[]'::jsonb) || jsonb_build_array(
-          jsonb_build_object('yardId', p_yard, 'name', v_name, 'date', public.hh_today(), 'waiting', true))))
+          jsonb_strip_nulls(jsonb_build_object('yardId', p_yard, 'name', v_name, 'date', public.hh_today(),
+            'waiting', case when v_earns then true end)))))
     where id = v_ref;
 
-  if v_paid then
+  if v_paid and v_earns then
     perform public.hh_thank_referrer(p_yard);
   else
     for u in select user_id from public.memberships where yard_id = v_ref and role = 'yard' loop
       perform public.hh_notify(v_ref, u.user_id::text, 'payment', 'referral:' || p_yard,
         coalesce(v_name, 'A yard') || ' used your code',
-        'When they make their first payment, your next ' || public.hh_free_months()
-          || ' months are free. Thank you for spreading the word!',
+        case when v_earns then 'When they make their first payment, your next ' || public.hh_free_months() || ' months are free. '
+          else '' end || 'Thank you for spreading the word!',
         '/yard-settings?tab=Subscription');
     end loop;
   end if;
   perform set_config('hh.trusted', '', true);
-  return jsonb_build_object('name', v_ref_name, 'done',
-    'Thanks! ' || coalesce(v_ref_name, 'That yard') || ' gets ' || public.hh_free_months() || ' months free'
-      || case when v_paid then '.' else ' when you make your first payment.' end);
+  return jsonb_build_object('name', v_ref_name, 'done', case
+    when not v_earns then 'Thanks! We’ve told ' || coalesce(v_ref_name, 'that yard') || '.'
+    else 'Thanks! ' || coalesce(v_ref_name, 'That yard') || ' gets ' || public.hh_free_months() || ' months free'
+      || case when v_paid then '.' else ' when you make your first payment.' end
+    end);
 end;
 $$;
 
@@ -653,6 +735,7 @@ as $$
 declare
   y jsonb;
   p public.yard_plans;
+  v_trying boolean := public.hh_trying(p_yard);
   v_free date;
   v_fields jsonb;
   a jsonb;
@@ -661,8 +744,10 @@ begin
     return jsonb_build_object('problem', 'Only the yard owner can do that.');
   end if;
   select settings into y from public.yards where id = p_yard;
-  v_free := greatest((y -> 'subscription' ->> 'freeUntil')::date, public.hh_today());
-  if public.hh_today() < public.hh_price_from() then
+  v_free := greatest(case when not v_trying then (y -> 'subscription' ->> 'freeUntil')::date end, public.hh_today());
+  if public.hh_free_for_good(p_yard) and not v_trying then
+    return jsonb_build_object('problem', 'Your yard is free for good, so there’s nothing to pay.');
+  elsif public.hh_today() < public.hh_price_from() and not v_trying then
     return jsonb_build_object('problem',
       'It’s free until ' || to_char(public.hh_price_from(), 'FMDD FMMonth') || ', so there’s nothing to set up yet.');
   elsif not public.hh_plan_open(p_yard) then
@@ -896,10 +981,11 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------
 
 revoke execute on function
-  public.hh_price(), public.hh_price_from(), public.hh_free_months(), public.hh_today(), public.hh_day(text),
+  public.hh_price(), public.hh_price_from(), public.hh_free_months(), public.hh_for_good(), public.hh_today(),
+  public.hh_in_time(timestamptz), public.hh_free_for_good(text), public.yards_before_insert(), public.hh_day(text),
   public.hh_seconds(date), public.hh_escape(text), public.hh_stripe_key(), public.hh_payments(), public.hh_plan_open(text),
-  public.hh_stripe(text, text, jsonb), public.hh_stripe_price(), public.hh_stripe_portal(), public.hh_plan_state(jsonb),
-  public.hh_plan_next(jsonb), public.hh_plan_since(jsonb, date), public.hh_plan_tell(text),
+  public.hh_trying(text), public.hh_stripe(text, text, jsonb), public.hh_stripe_price(), public.hh_stripe_portal(),
+  public.hh_plan_state(jsonb), public.hh_plan_next(jsonb), public.hh_plan_since(jsonb, date), public.hh_plan_tell(text),
   public.hh_plan_settle(text, jsonb), public.hh_plan_save(text, jsonb), public.hh_plan_check(text),
   public.hh_thank_referrer(text), public.hh_plan_problem(text), public.hh_way_back(text)
   from public, anon, authenticated;

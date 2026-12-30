@@ -188,8 +188,9 @@ export function seed(): DB {
   const month = (monthsAgo: number) => formatDate(sent(monthsAgo), { weekday: false }).split(' ')[1];
 
   const earlier = earlierInvoices(sent, month);
-  // It pays Hoof & Home on the first of each month.
-  const nextPayment = t < PRICE_FROM ? PRICE_FROM : addMonths(`${t.slice(0, 7)}-01`, 1);
+  // It has paid Hoof & Home each month since anyone did.
+  let nextPayment = PRICE_FROM;
+  while (nextPayment <= t) nextPayment = addMonths(nextPayment, 1);
 
   return {
     version: DB_VERSION,

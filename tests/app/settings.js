@@ -228,12 +228,21 @@ test('lessons: who gives them, and prices that follow the 30 minutes', async ({ 
   same(await value('Price of 60 minutes'), '80', 'an hour is twice that');
 });
 
-test('subscription: another yard’s code, but not your own or a made-up one', async ({ api, tap, fill, see, codes, oakfield }) => {
+test('subscription: another yard’s code, but not your own or a made-up one', async ({
+  api,
+  date,
+  tap,
+  fill,
+  see,
+  codes,
+  oakfield,
+}) => {
   // plan.js has the rest of what's on this page.
   const use = async (code) => {
     await fill('Code', code);
     await tap('Use this code');
   };
+  await date('2027-01-05');
   const theirs = await oakfield();
   await open(api, 'Subscription');
   await tap(/^Enter a code/, { role: 'link' });
