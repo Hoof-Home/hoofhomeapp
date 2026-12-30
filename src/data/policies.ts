@@ -747,7 +747,7 @@ export const PRIVACY: Policy = {
 
 export const TERMS: Policy = {
   title: 'Terms of use',
-  updated: '17 December 2026',
+  updated: '30 December 2026',
   intro: [
     {
       p: 'Welcome to Hoof & Home.',
@@ -865,16 +865,17 @@ export const TERMS: Policy = {
         },
         {
           ul: [
-            'Creating a yard account is free.',
-            'A £2.00 set-up fee applies to each new livery added to a yard.',
-            'A yard owner may choose to pass this fee on to the relevant horse owner, where applicable. Any such charge or discount should be clearly shown on the relevant invoice.',
+            'Yards that sign up by the end of Friday 1 January 2027 can use Hoof & Home free, forever.',
+            'Yards that sign up from 2 January 2027 pay £10 a month for the whole yard, however many horses, liveries or staff they have. A yard can stop at any time.',
+            'Liveries and staff join free.',
+            'If an invoice shows a Hoof & Home set-up fee for a new livery, the same invoice takes it off in full, so there is nothing to pay for it.',
           ],
         },
         {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',
         },
         {
-          p: 'We reserve the right to introduce new charges or amend existing fees. Where changes affect yard owners, we will provide reasonable advance notice.',
+          p: 'We reserve the right to introduce new charges or amend existing fees, but we will not charge a yard that signed up by the end of Friday 1 January 2027 for using Hoof & Home. Where changes affect yard owners, we will provide reasonable advance notice.',
         },
         {
           p: 'Changes to fees will not retrospectively apply to services or transactions already paid for.',
