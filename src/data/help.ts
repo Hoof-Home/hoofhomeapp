@@ -64,6 +64,10 @@ export const YARD_FAQS: Faq[] = [
     a: 'From Today or Requests. Tap Accept, then Done when it’s finished. If you can’t do it, tap “Can’t do it” and give a one-line reason: the owner is told.',
   },
   {
+    q: 'Somebody asked me for an extra in person. How does it get on their bill?',
+    a: 'Today → “Log an extra”. Pick the horse, or several, tick what they had and tap “Log it”. It goes on the owner’s next invoice and they’re told. If it still needs doing, untick “It’s already done” or pick a later day, and it goes on your list instead.',
+  },
+  {
     q: 'Can I invoice everyone at once?',
     a: 'Yes. Billing → “Invoice everyone” makes one invoice per owner for the month, with livery, extras and lessons on it. Tap a horse’s “Here for part of the month?” if they came or left part way through. To have it done for you, turn on Billing → “Automatic monthly invoices”.',
     for: ['yard'],

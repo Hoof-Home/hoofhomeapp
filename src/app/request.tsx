@@ -61,6 +61,8 @@ export default function RequestScreen() {
   const mine = r.ownerId === me.id;
   const open = pending || accepted;
   const billed = !!service?.invoiced;
+  // Put down by the yard, not asked for in the app: nothing was sent or accepted.
+  const logged = service?.loggedBy;
   const tone =
     status === 'Done' || (!yardSide && accepted) ? 'moss' : raw === 'Not done' || raw === 'Cancelled' ? 'rose' : 'saddle';
   const name = (uid?: string) => db.users.find((u) => u.id === uid)?.name;
@@ -84,7 +86,7 @@ export default function RequestScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: care ? 'Owner request' : 'Service request' }} />
+      <Stack.Screen options={{ title: care ? 'Owner request' : logged ? 'Extra' : 'Service request' }} />
       <Card style={{ marginBottom: space.md }}>
         <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
           <HorseAvatar name={horse?.name ?? '?'} colour={horse?.colour ?? 'Bay'} photo={horse?.photo} size={52} />
@@ -117,6 +119,12 @@ export default function RequestScreen() {
               )}
             </View>
           </Row>
+        ) : logged ? (
+          !yardSide && (
+            <Small style={{ marginTop: space.md }}>
+              {`${name(logged)?.split(' ')[0] ?? 'The yard'} added this for you. If it doesn’t look right, message the yard.`}
+            </Small>
+          )
         ) : (
           <Steps
             now={pending ? 0 : accepted ? 1 : 2}
@@ -129,7 +137,7 @@ export default function RequestScreen() {
         )}
 
         {item && <RequestButtons item={item} />}
-        {!yardSide && open && (
+        {!yardSide && open && !logged && (
           <Small style={{ marginTop: space.md }}>
             {pending
               ? 'The yard will accept it, then let you know when it’s done.'
@@ -158,7 +166,8 @@ export default function RequestScreen() {
           rows={[
             ['For', formatDate(r.date, { year: true })],
             ['Stable', yardSide && horseWhere(db, r.horseId)],
-            ['From', yardSide && owner?.name],
+            [logged ? 'Owner' : 'From', yardSide && owner?.name],
+            ['Added by', !!logged && (name(logged) ?? 'The yard')],
             ['Sent', when(care?.at)],
             ['Notes', service?.notes],
             [

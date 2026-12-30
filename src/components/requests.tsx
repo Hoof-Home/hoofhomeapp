@@ -6,6 +6,7 @@ import {
   type RequestItem,
   acceptRequest,
   cancelRequest,
+  removeLogged,
   setRequestDone,
   setRequestNotDone,
   setYardNote,
@@ -145,6 +146,16 @@ export function RequestButtons({ item, onOpen }: { item: RequestItem; onOpen?: (
     );
   const undoAccept = () => mutate((d) => unacceptRequest(d, id));
   const undoDone = () => mutate((d) => setRequestDone(d, id, false, me.id));
+  // One the yard put down itself was never waiting to be done, so a mistake comes off altogether.
+  const takeOff = () =>
+    confirm(
+      `Take this off? ${first} won’t be charged for it.`,
+      () => {
+        mutate((d) => removeLogged(d, id));
+        toast('Taken off');
+      },
+      'Take it off',
+    );
 
   const open = !item.done && !item.notDone;
   const fill = { flex: 1, paddingHorizontal: space.sm };
@@ -169,12 +180,13 @@ export function RequestButtons({ item, onOpen }: { item: RequestItem; onOpen?: (
             items={[
               item.pending && { icon: 'check-square', label: 'It’s already done', onPress: done },
               item.pending && { icon: 'x-square', label: 'It wasn’t done', onPress: notDone },
-              !item.pending && {
-                icon: 'rotate-ccw',
-                label: 'Undo accept',
-                hint: 'Goes back to a new request',
-                onPress: undoAccept,
-              },
+              !item.pending &&
+                !item.loggedBy && {
+                  icon: 'rotate-ccw',
+                  label: 'Undo accept',
+                  hint: 'Goes back to a new request',
+                  onPress: undoAccept,
+                },
               { icon: 'edit-3', label: item.note ? 'Change the yard note' : 'Add a yard note', onPress: () => setNoting(true) },
               onOpen && { icon: 'file-text', label: 'Open the request', onPress: onOpen },
               !item.pending && { icon: 'slash', label: 'Cancel the request', danger: true, onPress: () => setSaying(true) },
@@ -188,7 +200,12 @@ export function RequestButtons({ item, onOpen }: { item: RequestItem; onOpen?: (
               {['Done', item.doneBy && `by ${item.doneBy}`, item.doneAt && formatTime(item.doneAt)].filter(Boolean).join(' ')}
               {item.invoiced ? ' · on an invoice, so it can’t be undone' : ''}
             </Small>
-            {!item.invoiced && <LinkText icon="rotate-ccw" label="Undo" onPress={undoDone} />}
+            {!item.invoiced &&
+              (item.loggedBy ? (
+                <LinkText icon="x" label="Take off" onPress={takeOff} />
+              ) : (
+                <LinkText icon="rotate-ccw" label="Undo" onPress={undoDone} />
+              ))}
           </Row>
         )
       )}
@@ -239,14 +256,19 @@ export function RequestRow({ item, showDay = true, showPrice }: { item: RequestI
       <Pressable
         onPress={open}
         accessibilityRole="link"
-        accessibilityLabel={`${item.what}, ${relativeDay(item.date)}, from ${item.owner}. ${item.status}`}
+        accessibilityLabel={`${item.what}, ${relativeDay(item.date)}, ${item.loggedBy ? 'for' : 'from'} ${item.owner}. ${item.status}`}
         style={({ pressed, hovered }: Press) => [eased, (pressed || hovered) && { opacity: 0.7 }]}
       >
         <Row style={{ alignItems: 'flex-start' }} gap={space.md}>
           <View style={{ flex: 1 }}>
             <Strong style={item.done && { color: colors.muted, textDecorationLine: 'line-through' }}>{item.what}</Strong>
             <Small>
-              {[showDay && relativeDay(item.date), `From ${item.owner}`, showPrice && !!item.price && money(item.price)]
+              {[
+                showDay && relativeDay(item.date),
+                `${item.loggedBy ? 'For' : 'From'} ${item.owner}`,
+                showPrice && !!item.price && money(item.price),
+                item.loggedBy && `added by ${item.loggedBy.split(' ')[0]}`,
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </Small>

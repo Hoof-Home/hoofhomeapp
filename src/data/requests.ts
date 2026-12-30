@@ -1,6 +1,6 @@
 import { on } from './features';
-import { notifyRequestOutcome } from './notify';
-import type { AppNotification, DB, Invoice } from './types';
+import { notifyExtrasLogged, notifyRequestOutcome } from './notify';
+import type { AppNotification, DB, Invoice, ServiceRequest } from './types';
 import { addDays, careLabel, formatDate, horseWhere, invoiceOutstanding, money, today, uid, withQty } from './util';
 
 /** Takes back what an owner was told, when the thing it was about is undone. */
@@ -113,6 +113,8 @@ export type RequestItem = {
   pending: boolean;
   /** An extra service rather than a care request. */
   service?: boolean;
+  /** Who at the yard put it down, if the owner didn't ask for it in the app. */
+  loggedBy?: string;
   /** Why it was cancelled. */
   reason?: string;
   status: string;
@@ -182,6 +184,7 @@ function requestItems(db: DB, keep: (r: { id: string; date: string; status: stri
     notDone: r.status === 'Not done' || r.status === 'Cancelled',
     pending: r.status === 'Requested',
     service: true,
+    loggedBy: r.loggedBy && (db.users.find((u) => u.id === r.loggedBy)?.name ?? 'the yard'),
     reason: r.reason,
     status:
       r.status === 'Done' || r.status === 'Not done' || r.status === 'Cancelled'
@@ -238,6 +241,58 @@ export function answerService(d: DB, id: string, done: boolean) {
       `/request?id=${r.id}`,
     );
   }
+}
+
+/** Extras the yard has already done, or has just been asked for: the same ones for each of these horses, on one day. */
+export function extrasFor(
+  db: DB,
+  horseIds: string[],
+  services: { id: string; quantity?: number }[],
+  how: Pick<ServiceRequest, 'date' | 'status' | 'notes' | 'loggedBy'>,
+): ServiceRequest[] {
+  return db.horses
+    .filter((h) => horseIds.includes(h.id))
+    .flatMap((h) =>
+      services.map((s) => ({
+        id: uid('sr'),
+        ownerId: h.ownerId,
+        horseId: h.id,
+        serviceId: s.id,
+        quantity: s.quantity,
+        ...how,
+        invoiced: false,
+      })),
+    );
+}
+
+/** The yard puts extras down itself. They're ticked off and billed like any an owner asked for, and each owner is told. */
+export function logExtras(d: DB, extras: ServiceRequest[]) {
+  d.serviceRequests.push(...extras);
+  notifyExtrasLogged(d, extras);
+}
+
+/** Undoes that straight away, so there's nothing to tell anyone. */
+export function unlogExtras(d: DB, extras: ServiceRequest[]) {
+  const ids = extras.map((r) => r.id);
+  d.serviceRequests = d.serviceRequests.filter((r) => !ids.includes(r.id));
+  for (const id of ids) untell(d, `svc-log:${id}`);
+}
+
+/** Takes off an extra the yard put down by mistake. Its owner was told it was going on their invoice, so they're told it isn't. */
+export function removeLogged(d: DB, id: string) {
+  const r = d.serviceRequests.find((x) => x.id === id);
+  if (!r?.loggedBy || r.invoiced) return;
+  d.serviceRequests = d.serviceRequests.filter((x) => x.id !== id);
+  const horse = d.horses.find((h) => h.id === r.horseId)?.name ?? 'Your horse';
+  const what = withQty(d.services.find((s) => s.id === r.serviceId)?.name ?? 'Extra service', r.quantity);
+  tell(
+    d,
+    r.ownerId,
+    `svc-off:${id}`,
+    `${horse}: extra taken off`,
+    `${what} on ${formatDate(r.date)} was added by mistake, so you won’t be charged for it.`,
+    '/owner/account',
+  );
 }
 
 /** The yard says no to an owner request (care or extra service), with a short reason: the owner is told why, and it's never billed. */

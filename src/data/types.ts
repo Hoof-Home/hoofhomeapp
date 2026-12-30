@@ -296,6 +296,8 @@ export type ServiceRequest = {
   quantity?: number;
   notes?: string;
   status: 'Requested' | 'Confirmed' | 'Done' | 'Not done' | 'Cancelled';
+  /** Who at the yard put it down, when they were asked over a stable door rather than in the app. */
+  loggedBy?: string;
   /** Why the yard cancelled it (said no), shown to the owner. */
   reason?: string;
   cancelledBy?: string;

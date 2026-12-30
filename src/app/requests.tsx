@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { only } from '@/components/guards';
 import { HorseJobs, RequestRow } from '@/components/requests';
 import { DayStrip, DayTitle } from '@/components/shared';
 import { Button, Card, Empty, Heading, Pill, Row, Screen, Segmented, Small } from '@/components/ui';
+import { on } from '@/data/features';
 import { type RequestItem, doneRequests, openRequests, requestsOn } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import { formatDate, relativeDay, today } from '@/data/util';
@@ -76,6 +77,15 @@ function Requests() {
               <Heading style={{ marginTop: space.md, marginBottom: space.md, fontSize: 18 }}>Answered</Heading>
             )}
             <ByHorse items={answered} />
+            {on(db, 'services') && (
+              <Button
+                variant="secondary"
+                icon="plus"
+                label="Log an extra"
+                onPress={() => router.push({ pathname: '/log-extra', params: { date } })}
+                style={{ marginTop: space.sm }}
+              />
+            )}
           </>
         )}
       </Screen>

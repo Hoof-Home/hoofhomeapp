@@ -83,7 +83,7 @@ function OwnerAccount() {
 
   const extras = on(db, 'services') && (
     <Section
-      title="Extras you’ve asked for"
+      title="Your extras"
       action={
         requests.length && canAsk
           ? { label: 'Ask for one', icon: 'plus', onPress: () => router.push('/service-request') }

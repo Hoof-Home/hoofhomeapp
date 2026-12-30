@@ -331,7 +331,7 @@ function Extras({ horses, open, toggle }: { horses: Horse[]; open?: string; togg
     ([, a], [, b]) => Number(takesQuantity(b[0])) - Number(takesQuantity(a[0])),
   );
   return (
-    <Section title="Extras asked for" note="Feed, bedding and services owners have requested.">
+    <Section title="Extras" note="Feed, bedding and services, whether owners asked for them or you logged them.">
       <Chips options={PERIODS} value={period} onChange={setPeriod} />
       {!items.length ? (
         <Card>

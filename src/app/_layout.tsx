@@ -120,6 +120,7 @@ const SIGNED_IN_ROUTES = [
   'client/[id]',
   'booking',
   'service-request',
+  'log-extra',
   'care-request',
   'profile',
   'broadcast',
