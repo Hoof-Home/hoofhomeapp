@@ -75,7 +75,10 @@ test('makes a wanted poster of a horse, from a photo', { tag: '@nobody' }, async
   ok(await rolling.isDisabled(), 'three things at most');
   await page.getByLabel('Undoing bolts').uncheck();
   await changes('something else instead', () => rolling.check());
-  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#for-horse').getByRole('button', { name: DOWNLOAD }).click()]);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#for-horse').getByRole('button', { name: DOWNLOAD }).click(),
+  ]);
   same(file.suggestedFilename(), 'wanted.png', 'the poster’s name');
 });
 
