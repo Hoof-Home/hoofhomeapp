@@ -17,7 +17,7 @@ import { PROMO_CODES, REFERRAL_FREE_MONTHS, YARD_FEE, addMonths } from './plan';
 import type { Account, DB, User } from './types';
 import type { BaseStore, NewPerson, Result, YardChoice } from './storeTypes';
 import { dueForDeletion, endNotices } from './closing';
-import { fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
+import { arenaHours, fixArticlePrefixes, tidyVaccinations, today, uid } from './util';
 import {
   type World,
   accountsFrom,
@@ -144,6 +144,8 @@ function upgradeYard(parsed: DB): DB | undefined {
     // Yards gained an id and a joining code when the app grew to many yards. Older saves held just the sample yard.
     parsed.yard.id ||= 'y_willowbrook';
     parsed.yard.code ||= 'WILLOWBROOK';
+    // Arena hours were once typed in by hand, and could close before they opened.
+    Object.assign(parsed.yard, arenaHours(parsed.yard));
     // The new-owner checklist came later.
     parsed.yard.checklist ??= DEFAULT_CHECKLIST.map((c) => ({ ...c }));
     return parsed;
