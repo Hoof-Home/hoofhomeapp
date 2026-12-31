@@ -1,4 +1,4 @@
-import { liveryPrice } from './billing';
+import { liveryPrice, shownLines } from './billing';
 import type { DB, User } from './types';
 
 /**
@@ -64,7 +64,7 @@ function invoiceLines(db: DB, invoices: DB['invoices']): Row[] {
   const name = namer(db);
   return invoices.flatMap((inv) =>
     // What a line was made from is the app's own note, so it stays out.
-    inv.lines.map(({ from: _from, ...l }) => ({ invoice: inv.number, owner: name(inv.ownerId), ...flatten(l, name) })),
+    shownLines(inv).map(({ from: _from, ...l }) => ({ invoice: inv.number, owner: name(inv.ownerId), ...flatten(l, name) })),
   );
 }
 

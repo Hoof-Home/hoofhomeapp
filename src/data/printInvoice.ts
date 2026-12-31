@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { toast } from '@/components/Toast';
 import { colors } from '@/theme';
 
+import { shownLines } from './billing';
 import type { DB, Invoice } from './types';
 import { formatDate, invoiceOutstanding, invoicePaid, invoiceTotal, money, personName } from './util';
 
@@ -24,7 +25,7 @@ function page(db: DB, inv: Invoice, logo: string | undefined): string {
   const date = (d: string) => formatDate(d, { year: true, weekday: false });
   const row = (label: string, value: string | undefined) =>
     value ? `<tr><th scope="row">${label}</th><td>${safe(value)}</td></tr>` : '';
-  const lines = inv.lines
+  const lines = shownLines(inv)
     .map(
       (l) =>
         `<tr><td>${safe(l.description)}</td><td class="n">${l.qty}</td><td class="n each">${money(l.unitPrice)}</td><td class="n">${money(l.qty * l.unitPrice)}</td></tr>`,

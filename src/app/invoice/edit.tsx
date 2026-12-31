@@ -6,7 +6,7 @@ import { Lines, TotalRow } from '@/components/invoices';
 import { Sheet } from '@/components/Sheet';
 import { toast } from '@/components/Toast';
 import { Button, DateField, Empty, Field, Notice, Screen, Section } from '@/components/ui';
-import { changeInvoice, takenOff } from '@/data/billing';
+import { changeInvoice, shownLines, takenOff } from '@/data/billing';
 import { goBack } from '@/data/nav';
 import { useStore } from '@/data/store';
 import { money, personName } from '@/data/util';
@@ -17,7 +17,7 @@ function EditInvoice() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
   const inv = db.invoices.find((i) => i.id === id);
-  const [lines, setLines] = useState(inv?.lines ?? []);
+  const [lines, setLines] = useState(() => (inv ? shownLines(inv) : []));
   const [due, setDue] = useState(inv?.due ?? '');
   const [note, setNote] = useState(inv?.note ?? '');
   const [asking, setAsking] = useState(false);
@@ -31,7 +31,8 @@ function EditInvoice() {
   const first = personName(db, inv.ownerId).split(' ')[0];
   const sent = inv.status === 'Sent';
   const off = takenOff(db, inv, lines);
-  const changed = JSON.stringify(lines) !== JSON.stringify(inv.lines) || due !== inv.due || note.trim() !== (inv.note ?? '');
+  const changed =
+    JSON.stringify(lines) !== JSON.stringify(shownLines(inv)) || due !== inv.due || note.trim() !== (inv.note ?? '');
 
   const save = (billLater: boolean) => {
     setAsking(false);
