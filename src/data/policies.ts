@@ -771,7 +771,7 @@ export const PRIVACY: Policy = {
 
 export const TERMS: Policy = {
   title: 'Terms of use',
-  updated: '30 December 2026',
+  updated: '31 December 2026',
   intro: [
     {
       p: 'Welcome to Hoof & Home.',
@@ -905,6 +905,9 @@ export const TERMS: Policy = {
         },
         {
           p: 'A yard owner can stop the monthly payment at any time in Yard settings. It then ends when the month already paid for does, and no further payments are taken. Removing a yard from the Platform stops its payment too.',
+        },
+        {
+          p: 'If you stop part-way through a month, we don’t give any of that month’s money back, unless the law says we must.',
         },
         {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',
