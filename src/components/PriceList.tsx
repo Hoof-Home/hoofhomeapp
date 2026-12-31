@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { billableRequest } from '@/data/billing';
+import { billableRequest, ownPrice } from '@/data/billing';
 import { useStore } from '@/data/store';
 import type { LiveryType, Service } from '@/data/types';
 import { LESSON_LENGTHS, lessonCost, plural, priceGroups, uid } from '@/data/util';
@@ -117,12 +117,14 @@ export function LiveryPrices() {
     <Section title="Livery, per month">
       <Card style={{ paddingVertical: 4 }}>
         {kinds.map((k, i) => {
-          const n = db.horses.filter((h) => h.livery === k).length;
+          const on = db.horses.filter((h) => h.livery === k);
+          const n = on.length;
+          const own = on.filter((h) => ownPrice(db, h) !== undefined).length;
           return (
             <PriceRow
               key={k}
               title={`${k} livery`}
-              sub={n ? `${n} horse${n === 1 ? '' : 's'}` : undefined}
+              sub={n ? `${plural(n, 'horse')}${own ? `, ${own} at a different price` : ''}` : undefined}
               price={db.yard.liveryPrices[k]}
               onPrice={(p) =>
                 mutate((d) => {

@@ -36,7 +36,7 @@ export type Kind = (typeof KINDS)[number];
 
 /** Fields only the yard owner and staff may read: kept in a separate record, so horse owners never receive them. */
 export const PRIVATE_FIELDS: Partial<Record<Kind, string[]>> = {
-  users: ['checks', 'notes'],
+  users: ['checks', 'notes', 'ownPrices'],
   careRequests: ['yardNote'],
   serviceRequests: ['yardNote'],
 };
@@ -125,7 +125,8 @@ export function fromRows(yard: YardRow, codes: CodesRow, rows: Row[]): { db: DB;
   for (const r of rows) {
     if (r.kind.startsWith('private_') || !(r.kind in lists)) continue;
     const kind = r.kind as Kind;
-    const item: Item = { ...r.data, ...priv.get(`${kind}:${r.id}`) };
+    // Private fields only ever come from the private record: in the main one, a horse owner could have put them there.
+    const item: Item = { ...split(kind, r.data).main, ...priv.get(`${kind}:${r.id}`) };
     // The server stamps each row's id into its data; a barn group is keyed by its barn instead.
     if (kind === 'barnGroups') delete item.id;
     lists[kind].push(item);

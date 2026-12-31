@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { dailyRate, daysInMonth, isSetupFee, monthName, partMonth, sum } from '@/data/billing';
+import { dailyRate, daysInMonth, isSetupFee, liveryPrice, monthName, partMonth, sum } from '@/data/billing';
 import { useStore } from '@/data/store';
 import type { DB, Horse, Invoice, InvoiceLine } from '@/data/types';
 import {
@@ -270,7 +270,7 @@ export function PartMonth({
   const { db } = useStore();
   const [days, setDays] = useState(value?.days ? String(value.days) : '');
   const [rate, setRate] = useState(value?.daily ? value.daily.toFixed(2) : '');
-  const monthly = db.yard.liveryPrices[horse.livery];
+  const monthly = liveryPrice(db, horse);
   const all = daysInMonth(month);
   const name = monthName(month).split(' ')[0];
   const n = Math.floor(Number(days));

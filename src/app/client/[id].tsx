@@ -22,6 +22,7 @@ import {
   Strong,
   Tiles,
 } from '@/components/ui';
+import { WhoPays } from '@/components/WhoPays';
 import { on } from '@/data/features';
 import { goBack } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
@@ -113,6 +114,8 @@ function Client() {
             ))}
           </Card>
         </Section>
+
+        {billing && owner.role === 'owner' && <WhoPays owner={owner} />}
 
         <Section title="Contact">
           <Card style={{ paddingVertical: 4 }}>

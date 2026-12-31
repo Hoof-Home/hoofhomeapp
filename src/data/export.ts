@@ -1,3 +1,4 @@
+import { liveryPrice } from './billing';
 import type { DB, User } from './types';
 
 /**
@@ -10,7 +11,7 @@ type Row = Record<string, string>;
 type Section = { title: string; rows: Row[] };
 
 /** Keys that are app settings, not the person's data. */
-const SKIP = new Set(['layout', 'tips', 'password', 'version']);
+const SKIP = new Set(['layout', 'tips', 'password', 'version', 'ownPrices']);
 
 function namer(db: DB): (v: string) => string {
   const names = new Map<string, string>();
@@ -85,10 +86,13 @@ function groupMessages(db: DB, barns: string[]): Row[] {
 export function yardDataRows(db: DB): string[][] {
   const name = namer(db);
   const { subscription: _s, plan: _p, ...yard } = db.yard;
+  // What each horse owner pays a month. The yard's own horses aren't charged.
+  const paying = new Set(db.users.filter((u) => u.role === 'owner').map((u) => u.id));
+  const horses = db.horses.map((h) => ({ ...h, liveryPrice: paying.has(h.ownerId) ? liveryPrice(db, h) : undefined }));
   return build(db, `${db.yard.name}: all yard data from Hoof & Home`, [
     { title: 'Yard details', rows: [flatten(yard, name)] },
     { title: 'People', rows: records(db, db.users) },
-    { title: 'Horses', rows: records(db, db.horses) },
+    { title: 'Horses', rows: records(db, horses) },
     { title: 'Stables', rows: records(db, db.stables) },
     { title: 'Paddocks', rows: records(db, db.paddocks) },
     { title: 'Health and care records', rows: records(db, db.visits) },

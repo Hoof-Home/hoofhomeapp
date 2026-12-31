@@ -14,6 +14,11 @@ export type User = {
   layout?: Partial<Record<LayoutScreen, string[]>>;
   /** Checklist items the yard has ticked for this person, by item id: when and by whom. Only the yard side sees them. */
   checks?: Record<string, { at: string; by: string }>;
+  /**
+   * Livery prices agreed with this owner in place of the yard's usual ones, by horse id. Each is for one livery type: if
+   * the horse moves to another, it's the usual price again. Only the yard side has them.
+   */
+  ownPrices?: Record<string, { livery: LiveryType; price: number }>;
   /** A horse owner who joined with the yard code: reminded daily until their horse's set-up is complete. */
   setupDue?: boolean;
   /** How-to tips: on for people who signed up in the app; the tips they've already seen. */

@@ -31,7 +31,7 @@ const KINDS = [
   'notifications',
 ];
 /** What only the yard team may read, which is kept in rows of its own. */
-const PRIVATE = { users: ['checks', 'notes'], careRequests: ['yardNote'], serviceRequests: ['yardNote'] };
+const PRIVATE = { users: ['checks', 'notes', 'ownPrices'], careRequests: ['yardNote'], serviceRequests: ['yardNote'] };
 
 /** What the database is asked for when a list of names comes from a web address. */
 const name = (s) => `"${s.replace(/"/g, '')}"`;
