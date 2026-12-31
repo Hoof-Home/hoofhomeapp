@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
 
 import { on } from '@/data/features';
 import { requestStatusForOwner } from '@/data/requests';
@@ -48,7 +48,6 @@ import {
   Small,
   Strong,
   LongList,
-  Title,
   dateInWords,
   styles,
 } from './ui';
@@ -84,8 +83,9 @@ export function nextVisit(db: DB, horseId: string) {
 /** Horses as a row of portraits, for the handful someone owns: each looking out of its stable door, with its name beneath. */
 export function HorsePortraits({ horses, db }: { horses: Horse[]; db: DB }) {
   const roomy = useRoomy();
-  // One has the page to itself. More sit side by side.
-  const height = horses.length === 1 ? 236 : roomy ? 214 : 176;
+  const { width } = useWindowDimensions();
+  // One has the page to itself. More sit side by side, with a gap between the doors even on a small phone.
+  const height = horses.length === 1 ? 236 : roomy ? 214 : Math.min(176, Math.floor((width / 2 - 38) / 0.84));
   return (
     <View
       style={{
@@ -147,12 +147,15 @@ export function HorseRow({
   db,
   last,
   vetCare,
+  withOwner = true,
 }: {
   horse: Horse;
   db: DB;
   last?: boolean;
   /** In a list that's all vet care: the vet's note in place of the badge. */
   vetCare?: boolean;
+  /** Not on the owner's own page, where it goes without saying. */
+  withOwner?: boolean;
 }) {
   const stable = db.stables.find((s) => s.id === horse.stableId);
   const owner = db.users.find((u) => u.id === horse.ownerId);
@@ -162,7 +165,9 @@ export function HorseRow({
       last={last}
       onPress={() => router.push(`/horse/${horse.id}`)}
       title={horse.name}
-      subtitle={[stable?.name ?? horseBarn(db, horse), owner?.name, `${horse.livery} livery`].filter(Boolean).join(' · ')}
+      subtitle={[stable?.name ?? horseBarn(db, horse), withOwner && owner?.name, `${horse.livery} livery`]
+        .filter(Boolean)
+        .join(' · ')}
       left={<HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={52} />}
       note={
         vetCare
@@ -678,8 +683,8 @@ export function Diary({
   items: AgendaItem[];
   /** What can be put in the diary on the chosen day. */
   add: (day: string) => (MenuItem | false)[];
-  /** Shows every booking from today on in a list under the day (horse owners). */
-  upcoming?: boolean;
+  /** How many days ahead to list under the chosen day. */
+  upcoming: number;
   /** Opens the day's request list (yard owner and staff). */
   onRequests?: (day: string) => void;
 }) {
@@ -724,12 +729,16 @@ export function Diary({
           <AgendaList items={dayRequests} />
         </Section>
       )}
-      {upcoming && (
-        <Section title="Coming up" style={{ marginTop: space.xl }}>
-          {/* Bookings only: lessons, visits and yard events. Arena closures stay on the calendar. */}
-          <UpcomingList items={items.filter((i) => !i.id.startsWith('b-'))} days={366} empty="No bookings coming up." />
-        </Section>
-      )}
+      <Section title="Coming up" style={!dayRequests.length && { marginTop: 36 }}>
+        {/* Bookings only: lessons, visits and yard events. Arena closures stay on the calendar. */}
+        <UpcomingList
+          items={items.filter((i) => !i.id.startsWith('b-'))}
+          // Today's are already on show, unless another day has been chosen.
+          from={day === today() ? addDays(today(), 1) : today()}
+          days={upcoming}
+          empty="Nothing else booked yet."
+        />
+      </Section>
     </>
   );
   if (wide)
@@ -911,7 +920,7 @@ export function BalanceCard({
   );
 }
 
-export function LedgerList({ db, ownerId }: { db: DB; ownerId: string }) {
+export function LedgerList({ db, ownerId, first }: { db: DB; ownerId: string; first?: number }) {
   const rows = ledger(db, ownerId).reverse();
   if (!rows.length)
     return (
@@ -922,6 +931,7 @@ export function LedgerList({ db, ownerId }: { db: DB; ownerId: string }) {
   return (
     <LongList
       items={rows}
+      first={first}
       row={(r, last) => (
         <ListItem
           last={last}
@@ -946,38 +956,6 @@ export function LedgerList({ db, ownerId }: { db: DB; ownerId: string }) {
         />
       )}
     />
-  );
-}
-
-/** One number that matters, and a tap to what's behind it. */
-export function Stat({
-  value,
-  label,
-  onPress,
-  alert,
-  icon,
-}: {
-  value: string | number;
-  label: string;
-  onPress?: () => void;
-  alert?: boolean;
-  icon?: IconName;
-}) {
-  return (
-    <Card
-      onPress={onPress}
-      tone={alert ? 'rose' : 'paper'}
-      label={`${label}: ${value}`}
-      style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14 }}
-    >
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Figure size={28} color={alert ? colors.rose : colors.forest}>
-          {value}
-        </Figure>
-        {icon && <Icon name={icon} size={17} color={alert ? colors.rose : colors.taupe} />}
-      </Row>
-      <Small>{label}</Small>
-    </Card>
   );
 }
 

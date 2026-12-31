@@ -86,7 +86,7 @@ export default function RequestScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: care ? 'Owner request' : logged ? 'Extra' : 'Service request' }} />
+      <Stack.Screen options={{ title: logged ? 'Extra' : yardSide ? 'Owner request' : 'Your request' }} />
       <Card style={{ marginBottom: space.md }}>
         <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
           <HorseAvatar name={horse?.name ?? '?'} colour={horse?.colour ?? 'Bay'} photo={horse?.photo} size={52} />

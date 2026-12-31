@@ -7,8 +7,8 @@ import { Screen, Segmented } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 
 /**
- * Needs attention, in full. From the Needs attention card it lists things horse by horse; from the To do count it lists
- * them day by day, then horse. A switch at the top flips between the two.
+ * Waiting for you, in full: everything that wants somebody's attention, horse by horse or day by day. A switch at the top
+ * flips between the two.
  */
 function Attention() {
   const { db } = useStore();
@@ -17,7 +17,7 @@ function Attention() {
   const [by, setBy] = useState<'horse' | 'day'>(params.by === 'day' ? 'day' : 'horse');
   return (
     <>
-      <Stack.Screen options={{ title: by === 'day' ? 'To do' : 'Needs attention' }} />
+      <Stack.Screen options={{ title: 'Waiting for you' }} />
       <Screen>
         {attentionFor(db, me.role).jobs > 0 && (
           <Segmented

@@ -5,8 +5,8 @@ import { View } from 'react-native';
 import { only } from '@/components/guards';
 import { Tip } from '@/components/help';
 import { NoticeBanner } from '@/components/RemovalNotice';
-import { BalanceCard, LedgerList, requestStatus } from '@/components/shared';
-import { Card, Empty, HorseAvatar, IconBadge, ListItem, LongList, Pill, Screen, Section, Strong } from '@/components/ui';
+import { BalanceCard, LedgerList, near, requestStatus } from '@/components/shared';
+import { Button, Card, Empty, HorseAvatar, IconBadge, ListItem, LongList, Pill, Screen, Section, Strong } from '@/components/ui';
 import { Narrow, useWide } from '@/components/useWide';
 import { ClosingBanner } from '@/components/YardData';
 import { canAskForExtras } from '@/data/closing';
@@ -46,8 +46,12 @@ function OwnerAccount() {
   const requests = db.serviceRequests.filter((r) => r.ownerId === me.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const next = open[0];
   const canAsk = canAskForExtras(me);
+  const owes = balance(db, me.id);
+  // One invoice, and it's all they owe: the card at the top says everything there is to say about it.
+  const just = open.length === 1 && !next.paidClaim && Math.abs(owes - invoiceOutstanding(db, next)) < 0.005;
+  const partPaid = just && invoicePaid(db, next) > 0.005;
 
-  const toPay = open.length > 0 && (
+  const toPay = open.length > 0 && !just && (
     <Section title="To pay" note="Open one to see how to pay.">
       <Card list>
         {open.map((i, n) => {
@@ -70,7 +74,7 @@ function OwnerAccount() {
               right={
                 <View style={{ alignItems: 'flex-end', gap: 3 }}>
                   <Strong style={tabular}>{money(invoiceOutstanding(db, i))}</Strong>
-                  {late && !i.paidClaim && <Pill tone="rose" label="Overdue" />}
+                  {late && !i.paidClaim && <Pill tone="rose" label="Overdue" end />}
                 </View>
               }
               onPress={() => router.push(`/invoice/${i.id}`)}
@@ -154,16 +158,25 @@ function OwnerAccount() {
       <NoticeBanner />
       <Tip screen="account" />
       <BalanceCard
-        amount={balance(db, me.id)}
-        label={`With ${db.yard.name}`}
+        amount={owes}
+        label={owes > 0.005 ? `To pay ${db.yard.name}` : `With ${db.yard.name}`}
         note={
           next && !next.paidClaim
-            ? next.due < today()
-              ? `${next.number} was due ${formatDate(next.due)}`
-              : `Next payment due ${relativeDay(next.due).replace(/^T/, 't')}`
+            ? `Invoice ${next.number}${next.due < today() ? ' was due' : ', due'} ${near(next.due)}${
+                partPaid ? `. You’ve paid ${money(invoicePaid(db, next))} of ${money(invoiceTotal(next))}` : ''
+              }`
             : undefined
         }
-      />
+      >
+        {next && !next.paidClaim && (
+          <Button
+            variant="cream"
+            label={just ? 'Pay' : `Pay ${next.number}`}
+            onPress={() => router.push(`/invoice/${next.id}`)}
+            style={{ marginTop: space.lg, alignSelf: wide ? 'flex-start' : 'stretch', minWidth: 200 }}
+          />
+        )}
+      </BalanceCard>
       <View style={{ height: space.xl }} />
       {wide ? (
         <View style={{ flexDirection: 'row', gap: 32, alignItems: 'flex-start' }}>

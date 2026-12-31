@@ -189,7 +189,6 @@ function LogExtra() {
           {!shown.length && <Small>Nobody matches “{q.trim()}”.</Small>}
           {!showAll && horses.length > 1 && <LinkText icon="plus" label="Add another horse" onPress={() => setOthers(true)} />}
         </Section>
-        <ServicePicks services={usualFirst(db)} picks={picks} setPicks={setPicks} countAll hidePrices={!seesPrices} />
         <DateField label="When?" value={date} onChange={setDate} />
         {date === t && (
           <View style={{ marginTop: -space.sm, marginBottom: space.lg }}>
@@ -197,6 +196,9 @@ function LogExtra() {
           </View>
         )}
         {date > t && <Small style={{ marginBottom: space.lg }}>You’ll tick it off on the day, like any other request.</Small>}
+        <Section title="What did they have?" style={{ marginBottom: space.lg }}>
+          <ServicePicks services={usualFirst(db)} picks={picks} setPicks={setPicks} countAll hidePrices={!seesPrices} />
+        </Section>
         <Field
           label="Note for the owner"
           optional

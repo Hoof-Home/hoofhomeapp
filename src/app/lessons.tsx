@@ -94,9 +94,9 @@ function countByDay(db: DB, test: (l: Lesson) => boolean): Record<string, number
 
 function TimeBlock({ lesson: l }: { lesson: Lesson }) {
   return (
-    <View style={{ width: 52 }}>
-      <Text style={[{ fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 21, color: colors.ink }, tabular]}>{l.time}</Text>
-      <Small>{l.minutes ?? 30} min</Small>
+    <View style={{ width: 58 }}>
+      <Text style={[{ fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.ink }, tabular]}>{l.time}</Text>
+      <Small style={{ fontSize: 12.5, lineHeight: 16 }}>{l.minutes ?? 30} min</Small>
     </View>
   );
 }
@@ -220,7 +220,7 @@ function YardLessons() {
         </Card>
       )}
       {lessons.length > 0 && !past && (
-        <Row style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+        <Row gap={space.lg} style={{ marginTop: space.md, flexWrap: 'wrap', rowGap: space.xs }}>
           <Button
             small
             variant="secondary"
@@ -229,11 +229,10 @@ function YardLessons() {
             onPress={() => setRepeating(true)}
           />
           {free.length > 0 && (
-            <Button
-              small
-              variant="ghost"
+            <LinkText
               label="Clear the free times"
               onPress={() => takeAway(free, `${plural(free.length, 'time')} taken away`)}
+              style={{ minHeight: 40 }}
             />
           )}
         </Row>

@@ -18,6 +18,7 @@ export function CodeCard({
   code,
   send = 'Send the invite',
   onShare,
+  quiet,
   more,
   children,
 }: {
@@ -26,6 +27,8 @@ export function CodeCard({
   code: string;
   send?: string;
   onShare: () => void;
+  /** The second of two on a page, so its button is the plainer kind. */
+  quiet?: boolean;
   more?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -67,7 +70,13 @@ export function CodeCard({
           {code}
         </Text>
       </View>
-      <Button icon="send" label={send} onPress={onShare} style={{ marginTop: space.md }} />
+      <Button
+        icon="send"
+        variant={quiet ? 'secondary' : 'primary'}
+        label={send}
+        onPress={onShare}
+        style={{ marginTop: space.md }}
+      />
       {children}
     </Card>
   );
@@ -153,6 +162,7 @@ export function StaffInvite() {
       text="They see horse care and requests, but not passports, vaccinations or billing. Staff are always free."
       code={db.yard.staffCode}
       onShare={() => inviteStaff(db)}
+      quiet
     />
   );
 }

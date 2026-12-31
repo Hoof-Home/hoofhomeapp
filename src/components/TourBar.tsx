@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
@@ -33,6 +33,7 @@ export function TourBar() {
   const { tour, me } = useStore();
   const look = useLookRound();
   const [open, setOpen] = useState(false);
+  const { width } = useWindowDimensions();
   if (!tour.on || !me) return null;
   const now = VIEWS.find((v) => v.role === me.role)!;
   const leave = (to: Href) => {
@@ -66,7 +67,8 @@ export function TourBar() {
         >
           <Icon name="eye" size={16} color={colors.cream} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.sans, fontSize: 13.5, color: colors.cream }}>
-            Sample yard as <Text style={{ fontFamily: fonts.sansBold }}>{now.title.toLowerCase()}</Text>
+            {width < 360 ? 'As a ' : 'Sample yard as '}
+            <Text style={{ fontFamily: fonts.sansBold }}>{now.title.toLowerCase()}</Text>
           </Text>
           <Icon name="chevron-up" size={16} color={colors.cream} />
         </Pressable>

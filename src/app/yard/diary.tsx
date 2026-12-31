@@ -16,6 +16,7 @@ export default function YardDiary() {
       <Tip screen="diary" />
       <Diary
         items={agendaFor(db, { yardView: staff ? 'staff' : 'yard' })}
+        upcoming={14}
         onRequests={(date) => router.push({ pathname: '/requests', params: { date } })}
         add={(date) =>
           staff

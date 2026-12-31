@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { barnOwners, groupOf, groupUnread, groupsFor } from '@/data/groups';
 import type { DB, Message, User } from '@/data/types';
 import { horseNames, shortWhen, unreadCount } from '@/data/util';
-import { colors, fonts, radius, tabular } from '@/theme';
+import { colors, fonts } from '@/theme';
 
+import { CountBadge } from './AppHeader';
 import { Card, IconBadge, ListItem, PersonAvatar, Small } from './ui';
 
 export type Chat = {
@@ -21,29 +22,6 @@ export type Chat = {
   left: React.ReactNode;
   onPress: () => void;
 };
-
-/** A small count of unread messages. */
-export function UnreadBadge({ n }: { n: number }) {
-  if (n <= 0) return null;
-  return (
-    <View
-      accessibilityLabel={`${n} unread`}
-      style={{
-        backgroundColor: colors.saddle,
-        borderRadius: radius.sm,
-        minWidth: 20,
-        height: 20,
-        paddingHorizontal: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text style={[{ fontFamily: fonts.sansBold, fontSize: 11, lineHeight: 14, color: colors.white }, tabular]}>
-        {n > 99 ? '99+' : n}
-      </Text>
-    </View>
-  );
-}
 
 /** The start of the last message, saying who it's from when it isn't plain. */
 function preview(last: Message | undefined, from: string | undefined, none: string): string {
@@ -144,7 +122,11 @@ export function ChatList({ chats, top }: { chats: Chat[]; top?: React.ReactNode 
                     {shortWhen(c.at)}
                   </Small>
                 )}
-                <UnreadBadge n={c.unread} />
+                {c.unread > 0 && (
+                  <View accessibilityLabel={`${c.unread} unread`}>
+                    <CountBadge count={c.unread} />
+                  </View>
+                )}
               </View>
             ) : undefined
           }

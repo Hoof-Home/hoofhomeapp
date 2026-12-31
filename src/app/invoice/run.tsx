@@ -12,6 +12,7 @@ import {
   Card,
   DateField,
   Empty,
+  Figure,
   Icon,
   IconBadge,
   LinkText,
@@ -232,21 +233,27 @@ function InvoiceRun() {
       <Screen
         footer={
           chosen.length > 0 ? (
-            <Row>
-              <Button variant="secondary" label="Save drafts" onPress={() => make(false)} />
-              <Button
-                icon="send"
-                label={`Send ${chosen.length} · ${money(total)}`}
-                style={{ flex: 1 }}
-                onPress={() =>
-                  confirm(
-                    `Send ${plural(chosen.length, 'invoice')} for ${name}, ${money(total)} in all? ${chosen.length === 1 ? 'The owner gets' : 'Each owner gets'} a notification and can pay straight away.`,
-                    () => make(true),
-                    'Send',
-                  )
-                }
-              />
-            </Row>
+            <>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.sm }}>
+                <Small>{`${plural(chosen.length, 'invoice')} for ${name}`}</Small>
+                <Figure size={22}>{money(total)}</Figure>
+              </Row>
+              <Row>
+                <Button variant="secondary" label="Save drafts" style={{ flex: 1 }} onPress={() => make(false)} />
+                <Button
+                  icon="send"
+                  label={`Send ${chosen.length}`}
+                  style={{ flex: 1 }}
+                  onPress={() =>
+                    confirm(
+                      `Send ${plural(chosen.length, 'invoice')} for ${name}, ${money(total)} in all? ${chosen.length === 1 ? 'The owner gets' : 'Each owner gets'} a notification and can pay straight away.`,
+                      () => make(true),
+                      'Send',
+                    )
+                  }
+                />
+              </Row>
+            </>
           ) : undefined
         }
       >

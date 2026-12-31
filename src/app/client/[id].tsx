@@ -22,6 +22,7 @@ import {
   Strong,
   Tiles,
 } from '@/components/ui';
+import { Narrow, useWide } from '@/components/useWide';
 import { WhoPays } from '@/components/WhoPays';
 import { on } from '@/data/features';
 import { goBack, upFrom } from '@/data/nav';
@@ -36,6 +37,7 @@ function Client() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
   const me = useMe();
+  const wide = useWide();
   const { remove, sheet } = useRemove(() => goBack(upFrom('client', me.role)));
   // Staff get the contact details and horses; billing, the checklist and removing people stay with the yard owner.
   const staff = me.role === 'staff';
@@ -77,7 +79,7 @@ function Client() {
               ),
         }}
       />
-      <Screen>
+      <Screen roomy>
         <Row gap={space.lg} style={{ marginBottom: space.lg }}>
           <PersonAvatar name={owner.name} size={64} />
           <View style={{ flex: 1 }}>
@@ -106,69 +108,77 @@ function Client() {
           />
         </View>
 
-        <Section title="Horses">
-          <Card list>
-            {!horses.length && <Empty icon="horse" text={`${first} hasn’t added a horse yet.`} />}
-            {horses.map((h, i) => (
-              <HorseRow key={h.id} horse={h} db={db} last={i === horses.length - 1} />
-            ))}
-          </Card>
-        </Section>
-
-        {billing && owner.role === 'owner' && <WhoPays owner={owner} />}
-
-        <Section title="Contact">
-          <Card list>
-            <Facts
-              blanks
-              rows={[
-                ['Mobile', owner.phone],
-                ['Email', owner.email],
-                ...(kin?.name ? [] : ([['Next of kin', emergencyLabel(undefined, owner.emergencyContact)]] as const)),
-              ]}
-            />
-            {!!kin?.name && (
-              <View style={{ borderTopWidth: 1, borderTopColor: colors.oat }}>
-                <ListItem
-                  last
-                  title={kin.name}
-                  subtitle={['Next of kin', kin.relation?.toLowerCase(), kin.phone].filter(Boolean).join(' · ')}
-                  left={<IconBadge name="users" tone="rose" size={38} />}
-                  side={
-                    kin.phone ? (
-                      <IconButton
-                        name="phone"
-                        size={18}
-                        color={colors.saddle}
-                        label={`Call ${kin.name}`}
-                        onPress={() => call(kin.phone)}
-                      />
-                    ) : undefined
-                  }
+        <View style={wide ? { flexDirection: 'row', gap: 36, alignItems: 'flex-start' } : undefined}>
+          <View style={wide ? { flex: 1 } : undefined}>
+            <Section title="Horses">
+              <Card list>
+                {!horses.length && <Empty icon="horse" text={`${first} hasn’t added a horse yet.`} />}
+                {horses.map((h, i) => (
+                  <HorseRow key={h.id} horse={h} db={db} withOwner={false} last={i === horses.length - 1} />
+                ))}
+              </Card>
+            </Section>
+            {billing && (
+              <Section title="Account">
+                <BalanceCard
+                  amount={owed}
+                  label={`${first}’s balance`}
+                  note={owed > 0.005 ? 'Still to pay' : owed < -0.005 ? 'In credit' : 'All settled'}
                 />
-              </View>
+                <Spacer h={space.md} />
+                <LedgerList db={db} ownerId={owner.id} first={wide ? 8 : 4} />
+              </Section>
             )}
-          </Card>
-        </Section>
+          </View>
 
-        {!staff && owner.role === 'owner' && (db.yard.checklist ?? []).length > 0 && (
-          <Section title="New owner checklist">
-            <Card>
-              <OwnerChecklist db={db} owner={owner} meId={me.id} mutate={mutate} />
-            </Card>
-          </Section>
-        )}
-        {billing && (
-          <Section title="Account">
-            <BalanceCard
-              amount={owed}
-              label={`${first}’s balance`}
-              note={owed > 0.005 ? 'Still to pay' : owed < -0.005 ? 'In credit' : 'All settled'}
-            />
-            <Spacer h={space.md} />
-            <LedgerList db={db} ownerId={owner.id} />
-          </Section>
-        )}
+          <Narrow.Provider value={wide}>
+            <View style={wide ? { width: 360 } : undefined}>
+              {billing && owner.role === 'owner' && <WhoPays owner={owner} />}
+
+              <Section title="Contact">
+                <Card list>
+                  <Facts
+                    blanks
+                    rows={[
+                      ['Mobile', owner.phone],
+                      ['Email', owner.email],
+                      ...(kin?.name ? [] : ([['Next of kin', emergencyLabel(undefined, owner.emergencyContact)]] as const)),
+                    ]}
+                  />
+                  {!!kin?.name && (
+                    <View style={{ borderTopWidth: 1, borderTopColor: colors.oat }}>
+                      <ListItem
+                        last
+                        title={kin.name}
+                        subtitle={['Next of kin', kin.relation?.toLowerCase(), kin.phone].filter(Boolean).join(' · ')}
+                        left={<IconBadge name="users" tone="rose" size={38} />}
+                        side={
+                          kin.phone ? (
+                            <IconButton
+                              name="phone"
+                              size={18}
+                              color={colors.saddle}
+                              label={`Call ${kin.name}`}
+                              onPress={() => call(kin.phone)}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    </View>
+                  )}
+                </Card>
+              </Section>
+
+              {!staff && owner.role === 'owner' && (db.yard.checklist ?? []).length > 0 && (
+                <Section title="New owner checklist">
+                  <Card>
+                    <OwnerChecklist db={db} owner={owner} meId={me.id} mutate={mutate} />
+                  </Card>
+                </Section>
+              )}
+            </View>
+          </Narrow.Provider>
+        </View>
       </Screen>
       {sheet}
     </>

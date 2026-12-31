@@ -65,8 +65,8 @@ const STATES: Record<InvoiceState, { label: string; tone: 'oat' | 'moss' | 'rose
   unpaid: { label: 'Unpaid', tone: 'saddle' },
 };
 
-export function InvoicePill({ state }: { state: InvoiceState }) {
-  return <Pill {...STATES[state]} />;
+export function InvoicePill({ state, end }: { state: InvoiceState; end?: boolean }) {
+  return <Pill {...STATES[state]} end={end} />;
 }
 
 /** "due today", "due in 5 days", "3 days late". */

@@ -244,7 +244,7 @@ export default function Profile() {
               row('smartphone', 'Keep it on your home screen', homeScreen.add, { note: 'Opens full screen, like any other app' })}
             {row('lock', 'Change your password', () => setSheet('password'))}
             {row('download', 'Download your data', () => saveCsv(dataFileName(me.name, today()), ownerDataRows(db, me)), {
-              note: 'Your details, horses, care records, requests and invoices, in a file that opens in Excel or Google Sheets. Messages aren’t in it.',
+              note: 'Your details, horses, records and invoices, for Excel or Google Sheets. Not your messages.',
             })}
             {admin && row('shield', 'Admin', () => router.push('/admin'))}
             {backend === 'demo' &&

@@ -29,7 +29,7 @@ export function Branding() {
     if (!uri) return;
     if (uri.length > 1_500_000) return setProblem('That picture is too big. Try a smaller logo file (under about 1 MB).');
     setBrand({ logo: uri });
-    toast('That’s your logo at the top of every page');
+    toast('Your logo’s on. Have a look at Today');
   };
   const removeLogo = () => {
     const { logo } = brand;
@@ -39,7 +39,7 @@ export function Branding() {
 
   return (
     <>
-      <Section title="Your logo" note={`At the top of every page, for everyone at ${db.yard.name}.`}>
+      <Section title="Your logo" note={`In place of ours, for everyone at ${db.yard.name}.`}>
         <Card>
           <Row gap={space.lg}>
             <View

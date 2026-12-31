@@ -59,6 +59,50 @@ export function Arches({
   );
 }
 
+/** How far out each brass line goes round a doorway, and how plainly it shows. */
+const RINGS = [
+  [8, 0.62],
+  [22, 0.34],
+  [38, 0.2],
+  [56, 0.11],
+] as const;
+
+/**
+ * A stable doorway with fine brass lines round it, as if standing outside looking in. It goes in something with
+ * `overflow: 'hidden'`, which cuts the lines off wherever it ends.
+ */
+export function Doorway({ width, children, style }: { width: number; children: React.ReactNode; style?: ViewStyle }) {
+  const square = { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 };
+  return (
+    <View style={[{ width }, style]}>
+      {RINGS.map(([out, strength]) => (
+        <View
+          key={out}
+          aria-hidden
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: -out,
+              right: -out,
+              top: -out,
+              bottom: 0,
+              borderWidth: 1,
+              borderBottomWidth: 0,
+              borderColor: `rgba(216, 193, 153, ${strength})`,
+            },
+            arch(width + out * 2),
+            square,
+          ]}
+        />
+      ))}
+      <View style={[{ flexGrow: 1, overflow: 'hidden', backgroundColor: colors.forestDeep }, arch(width), square]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /**
  * The top of the home pages: the brand, a greeting by name, and one sentence saying what matters now. What's most often
  * wanted goes underneath (`children`). It's the yard's own colour, if it has chosen one.

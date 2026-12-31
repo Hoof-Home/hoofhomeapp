@@ -7,7 +7,21 @@ import { type Press, eased, pressedStyle } from '@/components/press';
 import { Sheet } from '@/components/Sheet';
 import { DayStrip } from '@/components/shared';
 import { toast } from '@/components/Toast';
-import { Button, Chips, Field, FilterChips, Icon, type IconName, Notice, Screen, Small, Strong } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chips,
+  Field,
+  FilterChips,
+  Icon,
+  type IconName,
+  Notice,
+  Row,
+  Screen,
+  Small,
+  Strong,
+  styles,
+} from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import type { Booking as ArenaBooking } from '@/data/types';
 import { addDays, formatDate, homeFor, hourLabel, today, uid } from '@/data/util';
@@ -168,12 +182,16 @@ function Booking() {
         <Small style={{ marginTop: space.sm, marginBottom: space.md }}>
           {formatDate(date, { year: true })}. Tap a free hour to hire it out or block it off.
         </Small>
-        <View style={{ gap: 8 }}>
-          {slots.map((s) => (
-            <SlotRow key={s.from} slot={s} onPress={s.onPress ?? (s.kind === 'blocked' ? () => setOpen(s) : undefined)} />
+        <Card list style={{ marginBottom: space.xl }}>
+          {slots.map((s, i) => (
+            <SlotRow
+              key={s.from}
+              slot={s}
+              last={i === slots.length - 1}
+              onPress={s.onPress ?? (s.kind === 'blocked' ? () => setOpen(s) : undefined)}
+            />
           ))}
-        </View>
-        <View style={{ height: space.lg }} />
+        </Card>
         <Notice
           icon="info"
           title="Only you can book the arenas"
@@ -204,21 +222,17 @@ function Booking() {
   );
 }
 
-function SlotRow({ slot: s, onPress }: { slot: Slot; onPress?: () => void }) {
-  const hired = s.kind === 'blocked' && s.title === 'Hired out';
+/** One line of the timetable: the time, and what's on. Free hours are quiet; anything taken has a panel of its own. */
+function SlotRow({ slot: s, last, onPress }: { slot: Slot; last: boolean; onPress?: () => void }) {
   const quiet = s.kind === 'free' || s.kind === 'past';
-  const bg = hired
+  const hired = s.kind === 'blocked' && s.title === 'Hired out';
+  const edge = hired
     ? colors.saddle
     : s.kind === 'blocked'
-      ? colors.saddleSoft
+      ? colors.taupe
       : s.kind === 'event'
-        ? colors.oat
-        : s.kind === 'lessons'
-          ? colors.moss
-          : s.kind === 'past'
-            ? 'transparent'
-            : colors.paper;
-  const fg = hired ? colors.cream : colors.ink;
+        ? colors.brass
+        : colors.forestSoft;
   const hours = s.to - s.from;
   return (
     <Pressable
@@ -229,43 +243,53 @@ function SlotRow({ slot: s, onPress }: { slot: Slot; onPress?: () => void }) {
       style={({ pressed, hovered }: Press) => [
         {
           flexDirection: 'row',
-          alignItems: 'center',
           gap: space.md,
-          paddingHorizontal: 14,
-          minHeight: quiet ? 48 : 48 + Math.min(3, hours - 1) * 18,
-          paddingVertical: 8,
-          borderRadius: radius.sm,
-          backgroundColor: bg,
-          borderWidth: 1,
-          borderStyle: s.kind === 'past' ? 'dashed' : 'solid',
-          borderColor: quiet ? colors.stone : bg,
-          opacity: s.kind === 'past' ? 0.6 : 1,
+          alignItems: quiet ? 'center' : 'stretch',
+          minHeight: quiet ? 50 : 62 + Math.min(3, hours - 1) * 20,
+          paddingVertical: quiet ? 0 : 6,
+          borderBottomWidth: last ? 0 : 1,
+          borderBottomColor: colors.line,
         },
         eased,
-        hovered && !!onPress && { borderColor: colors.taupe },
+        hovered && !!onPress && { backgroundColor: 'rgba(122, 74, 52, 0.05)' },
         pressed && pressedStyle,
       ]}
     >
-      <Text style={[{ fontFamily: fonts.sansBold, fontSize: 13.5, color: fg, width: 104 }, tabular]}>
-        {hourLabel(s.from)}–{hourLabel(s.to)}
-      </Text>
-      <View style={{ flex: 1 }}>
+      <View style={{ width: 62, justifyContent: 'center' }}>
         <Text
+          style={[
+            { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: s.kind === 'past' ? colors.muted : colors.ink },
+            tabular,
+          ]}
+        >
+          {hourLabel(s.from)}
+        </Text>
+        {hours > 1 && <Small style={[{ fontSize: 12.5, lineHeight: 16 }, tabular]}>to {hourLabel(s.to)}</Small>}
+      </View>
+      {quiet ? (
+        <>
+          <Small style={{ flex: 1 }}>{s.title}</Small>
+          {s.kind === 'free' && <Icon name="plus" size={20} color={colors.saddle} />}
+        </>
+      ) : (
+        <Row
+          gap={space.md}
           style={{
-            fontFamily: quiet ? fonts.sans : fonts.sansMedium,
-            fontSize: 14.5,
-            lineHeight: 20,
-            color: quiet ? colors.muted : fg,
+            flex: 1,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            backgroundColor: colors.paper,
+            borderRadius: radius.sm,
+            borderLeftWidth: 3,
+            borderLeftColor: edge,
           }}
         >
-          {s.title}
-        </Text>
-        {!!s.note && <Small style={{ color: hired ? colors.cream : colors.muted }}>{s.note}</Small>}
-      </View>
-      {s.kind === 'free' ? (
-        <Icon name="plus" size={17} color={colors.forest} />
-      ) : (
-        s.icon && <Icon name={s.icon} size={17} color={hired ? colors.cream : colors.saddle} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.listTitle}>{s.title}</Text>
+            {!!s.note && <Small>{s.note}</Small>}
+          </View>
+          {s.icon && <Icon name={s.icon} size={20} color={edge === colors.taupe ? colors.saddle : edge} />}
+        </Row>
       )}
     </Pressable>
   );

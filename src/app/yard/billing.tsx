@@ -54,7 +54,7 @@ function Billing() {
   const drafts = db.invoices.filter((i) => i.status === 'Draft');
   const claims = db.invoices.filter((i) => i.paidClaim && invoiceOutstanding(db, i) > 0.005);
 
-  // Extras and lessons not yet on an invoice, by owner. New requests wait in Needs attention.
+  // Extras and lessons not yet on an invoice, by owner. New requests are under Waiting for you, on Today.
   const extras = billed
     .map((id) => {
       const lines = waitingToBill(db, id);
@@ -134,7 +134,7 @@ function Billing() {
             { icon: 'layers', label: 'Invoice everyone', onPress: () => router.push('/invoice/run') },
             { icon: 'file-plus', label: 'New invoice', onPress: () => router.push('/invoice/new') },
             { icon: 'download', label: 'Export for accounts', onPress: () => router.push('/accounts') },
-            { icon: 'tag', label: 'Prices', onPress: () => router.push('/pricing') },
+            { icon: 'bar-chart-2', label: 'Reports', onPress: () => router.push('/reports') },
           ]}
         />
       </View>
@@ -189,13 +189,13 @@ function Billing() {
 
       <View style={wide ? { flexDirection: 'row', gap: 32, alignItems: 'flex-start' } : undefined}>
         <View style={wide ? { flex: 1 } : undefined}>
-          {!wide && whoOwes}
+          {!wide && toBill}
           {db.invoices.length > 0 && <Invoices states={states} />}
         </View>
         <Narrow.Provider value={wide}>
           <View style={wide ? { width: 360 } : undefined}>
-            {wide && whoOwes}
-            {toBill}
+            {wide && toBill}
+            {whoOwes}
             <Card list>
               <ListItem
                 last
@@ -248,7 +248,8 @@ function Invoices({ states }: { states: Map<string, InvoiceState> }) {
         onChange={setShow}
         options={filters.map((f) => ({ ...f, count: count(f.key) })).filter((f) => f.count > 0 || f.key === 'all')}
       />
-      {db.invoices.length > 10 && <SearchBox value={q} onChange={setQ} placeholder="Search by owner, horse or number" />}
+      {/* Nobody needs to search through a handful. */}
+      {(count(show) > 8 || !!q) && <SearchBox value={q} onChange={setQ} placeholder="Search by owner, horse or number" />}
       {list.length ? (
         <LongList
           key={show}
@@ -293,7 +294,7 @@ function InvoiceRow({ inv, status, last }: { inv: Invoice; status: InvoiceState;
       right={
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
           <Amount value={total} />
-          <InvoicePill state={status} />
+          <InvoicePill state={status} end />
         </View>
       }
     />

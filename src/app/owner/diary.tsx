@@ -17,7 +17,7 @@ export default function OwnerDiary() {
       <Tip screen="diary" />
       <Diary
         items={items}
-        upcoming
+        upcoming={366}
         add={(date) => [
           on(db, 'lessons') && {
             icon: 'lesson',

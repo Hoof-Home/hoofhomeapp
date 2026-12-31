@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Tip } from '@/components/help';
 import { HorsePortraits } from '@/components/shared';
 import { Button, Empty, Screen, SearchBox, Small, matches } from '@/components/ui';
+import { useWide } from '@/components/useWide';
 import { useMe, useStore } from '@/data/store';
 import { space } from '@/theme';
 
@@ -12,6 +13,7 @@ import { space } from '@/theme';
 export default function MyHorses() {
   const { db } = useStore();
   const me = useMe();
+  const wide = useWide();
   const [q, setQ] = useState('');
   const mine = db.horses.filter((h) => h.ownerId === me.id);
   const horses = mine.filter((h) => matches(q, h.name, h.stableName));
@@ -31,7 +33,7 @@ export default function MyHorses() {
             icon="plus"
             label="Add another horse"
             onPress={add}
-            style={{ alignSelf: 'center', minWidth: 260 }}
+            style={{ alignSelf: wide ? 'flex-start' : 'center', minWidth: 260 }}
           />
         </>
       ) : (

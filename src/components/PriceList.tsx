@@ -241,7 +241,13 @@ export function ServicePrices() {
           </Card>
         </Section>
       ))}
-      <Button variant="secondary" icon="plus" label="Add something else" onPress={() => setAdding(NEW_CATEGORY)} />
+      <Button
+        variant="secondary"
+        icon="plus"
+        label="Add something else"
+        onPress={() => setAdding(NEW_CATEGORY)}
+        style={{ marginBottom: space.lg }}
+      />
       {adding !== undefined && <AddItem category={adding} onClose={() => setAdding(undefined)} />}
     </>
   );

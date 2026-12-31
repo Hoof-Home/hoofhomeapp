@@ -208,7 +208,7 @@ export function AskTheYard({ changing }: { changing?: 'care' | 'extra' }) {
         {on(db, 'services') && !canAskForExtras(me) && !old && <Notice icon="info" title="Extras" text={servicesOffText} />}
         {showExtras && (
           <Section
-            title={showCare ? 'Extras' : 'What would you like?'}
+            title={showCare ? 'From the price list' : 'What would you like?'}
             note="Added to your next invoice once they’re done."
             style={{ marginBottom: space.lg }}
           >

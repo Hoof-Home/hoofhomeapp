@@ -1,9 +1,11 @@
 import { type Href, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Image, ImageBackground, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandMark } from '@/components/AppHeader';
+import { Arches } from '@/components/Hall';
 import { PolicyLinks } from '@/components/PolicyLinks';
 import { Preview } from '@/components/Preview';
 import { Sheet } from '@/components/Sheet';
@@ -11,6 +13,7 @@ import { ViewChoices, useLookRound } from '@/components/TourBar';
 import {
   Body,
   Button,
+  Card,
   Columns,
   Heading,
   IconBadge,
@@ -31,7 +34,7 @@ import { SHOWS_PRICE, priceWords } from '@/data/plan';
 import { useStore } from '@/data/store';
 import type { DB, Role } from '@/data/types';
 import { homeFor } from '@/data/util';
-import { colors, fonts, lining, radius, space } from '@/theme';
+import { colors, fonts, lining, space } from '@/theme';
 
 /** What the app takes off a yard owner's hands. Everything here is something the app does today. */
 const DOES: { icon: IconName; title: string; text: string }[] = [
@@ -73,9 +76,6 @@ const STEPS: { title: string; text: string }[] = [
   { title: 'They do the rest', text: 'Owners add their own horses, so you don’t have to type a thing.' },
 ];
 
-/** The logo's arches, faint behind the dark green. */
-const PATTERN = { opacity: 0.055, width: '100%', height: '100%' } as const;
-
 /** Sends someone who's signed in on to their own pages, once this page is the one showing. */
 function SendTo({ href, here }: { href: Href; here: boolean }) {
   useEffect(() => {
@@ -109,32 +109,26 @@ export default function Welcome() {
       {/* White clock and battery over the dark green, only while this page is the one showing. */}
       {here && <StatusBar style="light" />}
       <ScrollView>
-        <ImageBackground
-          source={require('../../assets/arch-pattern.png')}
-          resizeMode="cover"
-          imageStyle={PATTERN}
+        <View
           style={{
             backgroundColor: colors.forest,
             overflow: 'hidden',
-            paddingTop: insets.top + (wide ? 28 : 14),
+            paddingTop: insets.top + (wide ? 30 : 12),
             paddingHorizontal: side,
           }}
         >
           <View style={column}>
-            <Row gap={12} style={{ minHeight: 44 }}>
-              <Image source={require('../../assets/mark-cream.png')} style={{ width: 32, height: 32 }} resizeMode="contain" />
-              <Text style={{ fontFamily: fonts.sansMedium, letterSpacing: 3.6, fontSize: 13.5, color: colors.cream }}>
-                HOOF & HOME
-              </Text>
+            <Row style={{ minHeight: 46 }}>
+              <BrandMark large={wide} dark />
             </Row>
             <View
               style={
                 wide
-                  ? { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 56, paddingTop: 28 }
-                  : { paddingTop: 34 }
+                  ? { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 72, paddingTop: 40 }
+                  : { paddingTop: 40 }
               }
             >
-              <View style={wide ? { flex: 1, maxWidth: 540, alignSelf: 'center', paddingBottom: 72 } : undefined}>
+              <View style={wide ? { flex: 1, maxWidth: 560, alignSelf: 'center', paddingBottom: 84 } : undefined}>
                 <Text
                   accessibilityRole="header"
                   {...level(1)}
@@ -142,40 +136,41 @@ export default function Welcome() {
                     { fontFamily: fonts.serif, color: colors.cream },
                     // Two lines, down to the smallest phones.
                     wide
-                      ? { fontSize: 62, lineHeight: 70 }
+                      ? { fontSize: 66, lineHeight: 72 }
                       : width < 360
-                        ? { fontSize: 38, lineHeight: 44 }
-                        : { fontSize: 43, lineHeight: 49 },
+                        ? { fontSize: 39, lineHeight: 47 }
+                        : { fontSize: 45, lineHeight: 52 },
                     lining,
                   ]}
                 >
-                  The whole yard,{'\n'}in one place.
+                  The whole yard,{'\n'}
+                  <Text style={{ fontFamily: fonts.serifItalic, color: colors.brassPale }}>in one place.</Text>
                 </Text>
                 <Text
                   style={{
                     fontFamily: fonts.sans,
                     fontSize: wide ? 18 : 16,
-                    lineHeight: wide ? 29 : 25,
+                    lineHeight: wide ? 30 : 26,
                     color: colors.cream,
-                    opacity: 0.86,
-                    marginTop: 16,
-                    maxWidth: 510,
+                    opacity: 0.9,
+                    marginTop: wide ? 20 : 14,
+                    maxWidth: 540,
                   }}
                 >
                   Horse care, requests, the diary, messages and livery bills, shared by you, your team and your horse owners.
                 </Text>
-                <Row gap={10} style={{ marginTop: 26 }}>
+                <Row gap={10} style={{ marginTop: wide ? 34 : 26 }}>
                   <Button
                     variant="cream"
                     label="Get started"
                     onPress={() => router.push('/signup')}
-                    style={{ flex: wide ? undefined : 1, paddingHorizontal: wide ? 34 : 12 }}
+                    style={{ flex: wide ? undefined : 1, paddingHorizontal: wide ? 38 : 12 }}
                   />
                   <Button
                     variant="glass"
                     label="Log in"
                     onPress={() => router.push('/login')}
-                    style={{ flex: wide ? undefined : 1, paddingHorizontal: wide ? 34 : 12 }}
+                    style={{ flex: wide ? undefined : 1, paddingHorizontal: wide ? 38 : 12 }}
                   />
                 </Row>
                 <Button
@@ -184,7 +179,7 @@ export default function Welcome() {
                   label="Look round a sample yard"
                   onPress={() => look('yard')}
                   style={{
-                    marginTop: 6,
+                    marginTop: 8,
                     borderColor: 'transparent',
                     backgroundColor: 'transparent',
                     alignSelf: wide ? 'flex-start' : 'stretch',
@@ -192,12 +187,12 @@ export default function Welcome() {
                   }}
                 />
               </View>
-              <View style={{ alignItems: 'center', marginTop: wide ? 0 : 22 }}>
-                <Preview width={wide ? 380 : Math.min(width - 58, 372)} />
+              <View style={{ alignItems: 'center', marginTop: wide ? 12 : 64, marginRight: wide ? 44 : 0 }}>
+                <Preview width={wide ? 372 : Math.min(width - 56, 372)} />
               </View>
             </View>
           </View>
-        </ImageBackground>
+        </View>
 
         <View style={{ paddingHorizontal: side, paddingTop: wide ? 72 : 44, paddingBottom: insets.bottom + 40 }}>
           <View style={column}>
@@ -229,7 +224,10 @@ export default function Welcome() {
                 {STEPS.map((s, i) => (
                   <Row key={s.title} gap={16} style={{ alignItems: 'flex-start', marginBottom: wide ? 0 : 20 }}>
                     <Text
-                      style={[{ fontFamily: fonts.serif, fontSize: 40, lineHeight: 46, width: 32, color: colors.taupe }, lining]}
+                      style={[
+                        { fontFamily: fonts.serifItalic, fontSize: 42, lineHeight: 50, width: 34, color: colors.brass },
+                        lining,
+                      ]}
                     >
                       {i + 1}
                     </Text>
@@ -242,39 +240,39 @@ export default function Welcome() {
               </Columns>
             </Block>
 
-            <ImageBackground
-              source={require('../../assets/arch-pattern.png')}
-              resizeMode="cover"
-              imageStyle={PATTERN}
-              style={{
-                backgroundColor: colors.forest,
-                borderRadius: radius.lg,
-                overflow: 'hidden',
-                paddingVertical: wide ? 52 : 34,
-                paddingHorizontal: 24,
-                alignItems: 'center',
-              }}
+            <Card
+              tone="forest"
+              style={{ overflow: 'hidden', paddingVertical: wide ? 64 : 44, paddingHorizontal: 28, alignItems: 'center' }}
             >
+              {/* A doorway either side, where there's room for them. */}
+              {wide && <Arches width={300} height={270} strength={0.28} style={{ left: -70 }} />}
+              {wide && <Arches width={300} height={270} strength={0.28} style={{ right: -70 }} />}
               <Text
                 accessibilityRole="header"
                 {...level(2)}
                 style={[
-                  { fontFamily: fonts.serif, fontSize: 32, lineHeight: 40, color: colors.cream, textAlign: 'center' },
+                  {
+                    fontFamily: fonts.serif,
+                    fontSize: wide ? 38 : 31,
+                    lineHeight: wide ? 48 : 40,
+                    color: colors.cream,
+                    textAlign: 'center',
+                  },
                   lining,
                 ]}
               >
                 {price.title}
               </Text>
-              <Body style={{ color: colors.cream, opacity: 0.86, textAlign: 'center', marginTop: 6, maxWidth: 430 }}>
+              <Body style={{ color: colors.cream, opacity: 0.9, textAlign: 'center', marginTop: 8, maxWidth: 400 }}>
                 {price.text}
               </Body>
               <Button
                 variant="cream"
                 label="Get started"
                 onPress={() => router.push('/signup')}
-                style={{ marginTop: 22, paddingHorizontal: 38 }}
+                style={{ marginTop: 24, paddingHorizontal: 44 }}
               />
-            </ImageBackground>
+            </Card>
 
             <View style={{ alignItems: 'center', marginTop: 34 }}>
               {backend === 'demo' && <SampleAccounts />}

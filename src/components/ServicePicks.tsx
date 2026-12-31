@@ -46,7 +46,7 @@ export function ServicePicks({
   const setQty = (id: string, n: number) => setPicks((p) => ({ ...p, [id]: Math.min(99, Math.max(1, n)) }));
 
   return priceGroups(services).map(([category, items]) => (
-    <Section key={category} title={category}>
+    <Section key={category} title={category} sub>
       <Card list>
         {items.map((s, i) => {
           const on = s.id in picks;

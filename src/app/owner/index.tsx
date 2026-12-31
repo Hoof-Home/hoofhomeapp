@@ -143,7 +143,6 @@ export default function OwnerHome() {
           {
             key: 'requests',
             title: 'What you’ve asked for',
-            place: 'side',
             node:
               requests.length > 0 ? (
                 <Section title="What you’ve asked for">

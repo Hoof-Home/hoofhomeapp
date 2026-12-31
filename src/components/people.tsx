@@ -38,7 +38,7 @@ export function OwnerChecklist({
   mutate: (r: (d: DB) => void) => void;
 }) {
   const items = db.yard.checklist ?? [];
-  if (!items.length) return <Small>No checklist items yet. Add them in Settings → Users.</Small>;
+  if (!items.length) return <Small>No checklist items yet. Add them in Settings → People.</Small>;
   const done = items.filter((i) => owner.checks?.[i.id]).length;
   return (
     <View>

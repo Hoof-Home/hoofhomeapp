@@ -639,7 +639,8 @@ export function Tiles({ items, dark }: { items: (Tile | false | null | undefined
           accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : (t.say ?? t.label)}
           style={({ pressed }: Press) => [
             { alignItems: 'center', gap: 9, paddingHorizontal: 4 },
-            roomy ? { minWidth: 104 } : { width: `${100 / across}%` },
+            // One or two on their own stay together at the left, rather than drifting apart.
+            roomy || n < 3 ? { minWidth: 104 } : { width: `${100 / across}%` },
             eased,
             pressed && pressedStyle,
           ]}
@@ -1415,12 +1416,15 @@ export function Pill({
   tone = 'oat',
   icon,
   centred,
+  end,
 }: {
   label: string;
   tone?: 'oat' | 'moss' | 'rose' | 'saddle' | 'forest';
   icon?: IconName;
   /** In the middle of what it's in, rather than at the start. */
   centred?: boolean;
+  /** At the end of what it's in, under a figure that is too. */
+  end?: boolean;
 }) {
   const t = {
     oat: { dot: undefined, fg: colors.muted },
@@ -1430,7 +1434,7 @@ export function Pill({
     forest: { dot: colors.forest, fg: colors.forest },
   }[tone];
   return (
-    <View style={[styles.pill, centred && { alignSelf: 'center' }]}>
+    <View style={[styles.pill, centred && { alignSelf: 'center' }, end && { alignSelf: 'flex-end' }]}>
       {icon ? (
         <Icon name={icon} size={14} color={t.fg} />
       ) : (
