@@ -4,40 +4,71 @@ Horse owners pay a yard's invoices by card, into the yard's own Stripe account (
 
 This is for trying out with pretend cards. The functions turn away live keys, and only yards that belong to a Hoof & Home admin have it (`hh_cards_open()` in the migration). It's separate from what yards pay Hoof & Home each month, which has its own key in Supabase's Vault: leave that one alone.
 
-## 1. In Stripe
+Do the parts in order. Keep the keys and secrets out of emails, chats and this repository: each goes straight from Stripe into Supabase.
 
-Use a **sandbox** of the Hoof & Home account, not Inlet's.
+## 1. Stripe: make a sandbox and copy its key
 
-1. Under **Connect**, finish the platform set-up, with the business name, colour and icon: Stripe's set-up pages for yards need them.
-2. Under **Developers → API keys**, make a test key. It starts with `sk_test_` or `rk_test_`.
-3. In **Workbench → Webhooks**, add two destinations. Both go to `https://YOUR-PROJECT.supabase.co/functions/v1/stripe-webhook`.
+A sandbox is a pretend copy of Stripe, where no money is real.
 
-|                  | About accounts | About payments |
-| ---------------- | -------------- | -------------- |
-| **Events from**  | Your account   | Connected accounts |
-| **Payload**      | Thin           | Snapshot, API version `2026-12-16.endive` |
-| **Events**       | `v2.core.account.updated`, `v2.core.account[requirements].updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[configuration.customer].capability_status_updated` | `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.created`, `payout.failed` |
-| **Its signing secret is** | `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | `STRIPE_WEBHOOK_SECRET_PAYMENTS` |
+1. Sign in at [dashboard.stripe.com](https://dashboard.stripe.com). Check that the name at the top left is **Hoof & Home**, not Inlet.
+2. Click that name → **Switch to sandbox** → **Create sandbox**. Call it `Hoof & Home test` and create it. Stay in it for all of parts 1 and 2.
+3. Search for **Connect** at the top, open it, and go through its set-up. If it asks for a business name, colour and icon, give them: yards see those.
+4. Open [API keys](https://dashboard.stripe.com/apikeys), and reveal the **secret key**. It has to start with `sk_test_`. If it starts with `sk_live_`, this isn't the sandbox.
 
-## 2. In Supabase
+## 2. Stripe: tell it where to send messages
 
-1. In the **SQL Editor**, run `supabase/migrations/20270102000000_card_payments.sql`, after the files before it.
-2. Under **Edge Functions → Secrets**, add these. They don't belong anywhere else: not in the app, this repository, an email or a chat.
+Your project's ID is in Supabase, under **Project Settings → General**. Both destinations go to this address, with the ID in place of `YOUR-PROJECT`:
+
+```
+https://YOUR-PROJECT.supabase.co/functions/v1/stripe-webhook
+```
+
+Open [Webhooks](https://dashboard.stripe.com/webhooks) and click **Create new destination**. Do it twice:
+
+|                  | First: accounts | Second: payments |
+| ---------------- | --------------- | ---------------- |
+| **Listen to**    | Events on your account | Events on connected accounts |
+| **Format, if asked** | Thin        | Snapshot         |
+| **API version, if asked** | any    | `2026-12-16.endive` |
+| **Events to tick** | `v2.core.account.updated`<br>`v2.core.account[requirements].updated`<br>`v2.core.account[configuration.merchant].capability_status_updated`<br>`v2.core.account[configuration.customer].capability_status_updated` | `payment_intent.succeeded`<br>`payment_intent.payment_failed`<br>`charge.refunded`<br>`charge.dispute.created`<br>`payout.failed` |
+| **Kind**         | Webhook endpoint | Webhook endpoint |
+
+Each one then has a **signing secret**, which starts with `whsec_`. They're different, so keep note of which is which.
+
+## 3. Supabase: the database and the secrets
+
+1. In the **SQL Editor**, in a new query, paste in the whole of `supabase/migrations/20270102000000_card_payments.sql` and run it. If it says to run the earlier files first, do that.
+2. Open [Edge Functions → Secrets](https://supabase.com/dashboard/project/_/functions/secrets) and add these three. The names have to be exact.
 
 | Name | Value |
 | ---- | ----- |
-| `STRIPE_SECRET_KEY` | the test key |
-| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | the first destination's signing secret |
-| `STRIPE_WEBHOOK_SECRET_PAYMENTS` | the second destination's signing secret |
-| `APP_URLS` | only if the app isn't at `https://app.hoofandhome.co.uk`: its addresses, with commas between them |
+| `STRIPE_SECRET_KEY` | the `sk_test_` key from part 1 |
+| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | the first destination's `whsec_` secret |
+| `STRIPE_WEBHOOK_SECRET_PAYMENTS` | the second destination's `whsec_` secret |
 
-3. Put the functions up, from the app's folder:
+If the app isn't at `https://app.hoofandhome.co.uk`, add `APP_URLS` too: its addresses, with commas between them.
+
+## 4. Your computer: put the functions up
+
+This needs [Node.js](https://nodejs.org) and a copy of the code (on GitHub: **Code → Download ZIP**, then unzip it). Open a terminal in that folder. Sign in, which opens the browser:
 
 ```bash
-npx supabase functions deploy --project-ref YOUR-PROJECT
+npx supabase@latest login
 ```
 
-## 3. Try it
+Then, with the project's ID in place of `YOUR-PROJECT`:
+
+```bash
+npx supabase@latest functions deploy --use-api --project-ref YOUR-PROJECT
+```
+
+Supabase's **Edge Functions** page should now list four: `connect-onboard`, `connect-status`, `pay-invoice` and `stripe-webhook`.
+
+## 5. Publish the app
+
+The screens for this have to be in the published app: until then there's no **Card payments** in Yard settings. Only yards owned by an admin will see them. That includes the horse owners at those yards, so try it with a pretend yard and not one that real horse owners use.
+
+## 6. Try it
 
 1. As the yard owner (an admin), open **Yard settings → Payments → Set up card payments**. Stripe's test values for a UK yard: date of birth `1901-01-01`, address line 1 `address_full_match`, sort code `108800`, account number `00012345`.
 2. Wait for **On**. Coming back from Stripe isn't enough: it's on once Stripe says the `card_payments` capability is active.
@@ -60,7 +91,7 @@ stripe listen --latest --all-snapshot --events-from @accounts --forward-to http:
 
 - **Refunds** are made by the yard, in its own Stripe Dashboard. If the yard pays the 1%, Stripe doesn't give it back to the yard with one.
 - **Disputes** don't take the payment off the invoice, as the yard may win. How it ends isn't followed: the yard sees that in Stripe.
-- **If a message goes wrong**, Stripe is told and sends it again for up to three days. If one is lost altogether, the payment is found the next time anyone goes to pay that invoice, so nobody pays twice.
+- **If a message goes wrong**, Stripe is told and sends it again: for up to three days, or three times in a few hours in a sandbox. If one is lost altogether, the payment is found the next time anyone goes to pay that invoice, so nobody pays twice.
 - **Nobody can change a card payment in the app**, or invoices would look unpaid. The yard owner can still change every other kind.
 
 ## Before real money
