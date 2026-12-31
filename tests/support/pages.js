@@ -102,6 +102,8 @@ const olivia = [
   '/horse/edit?id=h_bramble',
   '/horse/record?id=h_bramble&type=vaccination',
   '/lessons',
+  '/ask',
+  '/ask?horse=h_bramble',
   '/request',
   '/requests',
   '/service-request',

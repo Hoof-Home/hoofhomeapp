@@ -149,7 +149,7 @@ test(
     await see('£16.00');
     await tap('Change', { exact: true });
     await tap('One more: Bale of hay');
-    await tap(/^Send change/);
+    await tap('Send the change');
     same(byId((await db()).serviceRequests, hay).quantity, 3, 'three now');
     await as('u_staff', '/request?id=' + hay);
     await tap('Accept');

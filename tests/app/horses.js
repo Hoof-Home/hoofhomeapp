@@ -241,7 +241,7 @@ test('vet care: mark, note, all better, undo', { tag: '@olivia' }, async ({ go, 
     return [!!underVetCare, vetCareNote];
   };
   await go('/horse/h_bramble');
-  await tap(/Mark as under vet care/, { role: 'link' });
+  await tap(/Mark as under vet care/);
   await fill('What the yard needs to know', 'Box rest, two weeks');
   await tap('Save');
   await see('Under vet care');

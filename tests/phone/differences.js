@@ -148,12 +148,11 @@ test('arranging sections', async () => {
   expect((await db()).users.find((u) => u.id === 'u_yard').layout).toBeTruthy();
 });
 
-test('the settings menu, and the pop-ups under it', async () => {
+test('a yard setting opens from Settings, and the pop-ups under it', async () => {
   const barns = async () => (await db()).yard.barns;
   await signIn('u_yard');
-  await go('/yard-settings');
-  await tap(/^Settings menu/);
-  await tap(/^Barns/, { nth: -1 });
+  await go('/profile');
+  await tap(/^Barns and stables/);
   await tap('Add barn');
   await fill('Barn name', 'New Barn');
   await tap('Add barn', { nth: -1 });

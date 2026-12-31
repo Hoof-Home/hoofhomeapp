@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
-import { canAskForExtras, servicesOffText } from '@/data/closing';
+import { canAskForExtras } from '@/data/closing';
 import { on } from '@/data/features';
 import { goBack } from '@/data/nav';
 import { notifyNewRequest, notifyNewService, notifyRequestChanged } from '@/data/notify';
@@ -175,7 +175,7 @@ export function AskTheYard({ changing }: { changing?: 'care' | 'extra' }) {
                 <Small>Tap what you’d like, then send it.</Small>
               )}
             </View>
-            <Button icon="send" label={old ? 'Send change' : 'Send to the yard'} onPress={send} disabled={!ready} />
+            <Button icon="send" label={old ? 'Send the change' : 'Send to the yard'} onPress={send} disabled={!ready} />
           </Row>
         }
       >
@@ -205,7 +205,9 @@ export function AskTheYard({ changing }: { changing?: 'care' | 'extra' }) {
             )}
           </Section>
         )}
-        {on(db, 'services') && !canAskForExtras(me) && !old && <Notice icon="info" title="Extras" text={servicesOffText} />}
+        {on(db, 'services') && !canAskForExtras(me) && !old && (
+          <Notice icon="info" title="Extras" text={`${db.yard.name} has turned off extras until you leave.`} />
+        )}
         {showExtras && (
           <Section
             title={showCare ? 'From the price list' : 'What would you like?'}

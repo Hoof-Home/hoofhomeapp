@@ -362,7 +362,10 @@ test('billing: filters, search, sending drafts', async ({ go, tap, answer, see, 
   await see('1 draft invoice to send');
   await tap(/^Drafts/, { role: 'radio' });
   await see(/WB-1999/);
+  // Nobody has to search through one or two: the box comes with a longer list.
   const search = page.getByPlaceholder('Search by owner, horse or number');
+  same(await search.count(), 0, 'search boxes over one draft');
+  await tap(/^All/, { role: 'radio' });
   await search.fill('zzz');
   await see(/No invoices match “zzz”/);
   await search.fill('');

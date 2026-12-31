@@ -26,9 +26,11 @@ test('give notice, turn extras off, keep them', async ({ go, tap, see, gone, db,
   await as('u_james', '/owner');
   await see('You’re being removed from Willowbrook Farm');
   await see(/turned off extras/);
-  await gone('Request a service');
-  await go('/service-request');
+  // They can still ask for care, only not for anything on the price list.
+  await tap('Ask the yard');
+  await see(/^Keep in/);
   await see(/has turned off extras until you leave/);
+  await gone('From the price list');
   await go('/owner/account');
   await see('You’re being removed from Willowbrook Farm');
   await as('u_yard', '/client/u_james');
@@ -39,7 +41,9 @@ test('give notice, turn extras off, keep them', async ({ go, tap, see, gone, db,
   ok(!(await james(db)).notice, 'no notice');
   await as('u_james', '/owner');
   await gone('You’re being removed from Willowbrook Farm');
-  await see('Request a service');
+  await tap('Ask the yard');
+  await see('From the price list');
+  await gone(/has turned off extras/);
   await go('/notifications');
   await see('You’re staying at Willowbrook Farm');
 });
@@ -86,7 +90,7 @@ test('time up: gone when they open it themselves', { tag: ['@james', '@server'] 
 
 test('time up while it is open', { tag: ['@james', '@server', '@errors-expected'] }, async ({ go, see, home }) => {
   await go('/owner');
-  await see('Your account');
+  await see('Your horse');
   await sql(
     `update public.records set data = data || '{"notice":{"until":"${day(0)}","canRequest":true}}' where yard_id = '${home.yard}' and kind = 'users' and id = '${home.map.u_james}'`,
   );

@@ -26,7 +26,7 @@ test('about: saves when you leave the box, and the name can’t be left empty', 
 
 test('typing then going straight back still saves', async ({ go, tap, fill, db, page }) => {
   await go('/profile');
-  await tap(/^Yard settings/, { role: 'link' });
+  await tap(/^About the yard/, { role: 'link' });
   await fill('Address', 'Typed and left');
   await page.goBack();
   same((await db()).yard.address, 'Typed and left', 'address');
@@ -38,7 +38,7 @@ test(
   async ({ go, tap, value, other, db, page }) => {
     const NEW = 'From the other one';
     await go('/profile');
-    await tap(/^Yard settings/, { role: 'link' });
+    await tap(/^About the yard/, { role: 'link' });
     const theirs = await other('u_yard', '/yard-settings');
     await theirs.fill('Address', NEW);
     await theirs.page.keyboard.press('Tab');
@@ -344,7 +344,7 @@ test('colour and logo: everyone sees them', async ({ api, tap, photo, see, db, a
   const { colour } = await brand();
   ok(/^#\w{6}$/.test(colour), `colour: ${colour}`);
   await photo('Add your logo');
-  await see('That’s your logo at the top of every page', { timeout: 15000 });
+  await see('Your logo’s on. Have a look at Today', { timeout: 15000 });
   ok((await brand()).logo, 'kept');
   await tap('Remove it');
   await see('Logo removed');
@@ -405,16 +405,31 @@ test('download everything; removing the yard asks twice, tells owners, and can b
 
 test('on a computer the sections are always there', { tag: '@computer' }, async ({ go, tap, page }) => {
   await go('/yard-settings');
-  for (const name of ['Barns', 'Users', 'Payments', 'Support', 'Your data']) {
+  for (const name of ['Barns and stables', 'People', 'Prices', 'Getting paid', 'Your data']) {
     await tap(name, { role: 'tab', exact: true });
     same(await page.getByRole('tab', { name, exact: true }).getAttribute('aria-selected'), 'true', name);
   }
 });
 
-test('on a phone they’re behind one button', async ({ go, tap, see }) => {
-  await go('/yard-settings');
-  await tap(/^Settings menu/);
-  await tap(/^Turnout/);
-  await see('Move horses between fields on the Yard tab.');
-  await tap('Settings menu. You’re on Turnout');
+test('on a phone each is one tap from Settings, and back', async ({ go, tap, see, arrive }) => {
+  await go('/profile');
+  await tap(/^Fields/, { role: 'link' });
+  await arrive('/yard-settings?tab=Turnout');
+  await see('Long Meadow');
+  await tap('Back');
+  await arrive('/profile');
+});
+
+test('links made before the sections were renamed still open the right one', async ({ api, see }) => {
+  for (const [old, words] of [
+    ['Livery Types', 'Who pays what'],
+    ['Services', 'Add something else'],
+    ['Users', 'Invite horse owners'],
+    ['Payments', 'Account number'],
+    ['Support', 'What’s it about?'],
+    ['Notifications', 'Quiet hours'],
+  ]) {
+    await open(api, old);
+    await see(words);
+  }
 });

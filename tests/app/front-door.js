@@ -427,7 +427,8 @@ for (const [width, height] of [
     for (const name of ['Get started', 'Log in', 'Look round a sample yard']) {
       const button = page.getByRole('button', { name, exact: true }).first();
       await button.scrollIntoViewIfNeeded();
-      if ((await button.boundingBox()).y + 40 > (await top())) await page.mouse.wheel(0, 60);
+      const seen = await button.boundingBox();
+      if (seen.y + seen.height > (await top())) await page.mouse.wheel(0, 60);
       await wait(100);
       const at = await button.boundingBox();
       const [end, start] = [Math.round(at.y + at.height), Math.round(await top())];
