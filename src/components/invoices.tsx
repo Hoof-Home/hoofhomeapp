@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { dailyRate, daysInMonth, isSetupFee, liveryPrice, monthName, partMonth, sum } from '@/data/billing';
+import { dailyRate, daysInMonth, isSetupFee, liveryPrice, monthName, partMonth, shownLines, sum } from '@/data/billing';
 import { useCards } from '@/data/cards';
 import { useStore } from '@/data/store';
 import type { DB, Horse, Invoice, InvoiceLine } from '@/data/types';
@@ -133,7 +133,7 @@ export function InvoicePaper({ inv }: { inv: Invoice }) {
       </View>
 
       <View style={{ marginTop: 14, borderTopWidth: 1.5, borderTopColor: colors.stone }}>
-        {inv.lines.map((l) => (
+        {shownLines(inv).map((l) => (
           <Row key={l.id} style={[line, styles.listDivider]} gap={space.md}>
             <View style={{ flex: 1 }}>
               <Text style={styles.listTitle}>{l.description}</Text>

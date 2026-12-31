@@ -96,13 +96,14 @@ test('taking a lesson off without billing later keeps it off', async ({ api, pre
   ok(told(yard, 'u_olivia', /updated/i), 'Olivia told it changed');
 });
 
-test('an invoice from 2026, with a set-up fee and the same off it, can still be changed', async ({
+test('an invoice from 2026 doesn’t show the set-up fee and the same off it, and can still be changed', async ({
   prep,
   go,
   tap,
   fill,
   db,
   see,
+  gone,
 }) => {
   const fee = { id: 'l_fee', description: 'Hoof & Home setup', qty: 1, unitPrice: 2 };
   const off = { id: 'l_off', description: 'Hoof & Home setup — 100% off for now', qty: 1, unitPrice: -2 };
@@ -112,21 +113,28 @@ test('an invoice from 2026, with a set-up fee and the same off it, can still be 
     return lines.map((l) => l.unitPrice);
   };
   await go('/invoice/i3');
+  await see(/Full livery — Monty/);
+  await gone(/Hoof & Home setup/);
+  await see('Left to pay of £520.00');
   await tap('More for this invoice');
   await tap(/Edit invoice/);
+  await gone(/Hoof & Home setup/);
   await tap('Something else');
   await fill('What’s it for?', 'Broken fence rail');
   await fill('Price', '40');
   await tap(/^Add it/);
   await tap('Save changes');
   await see('Saved');
-  same(await now(), [520, 2, -2, 40], 'still both there');
-  await tap('More for this invoice');
-  await tap(/Edit invoice/);
-  await tap('Take off Hoof & Home setup');
-  await tap('Save changes');
   await see('Left to pay of £560.00');
-  same(await now(), [520, 40], 'they come off together');
+  same(await now(), [520, 40], 'they’re gone, and the total is right');
+});
+
+test('a set-up fee that was never taken off still shows', async ({ prep, go, see }) => {
+  const fee = { id: 'l_fee', description: 'Hoof & Home setup', qty: 1, unitPrice: 2 };
+  await prep((yard) => void yard.invoices.find((i) => i.id === 'i3').lines.push(fee));
+  await go('/invoice/i3');
+  await see('Hoof & Home setup');
+  await see('Left to pay of £522.00');
 });
 
 test('money off comes off', async ({ api, prep, go, tap, fill, db, see }) => {

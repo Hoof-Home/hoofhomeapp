@@ -201,6 +201,15 @@ export function liveryBilled(db: DB, h: Horse, month: string): Invoice | undefin
 /** In 2026 each new owner's first invoice had a set-up fee on it, and the same amount off: whether this is one of those. */
 export const isSetupFee = (l: InvoiceLine) => !!l.from?.setupFee || l.description.startsWith('Hoof & Home setup');
 
+/**
+ * An invoice's lines as people see them. An old set-up fee is left out along with the same amount off it, as together
+ * they come to nothing. If they don't cancel out, or there's nothing else on the invoice, every line shows.
+ */
+export function shownLines(inv: Invoice): InvoiceLine[] {
+  const rest = inv.lines.filter((l) => !isSetupFee(l));
+  return rest.length && Math.abs(sum(inv.lines.filter(isSetupFee))) < 0.005 ? rest : inv.lines;
+}
+
 /** What each line on an invoice came from. Lines from before this was kept are matched by their words. */
 export function lineSources(db: DB, inv: Invoice): Map<string, LineSource> {
   const found = new Map<string, LineSource>();

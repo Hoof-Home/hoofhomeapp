@@ -1,6 +1,6 @@
 import { Platform, Share } from 'react-native';
 
-import { daysInMonth } from './billing';
+import { daysInMonth, shownLines } from './billing';
 import type { DB, Invoice } from './types';
 import { invoiceOutstanding, invoicePaid, invoiceTotal, personName } from './util';
 
@@ -63,7 +63,7 @@ export function xeroRows(db: DB, invoices: Invoice[], s: AccountSettings): strin
     'Currency',
   ];
   const rows = invoices.flatMap((inv) =>
-    inv.lines.map((l) => [
+    shownLines(inv).map((l) => [
       personName(db, inv.ownerId),
       email(db, inv.ownerId),
       inv.number,
@@ -97,7 +97,7 @@ export function quickbooksRows(db: DB, invoices: Invoice[], s: AccountSettings):
     'ItemTaxCode',
   ];
   const rows = invoices.flatMap((inv) =>
-    inv.lines.map((l) => [
+    shownLines(inv).map((l) => [
       inv.number,
       personName(db, inv.ownerId),
       ukDate(inv.issued),
@@ -126,7 +126,9 @@ export function summaryRows(db: DB, invoices: Invoice[]): string[][] {
     amount(invoiceTotal(inv)),
     amount(invoicePaid(db, inv)),
     amount(invoiceOutstanding(db, inv)),
-    inv.lines.map((l) => `${l.qty} × ${l.description} @ ${amount(l.unitPrice)}`).join('; '),
+    shownLines(inv)
+      .map((l) => `${l.qty} × ${l.description} @ ${amount(l.unitPrice)}`)
+      .join('; '),
   ]);
   return [head, ...rows];
 }
