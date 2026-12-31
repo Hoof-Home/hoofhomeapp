@@ -161,7 +161,7 @@ insert into public.app_admins (user_id) select id from auth.users where email = 
 ```
 
 **7. Yards' payments.** Each yard that signs up from 2 January 2027 pays Hoof & Home by card through [Stripe](https://stripe.com). Until this is done the app says payments aren't open yet, and nobody can be charged. You need a Stripe account in Hoof & Home's name that's ready to take real payments, and to have run `20270101000000_yard_plans.sql` (step 2). Run that one before 2 January 2027 if you can, as it also marks the yards that are free for good. Its first version didn't, so if in doubt run it again: running it twice does no harm. Then run `20270201000000_prices_by_size.sql`, before 1 February 2027. It changes nothing until that day, and without it every new yard goes on paying £10 a month, whatever its size.
-- In Stripe, go to **Developers → API keys** with test mode off and copy the **secret key**, which starts with `sk_live_`. Stripe only shows it once, so do the next step straight after.
+- In Stripe, go to **Developers → API keys** with test mode off, press **Create secret key** and choose **Full access (except sensitive permissions)**: that covers all the app does, and can't send money anywhere. The key starts with `sk_live_` or `rk_live_`. Stripe only shows it once, so do the next step straight after.
 - In Supabase, open the project's [Vault](https://supabase.com/dashboard/project/_/integrations/vault/secrets) and add a secret with the name `stripe_secret_key` and that key as its value. The key doesn't belong anywhere else: not in the app, this repository, an email or a chat.
 - Open *Profile → Admin* in the app. It says how many yards are paying and what that comes to, or what's wrong with the key, or which file is still to be run.
 
@@ -177,9 +177,23 @@ The app asks Stripe how a yard's payments are going when its owner opens it, and
 
 New prices go in `src/data/plan.ts` and `public/unsent/index.html`, and in a new migration that changes `hh_sizes()`: `npm test` says if they don't match. Yards that pay by size move to them with their next payment, with the same week's notice of any rise. Those with £10 for good stay there.
 
-**8. Card payments, to try.** Horse owners can pay a yard's invoices by card, into the yard's own Stripe account, with 1% going to Hoof & Home (nothing from yards that are free for good). So far it's only for trying with pretend cards, at yards that belong to an admin. [docs/card-payments.md](docs/card-payments.md) says how to set it up, and what's needed before real money.
+**8. Welcome emails.** [Loops](https://loops.so) sends each new yard owner, horse owner and member of staff a welcome email once they've joined a yard. The emails are written there, in three workflows set off by the events `yardOwnerSignedUp`, `horseOwnerSignedUp` and `staffJoined`. Until this is done nobody is sent one, and Loops is told nothing.
+- In Loops, with the Hoof & Home team showing at the top left, go to **Settings → API** and generate a key. Loops only shows it once, so do the next step straight after.
+- In Supabase, open the project's [Vault](https://supabase.com/dashboard/project/_/integrations/vault/secrets) and add a secret with the name `loops_api_key` and that key as its value. Like Stripe's, it doesn't belong anywhere else.
+- Run `20261231000000_welcome_emails.sql` (step 2). Under it, the SQL Editor says **Ready**, or what's not right yet, such as a key from another team. Running it again does no harm, and checks again.
 
-**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/plans_test.sql` goes through a yard's payments, from the first to the last. `npm test -- rules` runs them all on a database of their own (see [tests/README.md](tests/README.md)). To run the first two on a Supabase test project instead (they undo everything when they finish; the third needs the tests' stand-in for Stripe):
+Everyone who's in a yard when it's first run counts as welcomed already. After that, each person is sent each email once, and only to an address they've confirmed. Loops is given their email address, their first name, the yard's name, whether they're a yard owner, a horse owner or staff (as their user group) and an ID for their account. When somebody deletes their account, Loops is asked to delete them as well. If Loops can't be reached, joining a yard works just the same. This shows what it said about the last few hours' emails, where 200 means it took them:
+
+```sql
+select w.created_at, w.role, r.status_code, r.content
+  from public.welcome_events w join net._http_response r on r.id = w.request_id order by w.created_at desc;
+```
+
+Loops has a ready-made connection to Supabase too. Leave that off: it would tell Loops about people before they've confirmed their address, and without saying who they are or which yard they've joined.
+
+**9. Card payments, to try.** Horse owners can pay a yard's invoices by card, into the yard's own Stripe account, with 1% going to Hoof & Home (nothing from yards that are free for good). So far it's only for trying with pretend cards, at yards that belong to an admin. [docs/card-payments.md](docs/card-payments.md) says how to set it up, and what's needed before real money.
+
+**Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/plans_test.sql` goes through a yard's payments, from the first to the last; `supabase/tests/welcome_emails_test.sql` checks what Loops is told, and that it's only told it once. `npm test -- rules` runs them all on a database of their own (see [tests/README.md](tests/README.md)). To run the first two on a Supabase test project instead (they undo everything when they finish; the others need the tests' stand-ins for Stripe and Loops):
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/permissions_test.sql
@@ -193,7 +207,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_test.sql
 
 **Not on the server yet:**
 - Push notifications are still sent by the app on each person's phone, and the daily reminders run when the yard owner (or, for their own horses, the horse owner) opens the app.
-- Paying an invoice by card inside the app is only being tried out (step 8). A yard can add its own payment link instead.
+- Paying an invoice by card inside the app is only being tried out (step 9). A yard can add its own payment link instead.
 - Everyone in a yard can open its uploaded photos if they have the link (each link lasts a few hours).
 
 **On a weak signal.** The app shows a change straight away and queues it for the server. With no signal the queue waits on the device (for up to 21 days) and is tried again until it goes; first the yard is loaded again and the waiting changes are made again on top, so two people's changes don't undo each other. `src/data/keeper.ts` does this and explains it; it knows nothing about Supabase or React, so it can be tested by itself.
@@ -258,6 +272,6 @@ Checks: `npm test` (what it covers and what it needs is in [tests/README.md](tes
 
 1. **Go live on the server.** The backend is built (see *Connect the server*): make the Supabase project, connect the app, and try it with a friendly yard before launch.
 2. **Push from the server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. Next, the same rules run on the server each morning (a Supabase Edge Function on a schedule) and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
-3. **Paying invoices online.** It's built, for trying out (step 8 above). [docs/card-payments.md](docs/card-payments.md) lists what's left before yards can take real money.
+3. **Paying invoices online.** It's built, for trying out (step 9 above). [docs/card-payments.md](docs/card-payments.md) lists what's left before yards can take real money.
 4. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, hello@hoofandhome.co.uk), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
 5. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

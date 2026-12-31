@@ -6,8 +6,10 @@
 -- which is how things are for every test that isn't about them.
 create schema vault;
 create view vault.decrypted_secrets as
-  select 'stripe_secret_key'::text as name, current_setting('tests.stripe_key', true) as decrypted_secret
-  where coalesce(current_setting('tests.stripe_key', true), '') <> '';
+  select * from (values
+    ('stripe_secret_key', current_setting('tests.stripe_key', true)),
+    ('loops_api_key', current_setting('tests.loops_key', true))) s (name, decrypted_secret)
+  where coalesce(decrypted_secret, '') <> '';
 
 create schema extensions;
 create domain extensions.http_method as text check (value in ('GET', 'POST'));
@@ -174,6 +176,7 @@ declare
   f jsonb;
   a jsonb;
 begin
+  if request.uri like 'https://app.loops.so/%' then return loops.answer(request); end if; -- see loops.sql
   if request.uri not like 'https://api.stripe.com/v1/%' then raise exception 'Nobody’s at %', request.uri; end if;
   if not exists (select 1 from unnest(request.headers) h
                   where h.field = 'Authorization' and h.value = 'Bearer ' || current_setting('tests.stripe_key')) then

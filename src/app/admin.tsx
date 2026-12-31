@@ -172,7 +172,7 @@ const NOT_OPEN = {
   },
   wrong: {
     title: 'That isn’t the right key',
-    text: 'The stripe_secret_key in Supabase’s Vault should be your live secret key from Stripe, which starts with sk_live_.',
+    text: 'The stripe_secret_key in Supabase’s Vault should be your live secret key from Stripe, which starts with sk_live_ or rk_live_.',
   },
   test: {
     title: 'Only admins can try paying',

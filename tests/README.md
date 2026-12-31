@@ -75,7 +75,7 @@ To run only some of them:
 
 **The database's own rules** are in `supabase/tests`, written in SQL.
 
-**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones). Nor is Stripe: the tests have stand-ins, with pages of their own, that only know the answers the app needs.
+**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones). Nor is Stripe: the tests have stand-ins, with pages of their own, that only know the answers the app needs. Nor is Loops, which sends the welcome emails: its stand-in only keeps a list of what it's told.
 
 ## Writing one
 
@@ -157,7 +157,8 @@ DAYS=9 npm test
 | `helpers.js` `phone.js`                  | the words tests are written with, for the web and the phone apps |
 | `pages.js`                               | the list of every page: add new ones here                        |
 | `server.js` `database.js` `supabase.sql` | the stand-in for Supabase, and the database behind it            |
-| `stripe.sql` `clock.sql`                 | the stand-in for Stripe, and the day the database thinks it is   |
+| `stripe.sql` `loops.sql`                 | the stand-ins for Stripe and for Loops                           |
+| `clock.sql`                              | the day the database thinks it is                                |
 | `connect.js` `functions.ts`              | the real `supabase/functions`, and the stand-in for Stripe they use |
 | `build.js` `site.js`                     | building the web app, and a small website to open it from        |
 | `phone-setup.js` `phone-environment.js`  | what stands in for the parts of a phone                          |

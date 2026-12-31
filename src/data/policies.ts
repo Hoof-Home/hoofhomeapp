@@ -11,7 +11,7 @@ export type Policy = { title: string; updated: string; intro: PolicyBlock[]; sec
 
 export const PRIVACY: Policy = {
   title: 'Privacy & cookies',
-  updated: '29 December 2026',
+  updated: '31 December 2026',
   intro: [
     {
       p: 'At Hoof & Home, we take your privacy seriously.',
@@ -393,6 +393,18 @@ export const PRIVACY: Policy = {
           p: 'Formspree processes messages submitted through our Contact Us form and forwards them to our customer support inbox.',
         },
         {
+          h: 'Loops',
+        },
+        {
+          p: 'Loops sends our welcome emails. When you set up or join a yard, we give it your email address, your first name, the name of the yard, whether you are a yard owner, a horse owner or staff, and an ID for your account.',
+        },
+        {
+          p: 'If you register a yard’s interest on our website at hoofandhome.co.uk, we give it your first name, your email address and the name of the yard.',
+        },
+        {
+          p: 'You can unsubscribe from any of these emails. If you delete your account, we ask Loops to delete your details as well.',
+        },
+        {
           h: 'Microsoft Clarity',
         },
         {
@@ -759,7 +771,7 @@ export const PRIVACY: Policy = {
 
 export const TERMS: Policy = {
   title: 'Terms of use',
-  updated: '30 December 2026',
+  updated: '31 December 2026',
   intro: [
     {
       p: 'Welcome to Hoof & Home.',
@@ -893,6 +905,9 @@ export const TERMS: Policy = {
         },
         {
           p: 'A yard owner can stop the monthly payment at any time in Yard settings. It then ends when the month already paid for does, and no further payments are taken. Removing a yard from the Platform stops its payment too.',
+        },
+        {
+          p: 'If you stop part-way through a month, we don’t give any of that month’s money back, unless the law says we must.',
         },
         {
           p: 'Any fees payable directly to Hoof & Home will be displayed before you commit to payment.',
