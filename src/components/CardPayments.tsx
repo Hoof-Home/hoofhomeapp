@@ -47,23 +47,22 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
     setChecking(false);
   }, [yard]);
 
-  const leave = useCallback(async () => {
-    const r = await setUpCards(yard);
+  const answered = useCallback((r: { problem?: string }) => {
     // Stripe's page is on its way. If it opens on top of this one, this has to be ready for when it's closed.
     if (!r.problem) return void setTimeout(() => setBusy(false), 5000);
     setBusy(false);
     setProblem(r.problem);
-  }, [yard]);
+  }, []);
   const go = () => {
     setBusy(true);
     setProblem(undefined);
-    void leave();
+    void setUpCards(yard).then(answered);
   };
 
   // Coming back from Stripe's page doesn't say they finished it, so Stripe is always asked.
   useEffect(() => {
     if (back) router.setParams({ cards: undefined });
-    if (back === 'again') void leave();
+    if (back === 'again') void setUpCards(yard).then(answered);
     else if (first.started) void check();
     // Only when it's opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
