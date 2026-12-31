@@ -77,6 +77,7 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
   }, [check, cards.started, busy]);
 
   const { ready, started, due, balance, payout } = cards;
+  const { free } = first; // not something Stripe knows
   const words = ready
     ? 'Your horse owners can pay their invoices by card. Each one’s marked as paid by itself.'
     : !started
@@ -120,7 +121,9 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
         <Small style={{ marginTop: space.md }}>
           {ready
             ? 'Refunds and disputes are dealt with in your Stripe Dashboard, and come out of your balance.'
-            : 'It’s up to you whether you use this. Every yard that does pays Hoof & Home 1% of each card payment, even if it uses the app free, as well as Stripe’s own fees. Both come off before the money reaches you.'}
+            : free
+              ? 'Hoof & Home takes nothing, as your yard is free for good. Stripe’s own fees come off before the money reaches you.'
+              : 'It’s up to you whether you use this. If you do, you pay 1% of each card payment to Hoof & Home, as well as Stripe’s own fees. Both come off before the money reaches you.'}
         </Small>
         <Small style={{ marginTop: space.sm }}>This is being tried out: only pretend cards work, and no money moves.</Small>
       </Card>

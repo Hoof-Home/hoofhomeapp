@@ -177,7 +177,7 @@ The app asks Stripe how a yard's payments are going when its owner opens it, and
 
 New prices go in `src/data/plan.ts` and `public/unsent/index.html`, and in a new migration that changes `hh_sizes()`: `npm test` says if they don't match. Yards that pay by size move to them with their next payment, with the same week's notice of any rise. Those with £10 for good stay there.
 
-**8. Card payments, to try.** Horse owners can pay a yard's invoices by card, into the yard's own Stripe account, with 1% going to Hoof & Home. So far it's only for trying with pretend cards, at yards that belong to an admin. [docs/card-payments.md](docs/card-payments.md) says how to set it up, and what's needed before real money.
+**8. Card payments, to try.** Horse owners can pay a yard's invoices by card, into the yard's own Stripe account, with 1% going to Hoof & Home (nothing from yards that are free for good). So far it's only for trying with pretend cards, at yards that belong to an admin. [docs/card-payments.md](docs/card-payments.md) says how to set it up, and what's needed before real money.
 
 **Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/plans_test.sql` goes through a yard's payments, from the first to the last. `npm test -- rules` runs them all on a database of their own (see [tests/README.md](tests/README.md)). To run the first two on a Supabase test project instead (they undo everything when they finish; the third needs the tests' stand-in for Stripe):
 

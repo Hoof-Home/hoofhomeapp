@@ -10,6 +10,7 @@ type Begun = {
   id: string;
   account: string;
   amount: number;
+  /** Hoof & Home's share. 0 if the yard is free for good. */
   fee: number;
   app: string;
   session: string | null;
@@ -21,7 +22,7 @@ type Begun = {
 
 /**
  * Takes a horse owner to Stripe's page to pay an invoice. How much is worked out by the database, from the invoice: the app
- * only says which one. The money goes to the yard, in its own account with Stripe, less Hoof & Home's share.
+ * only says which one. The money goes to the yard, in its own account with Stripe, less Hoof & Home's share if it pays one.
  */
 export default fromApp('pay-invoice', async ({ person, given, app }) => {
   const s = stripe();
@@ -60,7 +61,11 @@ async function newPage(s: Stripe, c: Begun) {
       line_items: [
         { quantity: 1, price_data: { currency: 'gbp', unit_amount: c.amount, product_data: { name: `Invoice ${c.number}` } } },
       ],
-      payment_intent_data: { application_fee_amount: c.fee, description: `Invoice ${c.number}, ${c.yard}`, metadata: ours },
+      payment_intent_data: {
+        ...(c.fee > 0 && { application_fee_amount: c.fee }),
+        description: `Invoice ${c.number}, ${c.yard}`,
+        metadata: ours,
+      },
       metadata: ours,
       success_url: `${c.app}/paid?invoice=${encodeURIComponent(c.invoice)}`,
       cancel_url: `${c.app}/invoice/${encodeURIComponent(c.invoice)}`,

@@ -105,7 +105,7 @@ module.exports = async function startConnect({ stripe, port, server }) {
     const f = page.fields;
     const amount = Number(f.line_items[0].price_data.unit_amount);
     const p = make('pi', { on: page.on, status: 'succeeded', amount, amount_received: amount, metadata: f.payment_intent_data.metadata,
-      application_fee_amount: Number(f.payment_intent_data.application_fee_amount) });
+      application_fee_amount: Number(f.payment_intent_data.application_fee_amount ?? 0) });
     p.charge = { id: id('ch'), object: 'charge', amount, amount_refunded: 0, payment_intent: p.id };
     Object.assign(page, { status: 'complete', payment_intent: p.id });
     return p;

@@ -1,5 +1,6 @@
 -- Horse owners paying a yard's invoices by card, through Stripe Connect. Each yard has a Stripe account of its own, which the
--- money goes straight into. Hoof & Home keeps 1% of each payment, and Stripe takes its own fee from the yard as well.
+-- money goes straight into. Stripe takes its own fee from the yard. Hoof & Home keeps 1% of each payment as well, but nothing
+-- from a yard that's free for good.
 --
 -- Running this file changes nothing that anyone can see. It's all for trying out so far, with Stripe's test keys and pretend
 -- cards, so only yards that belong to a Hoof & Home admin have it: see hh_cards_open(). The rest of it is in
@@ -17,12 +18,12 @@ begin
 end;
 $$;
 
--- Hoof & Home's share of a payment, in pence, to the nearest penny.
-create or replace function public.hh_card_fee(p_pence integer) returns integer
-language sql immutable set search_path = ''
-as $$ select round(p_pence * 0.01)::integer $$;
+-- Hoof & Home's share of a payment to a yard, in pence, to the nearest penny. Yards that are free for good pay none.
+create or replace function public.hh_card_fee(p_yard text, p_pence integer) returns integer
+language sql stable set search_path = ''
+as $$ select case when public.hh_free_for_good(p_yard) then 0 else round(p_pence * 0.01)::integer end $$;
 
--- The least that can be paid by card, in pence, so that there's always a share to take.
+-- The least that can be paid by card, in pence, as Stripe's own fee would take most of anything smaller.
 create or replace function public.hh_card_least() returns integer
 language sql immutable set search_path = ''
 as $$ select 100 $$;
@@ -52,7 +53,7 @@ create table if not exists public.card_payments (
   owner_id text not null,
   account_id text not null,
   amount integer not null check (amount > 0), -- in pence
-  fee integer not null check (fee > 0 and fee < amount),
+  fee integer not null check (fee >= 0 and fee < amount),
   app text not null, -- the address of the app to come back to
   state text not null default 'making' check (state in ('making', 'open', 'paid', 'failed', 'over')),
   session_id text unique,
@@ -111,7 +112,8 @@ begin
   end if;
   select * into a from public.card_accounts where yard_id = p_yard;
   return jsonb_build_object('on', true, 'ready', coalesce(a.ready, false))
-    || case when r = 'yard' then jsonb_build_object('started', a.yard_id is not null, 'due', coalesce(a.due, false)) else '{}' end;
+    || case when r = 'yard' then jsonb_build_object('started', a.yard_id is not null, 'due', coalesce(a.due, false),
+      'free', public.hh_free_for_good(p_yard)) else '{}' end;
 end;
 $$;
 
@@ -265,7 +267,7 @@ begin
       return jsonb_build_object('problem', 'That’s too little to pay by card. Pay it by bank transfer instead.');
     end if;
     insert into public.card_payments (yard_id, invoice_id, owner_id, account_id, amount, fee, app)
-      values (p_yard, p_invoice, p_user, a.account_id, v_owed, public.hh_card_fee(v_owed), p_app)
+      values (p_yard, p_invoice, p_user, a.account_id, v_owed, public.hh_card_fee(p_yard, v_owed), p_app)
       returning * into c;
   end if;
   return jsonb_build_object('id', c.id, 'account', c.account_id, 'amount', c.amount, 'fee', c.fee, 'app', c.app,

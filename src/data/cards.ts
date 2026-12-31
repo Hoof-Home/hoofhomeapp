@@ -20,6 +20,8 @@ export type Cards = {
   started?: boolean;
   /** Stripe is waiting for it to add something. */
   due?: boolean;
+  /** It's free for good, so Hoof & Home takes no share of its card payments. */
+  free?: boolean;
   /** What's in its Stripe balance, in pence. */
   balance?: number;
   /** The last time Stripe sent money to its bank: how much, in pence, and how that went. */

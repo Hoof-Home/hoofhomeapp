@@ -17,9 +17,14 @@ async function stripe(what, about = {}) {
 const one = async (text) => (await sql(text))[0];
 /** Its yard belongs to an admin, so it can try cards. */
 const letIn = (home) => sql(`insert into public.app_admins (user_id) values ('${home.map.u_yard}') on conflict do nothing`);
+/** Whether the yard is one of those that are free for good, whatever day these are run. */
+const freeForGood = (home, free) =>
+  sql(`update public.yards set settings = jsonb_set(settings, '{subscription}',
+    coalesce(settings -> 'subscription', '{}') || '{"freeUntil": ${free ? '"9999-12-31"' : 'null'}}') where id = '${home.yard}'`);
 /** The yard has been through Stripe's pages, and can be paid. */
-async function ready(home) {
+async function ready(home, { free = false } = {}) {
   await letIn(home);
+  await freeForGood(home, free);
   const made = await ask(home, 'u_yard', 'connect-onboard', {});
   ok(made.url?.startsWith('https://connect.stripe.com/'), `an address to set it up at: ${JSON.stringify(made)}`);
   const { account_id: account } = await one(`select account_id from public.card_accounts where yard_id = '${home.yard}'`);
@@ -50,8 +55,10 @@ test('a yard sets up card payments, on the terms agreed with Stripe', { tag: '@s
   await go(PAYMENTS);
   await gone('Card payments');
   await letIn(home);
+  await freeForGood(home, false);
   await context.route('https://connect.stripe.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Stripe asks who you are</h1>' }));
   await go(PAYMENTS);
+  await see('you pay 1% of each card payment to Hoof & Home');
   await page.getByRole('button', { name: 'Set up card payments' }).click();
   await see('Stripe asks who you are');
 
@@ -130,6 +137,25 @@ test('one page to pay on, however many ask for it, and a new one if the amount c
   await stripe('pay', { id: second, quiet: true });
   same(await goToPay(home), { done: true }, 'it’s paid');
   same(paidFor(await yardAt(home)), [['Card', 880.35]], 'one payment');
+});
+
+test('a yard that’s free for good gives Hoof & Home nothing', { tag: '@server' }, async ({ home, go, see, gone }) => {
+  await letIn(home);
+  await freeForGood(home, true);
+  await go(PAYMENTS);
+  await see('Hoof & Home takes nothing, as your yard is free for good');
+  await gone('you pay 1%');
+  await ask(home, 'u_yard', 'connect-onboard', {});
+  await go(PAYMENTS);
+  await see('Stripe needs a few more details before');
+  await see('Hoof & Home takes nothing, as your yard is free for good');
+  await ready(home, { free: true });
+  const session = pageIn(await goToPay(home));
+  const { fields: f } = await stripe('thing', { id: session });
+  same(f.line_items[0].price_data.unit_amount, String(OWED), 'the amount');
+  ok(!('application_fee_amount' in f.payment_intent_data), 'no share is asked for');
+  await stripe('pay', { id: session });
+  same(paidFor(await yardAt(home)), [['Card', 872]], 'it’s paid all the same');
 });
 
 test('part of an invoice paid already leaves the rest', { tag: '@server' }, async ({ home }) => {
