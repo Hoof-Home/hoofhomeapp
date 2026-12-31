@@ -45,7 +45,10 @@ const personIn = (token) => {
   }
 };
 
-module.exports = async function startServer({ port, database }) {
+/** The key supabase/functions use, which may do anything. */
+const SERVICE_KEY = 'service-key-for-tests';
+
+async function startServer({ port, database, functions }) {
   const pool = new pg.Pool({ ...database, max: 16 });
   const one = async (sql, args) => (await pool.query(sql, args)).rows[0];
   /** Everything anyone has asked for, and what they were refused, for the tests to look at. */
@@ -76,7 +79,7 @@ module.exports = async function startServer({ port, database }) {
   /** The same, as the person asking, so the rules about who sees what apply. */
   const as = (req, ask) =>
     inTest(req, async (c) => {
-      const claims = req.user ? { sub: req.user, role: 'authenticated' } : { role: 'anon' };
+      const claims = req.service ? { role: 'service_role' } : req.user ? { sub: req.user, role: 'authenticated' } : { role: 'anon' };
       await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
       await c.query(`set local role ${claims.role}`);
       return ask(c);
@@ -122,6 +125,13 @@ module.exports = async function startServer({ port, database }) {
     p_rows: 'jsonb',
     p_months: 'int',
     p_fresh: 'boolean',
+    p_ready: 'boolean',
+    p_due: 'boolean',
+    p_failed: 'boolean',
+    p_received: 'int',
+    p_refunded: 'int',
+    p_amount: 'int',
+    p_by: 'date',
   };
   async function records(req, url, body) {
     const table = url.pathname.slice('/rest/v1/'.length);
@@ -491,6 +501,15 @@ module.exports = async function startServer({ port, database }) {
   await ear.query('listen changes');
   ear.on('notification', ({ payload }) => void tellListeners(JSON.parse(payload)));
 
+  // ---- The functions that deal with card payments are the real ones, running beside this (functions.ts).
+
+  async function cardFunctions(req, url, raw) {
+    if (!functions) return [404, { message: 'Requested function was not found' }];
+    const { host: _host, connection: _connection, 'content-length': _length, ...headers } = req.headers;
+    const r = await fetch(`${functions}${url.pathname}`, { method: req.method, headers, body: raw });
+    return [r.status, Buffer.from(await r.arrayBuffer()), r.headers.get('content-type') ?? 'text/plain'];
+  }
+
   // ---- The server itself.
 
   async function answer(req, res) {
@@ -499,6 +518,7 @@ module.exports = async function startServer({ port, database }) {
     for await (const piece of req) pieces.push(piece);
     const raw = Buffer.concat(pieces);
     const user = (req.user = personIn(req.headers.authorization ?? ''));
+    req.service = req.headers.authorization === `Bearer ${SERVICE_KEY}`;
     const test = /^\/test\/(\w+)$/.exec(url.pathname)?.[1];
     // Only the tests may use what's here for them: no web page that happens to be open on this computer can.
     if (test && (req.headers.origin || req.headers.host !== `127.0.0.1:${port}`)) return res.writeHead(403).end();
@@ -521,6 +541,7 @@ module.exports = async function startServer({ port, database }) {
     try {
       if (test) out = [200, (await forTests[test]({ params: url.searchParams, body: String(raw), req })) ?? {}];
       else if (url.pathname.startsWith('/rest/')) out = await records(req, url, String(raw));
+      else if (url.pathname.startsWith('/functions/v1/')) out = await cardFunctions(req, url, raw);
       else if (url.pathname.startsWith('/auth/')) out = await accounts(req, url, String(raw));
       else if (url.pathname.startsWith('/storage/')) out = await photos(req, url, raw);
       else out = [404, {}];
@@ -545,4 +566,6 @@ module.exports = async function startServer({ port, database }) {
       await Promise.allSettled([ear.end(), pool.end()]);
     },
   };
-};
+}
+
+module.exports = Object.assign(startServer, { SERVICE_KEY });

@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.1",
+    "stripe": "npm:stripe@23.4.0"
+  }
+}

@@ -43,6 +43,7 @@ import {
   sum,
   waitingToBill,
 } from '@/data/billing';
+import { useCards } from '@/data/cards';
 import { on } from '@/data/features';
 import { inviteOwners } from '@/data/invites';
 import { useMe, useStore } from '@/data/store';
@@ -123,6 +124,7 @@ type Offer = { key: string; title: string; sub: string; lines: InvoiceLine[]; su
 
 function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
   const { db, mutate } = useStore();
+  const cards = useCards();
   const me = useMe();
   const wide = useWide();
   const t = today();
@@ -349,7 +351,7 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
           placeholder="e.g. Thanks for bringing Pip’s rugs in"
         />
       </Section>
-      {!db.yard.payment?.accountNumber && !db.yard.payment?.cardLink && (
+      {!db.yard.payment?.accountNumber && !db.yard.payment?.cardLink && !cards?.ready && (
         <Notice
           icon="credit-card"
           tone="rose"

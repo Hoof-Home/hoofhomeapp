@@ -12,4 +12,7 @@ module.exports = {
   LIVE: 4400,
   /** That server: a stand-in for Supabase (server.js). Its address is built into the app, so it can't just be any port. */
   SERVER: 4300,
+  /** The stand-in for Stripe that supabase/functions talk to (connect.js), and those functions themselves (functions.ts). */
+  CONNECT: 4310,
+  FUNCTIONS: 4320,
 };

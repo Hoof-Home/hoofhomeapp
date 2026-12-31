@@ -8,6 +8,7 @@ import { JoiningCode, StaffInvite } from '@/components/codes';
 import { only } from '@/components/guards';
 import { Support } from '@/components/help';
 import { MenuList, type MenuItem, MoreMenu } from '@/components/MoreMenu';
+import { CardPayments } from '@/components/CardPayments';
 import { type PayDetails, PaymentFields, payDetails, tidyPay } from '@/components/PaymentFields';
 import { checklistSummary } from '@/components/people';
 import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
@@ -67,7 +68,7 @@ const TABS: { key: string; icon: IconName; about: string }[] = [
 function YardSettings() {
   const { db } = useStore();
   const wide = useWide();
-  const params = useLocalSearchParams<{ tab?: string; paid?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; paid?: string; cards?: string }>();
   const tabs = TABS.filter((t) => t.key !== 'Lessons' || on(db, 'lessons'));
   const [tab, setTab] = useState(() => tabs.find((t) => t.key === params.tab)?.key ?? 'About');
   const [open, setOpen] = useState(false);
@@ -80,7 +81,12 @@ function YardSettings() {
       {tab === 'Users' && <Users />}
       {tab === 'Barns' && <Barns />}
       {tab === 'Turnout' && <Turnout />}
-      {tab === 'Payments' && <Payments />}
+      {tab === 'Payments' && (
+        <>
+          <Payments />
+          <CardPayments back={params.cards} />
+        </>
+      )}
       {tab === 'Livery Types' && <LiveryPrices />}
       {tab === 'Services' && <ServicePrices />}
       {tab === 'Lessons' && <Lessons />}
