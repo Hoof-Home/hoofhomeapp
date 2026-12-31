@@ -47,8 +47,8 @@ import { colors, fonts, radius, space } from '@/theme';
 const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
 
 const PEOPLE: { key: ContactKind; label: string; icon: IconName }[] = [
-  { key: 'vet', label: 'Vet', icon: 'plus-circle' },
-  { key: 'farrier', label: 'Farrier', icon: 'tool' },
+  { key: 'vet', label: 'Vet', icon: 'vet' },
+  { key: 'farrier', label: 'Farrier', icon: 'farrier' },
   { key: 'physio', label: 'Physio', icon: 'activity' },
   { key: 'dentist', label: 'Dentist', icon: 'smile' },
 ];
@@ -74,7 +74,7 @@ export default function HorseProfile() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Horse' }} />
-        <Empty icon="heart" text="This horse isn’t on the yard any more." />
+        <Empty icon="horse" text="This horse isn’t on the yard any more." />
       </Screen>
     );
   }
@@ -165,7 +165,7 @@ export default function HorseProfile() {
               : [
                   owner?.role === 'owner' &&
                     on(db, 'services') && {
-                      icon: 'shopping-bag',
+                      icon: 'extras',
                       label: 'Log an extra',
                       onPress: () => router.push({ pathname: '/log-extra', params: { horse: horse.id } }),
                     },
@@ -189,7 +189,7 @@ export default function HorseProfile() {
       {horse.underVetCare && (
         <Card tone="rose" style={{ marginBottom: space.lg }}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-            <Icon name="plus-circle" size={20} color={colors.rose} />
+            <Icon name="vet" size={20} color={colors.rose} />
             <View style={{ flex: 1 }}>
               <Strong style={{ color: colors.rose }}>Under vet care</Strong>
               <Body style={{ marginTop: 2 }}>{horse.vetCareNote || 'No details added.'}</Body>
@@ -204,12 +204,12 @@ export default function HorseProfile() {
         </Card>
       )}
       {(askService || (canEdit && !horse.underVetCare)) && (
-        <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+        <Card list style={{ marginBottom: space.lg }}>
           {canEdit && !horse.underVetCare && (
             <ListItem
               title="Mark as under vet care"
               subtitle={yardSide ? 'Flags it to the whole team' : `Flags it to everyone at ${db.yard.name}`}
-              left={<IconBadge name="plus-circle" tone="rose" size={38} />}
+              left={<IconBadge name="vet" tone="rose" size={38} />}
               onPress={() => edit('vet')}
               last={!askService}
             />
@@ -218,7 +218,7 @@ export default function HorseProfile() {
             <ListItem
               title="Add a service request"
               subtitle="A clip, extra bedding, holding for the farrier"
-              left={<IconBadge name="shopping-bag" size={38} />}
+              left={<IconBadge name="extras" size={38} />}
               onPress={() => router.push({ pathname: '/service-request', params: { horse: horse.id } })}
               last
             />
@@ -253,7 +253,7 @@ export default function HorseProfile() {
       title: 'Feeding',
       node: (
         <Section title="Feeding" action={editLink('feeding')}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               blanks={canEdit}
               rows={[
@@ -276,7 +276,7 @@ export default function HorseProfile() {
       title: 'Stable & turnout',
       node: (
         <Section title="Stable & turnout" action={editLink('yard')}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               blanks={canEdit}
               rows={[
@@ -302,7 +302,7 @@ export default function HorseProfile() {
       short: 'Tack',
       node: (
         <Section title="Tack & rugs" action={editLink('tack')}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               blanks={canEdit}
               rows={[
@@ -336,8 +336,8 @@ export default function HorseProfile() {
       title: 'Vaccinations',
       node: !staff ? (
         <Section title="Vaccinations" action={canEdit ? { label: 'Add', onPress: () => record('vaccination') } : undefined}>
-          <Card style={{ paddingVertical: 4 }}>
-            {!horse.vaccinations.length && <Empty icon="shield" text="No vaccinations recorded yet." />}
+          <Card list>
+            {!horse.vaccinations.length && <Empty icon="syringe" text="No vaccinations recorded yet." />}
             {[...horse.vaccinations]
               .sort((a, b) => (a.date < b.date ? 1 : -1))
               .map((v, i, all) => {
@@ -370,7 +370,7 @@ export default function HorseProfile() {
       title: 'Worming',
       node: (
         <Section title="Worming" action={editLink('worming')}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               rows={[
                 [
@@ -402,7 +402,7 @@ export default function HorseProfile() {
       place: 'side',
       node: (
         <Section title="Identity" action={editLink('identity')}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               blanks={canEdit}
               rows={[
@@ -614,8 +614,8 @@ function Visits({ horse, onAdd }: { horse: Horse; onAdd?: () => void }) {
       .join(' · ');
   return (
     <Section title="Vet, farrier & physio" action={onAdd && { label: 'Add visit', onPress: onAdd }}>
-      <Card style={{ paddingVertical: 4 }}>
-        {!shown.length && <Empty icon="tool" text="No visits yet." />}
+      <Card list>
+        {!shown.length && <Empty icon="farrier" text="No visits yet." />}
         {shown.map((v, i) => (
           <ListItem
             key={v.id}
@@ -662,7 +662,7 @@ function LastSeen({ horse, staff }: { horse: Horse; staff: boolean }) {
   });
   return (
     <Section title="Last seen">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         <Facts blanks rows={rows} />
       </Card>
     </Section>
@@ -684,7 +684,7 @@ function Contacts({ horse, onEdit, yardSide }: { horse: Horse; onEdit?: () => vo
   const unknown = PEOPLE.filter((p) => !horse.contacts?.[p.key]?.name).map((p) => p.label.toLowerCase());
   return (
     <Section title="Contacts" action={onEdit && { label: 'Edit', onPress: onEdit }}>
-      <Card style={{ paddingVertical: 4, marginBottom: space.md }}>
+      <Card list style={{ marginBottom: space.md }}>
         <ListItem
           title={owner?.id === me.id ? 'You' : (owner?.name ?? 'Owner')}
           subtitle={[`Emergency contact for ${horse.name}`, owner?.phone].filter(Boolean).join(' · ')}
@@ -711,7 +711,7 @@ function Contacts({ horse, onEdit, yardSide }: { horse: Horse; onEdit?: () => vo
           side={owner?.id === me.id ? undefined : phone(kin?.name || 'next of kin', kin?.phone)}
         />
       </Card>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {known.map(({ key, label, icon }, i) => {
           const c = horse.contacts![key]!;
           return (
@@ -768,7 +768,7 @@ function Training({ horse, onAdd, onOpen }: { horse: Horse; onAdd?: () => void; 
   const long = minutes >= 60 ? `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
   return (
     <Section title="Training & exercise" action={onAdd && { label: 'Log a session', onPress: onAdd }}>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {!list.length && <Empty icon="activity" text="Log rides, lessons and lunging to keep track of their work." />}
         {list.length > 0 && (
           <Row

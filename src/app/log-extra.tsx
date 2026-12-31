@@ -113,7 +113,7 @@ function LogExtra() {
         <Card>
           {!horses.length ? (
             <Empty
-              icon="heart"
+              icon="horse"
               text="Once you’ve a horse owner and their horse on the yard, you can log what they’ve had here."
               action={seesPrices ? { label: 'Add a horse', icon: 'plus', onPress: () => router.push('/horse/edit') } : undefined}
             />

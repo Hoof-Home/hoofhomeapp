@@ -103,7 +103,7 @@ function Reports() {
   const chart = (section: string, groups: Group[]) => {
     const shown = groups.filter((g) => g.horses.length > 0);
     return (
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {shown.map((g, i) => {
           const key = `${section}:${g.label}`;
           return (
@@ -247,7 +247,7 @@ function MoneyIn() {
       action={most > 0 ? { label: 'Export', icon: 'download', onPress: () => router.push('/accounts') } : undefined}
     >
       {most > 0 ? (
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           <BarKey solid="Paid" pale="Still to come" />
           {rows.map((r, i) => (
             <BarRow
@@ -284,7 +284,7 @@ function Barns() {
   if (!barns.length) return null;
   return (
     <Section title="Stables" note="How many are taken in each barn.">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {barns.map((b, i) => {
           const full = b.stables.filter((s) => taken(db, s.id)).length;
           return (
@@ -335,10 +335,10 @@ function Extras({ horses, open, toggle }: { horses: Horse[]; open?: string; togg
       <Chips options={PERIODS} value={period} onChange={setPeriod} />
       {!items.length ? (
         <Card>
-          <Empty icon="shopping-bag" text={`Nobody’s asked for any extras ${period.toLowerCase()}.`} />
+          <Empty icon="extras" text={`Nobody’s asked for any extras ${period.toLowerCase()}.`} />
         </Card>
       ) : (
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {groups.map(([category, services], g) => (
             <React.Fragment key={category}>
               {groups.length > 1 && <Eyebrow style={{ marginTop: g ? space.lg : space.md }}>{category}</Eyebrow>}

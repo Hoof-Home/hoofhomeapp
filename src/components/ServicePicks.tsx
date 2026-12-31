@@ -47,7 +47,7 @@ export function ServicePicks({
 
   return priceGroups(services).map(([category, items]) => (
     <Section key={category} title={category}>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {items.map((s, i) => {
           const on = s.id in picks;
           const counted = on && (countAll || takesQuantity(s));

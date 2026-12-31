@@ -20,13 +20,13 @@ export default function OwnerDiary() {
         upcoming
         add={(date) => [
           on(db, 'lessons') && {
-            icon: 'user-check',
+            icon: 'lesson',
             label: 'Book a lesson',
             hint: 'Pick from the times the yard has free',
             onPress: () => router.push({ pathname: '/lessons', params: { date } }),
           },
           horseIds.length > 0 && {
-            icon: 'tool',
+            icon: 'farrier',
             label: 'Farrier, vet or other visit',
             hint: 'The yard sees it too',
             onPress: () => router.push({ pathname: '/horse/record', params: { type: 'visit', date } }),

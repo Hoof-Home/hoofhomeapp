@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { LOGO, pickImage } from '@/data/images';
 import { useStore } from '@/data/store';
-import { BRAND_COLOURS, colors, fonts, space } from '@/theme';
+import { BRAND_COLOURS, colors, fonts, radius, space } from '@/theme';
 
 import { type Press, eased, pressedStyle } from './press';
 import { StoredImage } from './StoredImage';
@@ -46,7 +46,7 @@ export function Branding() {
               style={{
                 width: 76,
                 height: 76,
-                borderRadius: 14,
+                borderRadius: radius.sm,
                 borderWidth: brand.logo ? 1 : 1.5,
                 borderStyle: brand.logo ? 'solid' : 'dashed',
                 borderColor: brand.logo ? colors.oat : colors.taupe,

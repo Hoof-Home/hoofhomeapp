@@ -44,7 +44,7 @@ export default function AllHorses() {
         <Tip screen="horses" />
         <Card>
           <Empty
-            icon="heart"
+            icon="horse"
             title="No horses yet"
             text={
               yardOwner
@@ -73,7 +73,7 @@ export default function AllHorses() {
         ]}
       />
       {horses.length ? (
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {horses.map((h, i) => (
             <HorseRow key={h.id} horse={h} db={db} last={i === horses.length - 1} />
           ))}
@@ -81,7 +81,7 @@ export default function AllHorses() {
       ) : (
         <Card>
           <Empty
-            icon={query ? 'search' : filter === VET ? 'check-circle' : 'heart'}
+            icon={query ? 'search' : filter === VET ? 'check-circle' : 'horse'}
             text={
               query
                 ? `No horses or owners match “${query.trim()}”.`

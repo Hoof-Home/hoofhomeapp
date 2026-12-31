@@ -107,8 +107,8 @@ function Client() {
         </View>
 
         <Section title="Horses">
-          <Card style={{ paddingVertical: 4 }}>
-            {!horses.length && <Empty icon="heart" text={`${first} hasn’t added a horse yet.`} />}
+          <Card list>
+            {!horses.length && <Empty icon="horse" text={`${first} hasn’t added a horse yet.`} />}
             {horses.map((h, i) => (
               <HorseRow key={h.id} horse={h} db={db} last={i === horses.length - 1} />
             ))}
@@ -118,7 +118,7 @@ function Client() {
         {billing && owner.role === 'owner' && <WhoPays owner={owner} />}
 
         <Section title="Contact">
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             <Facts
               blanks
               rows={[

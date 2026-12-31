@@ -132,7 +132,7 @@ export default function Profile() {
 
         {me.role === 'yard' && (
           <Section title="Your yard">
-            <Card style={{ paddingVertical: 4 }}>
+            <Card list>
               {row('home', 'Yard settings', () => router.push('/yard-settings'), {
                 note: 'Details, branding, barns, payments and subscription',
               })}
@@ -212,13 +212,13 @@ export default function Profile() {
         <QuietHours />
 
         <Section title="Your yards">
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {myYards.map((y) => (
               <ListItem
                 key={y.id}
                 title={y.name}
                 subtitle={ROLE_LABEL[y.role]}
-                left={<IconBadge name="home" tone={y.id === db.yard.id ? 'forest' : 'moss'} size={36} />}
+                left={<IconBadge name="barn" tone={y.id === db.yard.id ? 'forest' : 'moss'} size={36} />}
                 right={y.id === db.yard.id ? <Pill tone="moss" label="You’re here" /> : undefined}
                 onPress={
                   y.id === db.yard.id
@@ -231,12 +231,12 @@ export default function Profile() {
               />
             ))}
             {row('plus', 'Join another yard', () => router.push('/join'), { last: me.role === 'yard' })}
-            {me.role !== 'yard' && row('user-minus', `Leave ${db.yard.name}`, leave, { last: true, rose: true })}
+            {me.role !== 'yard' && row('user-x', `Leave ${db.yard.name}`, leave, { last: true, rose: true })}
           </Card>
         </Section>
 
         <Section title="Your account">
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {row('help-circle', 'Help and support', () => router.push('/help'))}
             {homeScreen.can &&
               row('smartphone', 'Keep it on your home screen', homeScreen.add, { note: 'Opens full screen, like any other app' })}

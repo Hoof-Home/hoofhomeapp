@@ -63,7 +63,7 @@ export function HowTo() {
   const on = !!me.tips?.on && (me.tips.seen.length ?? 0) === 0;
   return (
     <>
-      <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+      <Card list style={{ marginBottom: space.lg }}>
         {tips.map((t, i) => (
           <ListItem
             key={t.screen}
@@ -112,7 +112,7 @@ export function Faqs() {
   const [open, setOpen] = useState<number | undefined>(0);
   const faqs = faqsFor(me.role, db);
   return (
-    <Card style={{ paddingVertical: 4 }}>
+    <Card list>
       {faqs.map((f, i) => {
         const isOpen = open === i;
         return (

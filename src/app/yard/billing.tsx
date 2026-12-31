@@ -80,7 +80,7 @@ function Billing() {
             last={last}
             title={x.name}
             subtitle={`${x.names.slice(0, 2).join(', ')}${x.names.length > 2 ? ` and ${x.names.length - 2} more` : ''}`}
-            left={<IconBadge name="shopping-bag" size={40} />}
+            left={<IconBadge name="extras" size={40} />}
             right={<Amount value={x.total} />}
             onPress={() => router.push(`/invoice/new?ownerId=${x.id}`)}
           />
@@ -196,7 +196,7 @@ function Billing() {
           <View style={wide ? { width: 360 } : undefined}>
             {wide && whoOwes}
             {toBill}
-            <Card style={{ paddingVertical: 4 }}>
+            <Card list>
               <ListItem
                 last
                 title="Automatic monthly invoices"

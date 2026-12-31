@@ -41,7 +41,7 @@ const DOES: { icon: IconName; title: string; text: string }[] = [
     text: '“Can he stay in tomorrow?” arrives in one list. Accept it, tick it off, and the owner knows.',
   },
   {
-    icon: 'heart',
+    icon: 'horse',
     title: 'Every horse, up to date',
     text: 'Feeds, rugs, turnout, vet and farrier visits, passports and vaccinations, all on one page.',
   },
@@ -61,7 +61,7 @@ const DOES: { icon: IconName; title: string; text: string }[] = [
     text: 'Write to one owner, one barn or the whole yard, and pin what matters to the noticeboard.',
   },
   {
-    icon: 'shield',
+    icon: 'syringe',
     title: 'Boosters remembered',
     text: 'Owners get a reminder before a vaccination is due, and you can see who’s late.',
   },

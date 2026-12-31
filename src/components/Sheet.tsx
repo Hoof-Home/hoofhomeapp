@@ -1,4 +1,3 @@
-import Feather from '@expo/vector-icons/Feather';
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
@@ -15,6 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SCRIM, colors, fonts, lining, radius, shadow, space } from '@/theme';
+
+import { Icon } from './Icon';
 
 /**
  * Every pop-up in the app: it slides up from the bottom on a phone, where a thumb can reach it, and opens in the middle
@@ -149,7 +150,7 @@ export function Sheet({
                   opacity: pressed ? 0.6 : 1,
                 })}
               >
-                <Feather aria-hidden name="x" size={18} color={colors.ink} />
+                <Icon name="x" size={18} />
               </Pressable>
             </View>
           )}

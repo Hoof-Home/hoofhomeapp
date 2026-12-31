@@ -150,7 +150,7 @@ function YardLessons() {
       action={past || !lessons.length ? undefined : { label: 'Add times', icon: 'plus', onPress: () => setAdding(true) }}
     >
       {lessons.length ? (
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {lessons.map((l, i) => {
             const b = l.booking;
             const first = b ? personName(db, b.ownerId).split(' ')[0] : '';
@@ -182,7 +182,7 @@ function YardLessons() {
                                 onPress: () => router.push(`/thread/${b.ownerId}`),
                               },
                               horse && {
-                                icon: 'heart',
+                                icon: 'horse',
                                 label: `Go to ${horse.name}’s page`,
                                 onPress: () => router.push(`/horse/${horse.id}`),
                               },
@@ -213,7 +213,7 @@ function YardLessons() {
       ) : (
         <Card>
           <Empty
-            icon="user-check"
+            icon="lesson"
             text={past ? 'No lessons that day.' : `No lessons on ${weekdayName(date)} yet.`}
             action={past ? undefined : { label: 'Add lesson times', icon: 'plus', onPress: () => setAdding(true) }}
           />
@@ -262,11 +262,11 @@ function YardLessons() {
           />
         ) : (
           <Card>
-            <Empty icon="user-check" text="Nobody’s booked yet. Owners are told whenever you add times." />
+            <Empty icon="lesson" text="Nobody’s booked yet. Owners are told whenever you add times." />
           </Card>
         )}
       </Section>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         <ListItem
           last
           title="Prices and instructor"
@@ -562,7 +562,7 @@ function OwnerLessons() {
         <Tip screen="lessons" />
         {mine.length > 0 && (
           <Section title={mine.length === 1 ? 'Your lesson' : 'Your lessons'}>
-            <Card style={{ paddingVertical: 4 }}>
+            <Card list>
               {mine.map((l, i) => (
                 <ListItem
                   key={l.id}
@@ -582,7 +582,7 @@ function OwnerLessons() {
         {!nextFree && !onDay.length ? (
           <Card>
             <Empty
-              icon="user-check"
+              icon="lesson"
               title="No free lessons just now"
               text="You’ll be told as soon as the yard adds more times."
               action={{ label: 'Ask the yard', icon: 'message-circle', onPress: () => router.push(`/thread/${me.id}`) }}
@@ -596,7 +596,7 @@ function OwnerLessons() {
               note={onDay.length ? `Lessons are ${whereText(db)}, and go on your next invoice.` : undefined}
             >
               {onDay.length ? (
-                <Card style={{ paddingVertical: 4 }}>
+                <Card list>
                   {onDay.map((l, i) => (
                     <ListItem
                       key={l.id}

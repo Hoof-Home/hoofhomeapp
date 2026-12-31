@@ -101,7 +101,7 @@ function AddRecord() {
       <Screen>
         <Stack.Screen options={{ title: words.add }} />
         <Empty
-          icon="heart"
+          icon="horse"
           text={myHorses.length ? `This ${words.it} isn’t there any more.` : 'Add a horse first, then its records go here.'}
         />
       </Screen>

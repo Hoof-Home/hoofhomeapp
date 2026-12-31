@@ -121,7 +121,7 @@ export function FillStable({ stableId, onClose }: { stableId?: string; onClose: 
     <Sheet onClose={close} title={`Who’s going in ${stable.name}?`}>
       {db.horses.length > 8 && <SearchBox value={q} onChange={setQ} />}
       {!horses.length && (
-        <Empty icon="heart" text={q ? `No horses match “${q.trim()}”.` : 'There are no horses on the yard yet.'} />
+        <Empty icon="horse" text={q ? `No horses match “${q.trim()}”.` : 'There are no horses on the yard yet.'} />
       )}
       {horses.map((h, i) => (
         <ListItem

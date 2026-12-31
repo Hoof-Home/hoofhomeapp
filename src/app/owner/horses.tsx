@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
+import { View } from 'react-native';
 
 import { Tip } from '@/components/help';
-import { HorseCard } from '@/components/shared';
-import { Button, Card, Empty, Screen, SearchBox, Small, matches } from '@/components/ui';
+import { HorsePortraits } from '@/components/shared';
+import { Button, Empty, Screen, SearchBox, Small, matches } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
 import { space } from '@/theme';
 
@@ -16,24 +17,30 @@ export default function MyHorses() {
   const horses = mine.filter((h) => matches(q, h.name, h.stableName));
   const add = () => router.push('/setup/horse?fresh=1');
   return (
-    <Screen>
+    <Screen roomy>
       <Tip screen="horses" />
       {mine.length > 4 && <SearchBox value={q} onChange={setQ} />}
       {mine.length > 0 && !horses.length && <Small style={{ marginBottom: space.md }}>No horses match “{q.trim()}”.</Small>}
-      {horses.map((h) => (
-        <HorseCard key={h.id} horse={h} db={db} />
-      ))}
       {mine.length ? (
-        <Button variant="secondary" icon="plus" label="Add another horse" onPress={add} />
-      ) : (
-        <Card>
-          <Empty
-            icon="heart"
-            title="Add your horse"
-            text="Feeding, rugs, turnout and passport in one place, so the yard always knows what to do."
-            action={{ label: 'Add your horse', icon: 'plus', onPress: add }}
+        <>
+          <View style={{ paddingTop: space.lg, marginBottom: space.xxxl }}>
+            <HorsePortraits horses={horses} db={db} />
+          </View>
+          <Button
+            variant="secondary"
+            icon="plus"
+            label="Add another horse"
+            onPress={add}
+            style={{ alignSelf: 'center', minWidth: 260 }}
           />
-        </Card>
+        </>
+      ) : (
+        <Empty
+          icon="horse"
+          title="Add your horse"
+          text="Feeding, rugs, turnout and passport in one place, so the yard always knows what to do."
+          action={{ label: 'Add your horse', icon: 'plus', onPress: add }}
+        />
       )}
     </Screen>
   );

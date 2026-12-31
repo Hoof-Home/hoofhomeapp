@@ -214,7 +214,7 @@ function Payments({ inv, canChange }: { inv: Invoice; canChange?: boolean }) {
     );
   return (
     <Section title={list.length > 1 ? 'Payments' : 'Payment'} style={{ marginTop: space.xl }}>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {list.map((p, i) => (
           <ListItem
             key={p.id}

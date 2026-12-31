@@ -281,7 +281,7 @@ export function YardFields({ routine = true, ...form }: HorseForm & { routine?: 
           />
         </>
       ) : (
-        <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+        <Card list style={{ marginBottom: space.lg }}>
           <Facts
             rows={[
               ['Livery', existing?.livery],

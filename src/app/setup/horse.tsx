@@ -229,7 +229,7 @@ function HorseSetup() {
           <PhotoField {...form} />
           <BasicsFields {...form} onName={() => setProblem('')} problem={problem || undefined} />
           {!!problem && twin && (
-            <LinkText icon="heart" label={`Open ${twin.name}’s page`} onPress={() => router.replace(`/horse/${twin.id}`)} />
+            <LinkText icon="horse" label={`Open ${twin.name}’s page`} onPress={() => router.replace(`/horse/${twin.id}`)} />
           )}
         </>
       )}

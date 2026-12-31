@@ -1,4 +1,3 @@
-import Feather from '@expo/vector-icons/Feather';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -23,20 +22,17 @@ import { addDays, formatDate, MONTHS_LONG, parseDate, relativeDay, toISODate, to
 import { coatColour, colors, fonts, lining, radius, shadow, space, tabular } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
 
+import { Icon, type IconName } from './Icon';
+import { HORSE } from './icons';
 import { useKeepClear } from './keepClear';
 import { type Press, eased, noOutline, pressedStyle } from './press';
 import { Sheet } from './Sheet';
 import { useRoomy, useWide } from './useWide';
 
-export type IconName = React.ComponentProps<typeof Feather>['name'];
+export { Icon, type IconName } from './Icon';
 
 /** What scrolls a page, for moving it from outside. */
 export type Scroller = React.ComponentRef<typeof ScrollView>;
-
-export function Icon({ name, size = 18, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
-  // The words beside it, or its button's label, say what it means.
-  return <Feather aria-hidden name={name} size={size} color={color} />;
-}
 
 /* ---------- Layout ---------- */
 
@@ -55,6 +51,7 @@ export function Screen({
   footer,
   head,
   bar,
+  hall,
   scroller,
   onScroll,
   onLayout,
@@ -71,6 +68,8 @@ export function Screen({
   head?: React.ReactNode;
   /** Sticks to the top once the page has scrolled past `head`: the sections of a long page. */
   bar?: React.ReactNode;
+  /** The dark green top of the home pages (Hall.tsx), which runs from edge to edge and scrolls away with the page. */
+  hall?: React.ReactNode;
   scroller?: React.Ref<Scroller>;
   onScroll?: (y: number) => void;
   /** Where the main part of the page starts, down from the top of what scrolls. */
@@ -80,20 +79,27 @@ export function Screen({
   const column = useColumn(roomy);
   const side = wide ? 40 : space.lg;
   const inner: ViewStyle | undefined = padded
-    ? { paddingHorizontal: side, paddingTop: edges.includes('top') ? (wide ? 36 : space.md) : space.sm, paddingBottom: space.lg }
+    ? {
+        paddingHorizontal: side,
+        paddingTop: hall ? 0 : edges.includes('top') ? (wide ? 36 : space.md) : space.sm,
+        paddingBottom: space.lg,
+      }
     : undefined;
   return (
-    <SafeAreaView style={styles.screen} edges={edges}>
+    // Behind the clock and battery it stays dark green, so they can be read once the hall has scrolled away.
+    <SafeAreaView style={[styles.screen, !!hall && { backgroundColor: colors.forest }]} edges={edges}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView
             ref={scroller}
+            style={{ backgroundColor: colors.linen }}
             contentContainerStyle={[inner, styles.scrollEnd]}
             keyboardShouldPersistTaps="handled"
             stickyHeaderIndices={bar ? [1] : undefined}
             onScroll={onScroll && ((e) => onScroll(e.nativeEvent.contentOffset.y))}
             scrollEventThrottle={onScroll ? 32 : undefined}
           >
+            {!!hall && <View style={{ marginHorizontal: -side, marginBottom: wide ? space.xxl : space.xl }}>{hall}</View>}
             {(!!head || !!bar) && <View style={column}>{head}</View>}
             {!!bar && <View style={{ marginHorizontal: -side, backgroundColor: colors.linen }}>{bar}</View>}
             <View style={column} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>
@@ -238,27 +244,39 @@ export function Figure({
 
 export type Tone = 'paper' | 'moss' | 'saddle' | 'rose' | 'forest';
 
+/** A fine line just inside the edge of something dark green, like the border on a member's card. */
+const inlaid = (gap: number, strength = 0.42) =>
+  `inset 0 0 0 ${gap}px ${colors.forest}, inset 0 0 0 ${gap + 1}px rgba(216, 193, 153, ${strength})`;
+
+/**
+ * A panel: for something that wants an answer, a form, or a figure that matters. A list of things goes straight on the
+ * page between fine lines instead (`list`), like the pages of a ledger.
+ */
 export function Card({
   children,
   onPress,
   style,
   tone = 'paper',
   label,
+  list,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   tone?: Tone;
+  /** Rows between fine lines, with no panel round them. */
+  list?: boolean;
   /** What a screen reader says, when the card can be tapped and its words don't say enough. */
   label?: string;
 }) {
   const toneStyle: ViewStyle | null = {
     paper: null,
-    moss: { backgroundColor: colors.moss, borderColor: 'transparent', boxShadow: 'none' },
-    saddle: { backgroundColor: colors.saddleSoft, borderColor: 'transparent', boxShadow: 'none' },
-    rose: { backgroundColor: colors.roseSoft, borderColor: 'transparent', boxShadow: 'none' },
-    forest: { backgroundColor: colors.forest, borderColor: colors.forest },
+    moss: { backgroundColor: colors.moss, borderColor: 'transparent' },
+    saddle: { backgroundColor: colors.saddleSoft, borderColor: 'transparent' },
+    rose: { backgroundColor: colors.roseSoft, borderColor: 'transparent' },
+    forest: { backgroundColor: colors.forest, borderColor: colors.forest, boxShadow: inlaid(5) },
   }[tone];
+  if (list) return <View style={[styles.list, style]}>{children}</View>;
   if (onPress) {
     return (
       <Pressable
@@ -270,7 +288,7 @@ export function Card({
           styles.card,
           eased,
           toneStyle,
-          hovered && tone === 'paper' && { boxShadow: shadow.hover, borderColor: colors.taupe },
+          hovered && tone === 'paper' && { boxShadow: shadow.hover, borderColor: colors.brass },
           hovered && tone !== 'paper' && { opacity: 0.93 },
           style,
           pressed && pressedStyle,
@@ -283,7 +301,7 @@ export function Card({
   return <View style={[styles.card, toneStyle, style]}>{children}</View>;
 }
 
-/** The small text link beside a section's title, or at the end of a card. */
+/** The small link beside a section's title, or at the end of a card: words with a fine brass line under them. */
 export function LinkText({
   label,
   onPress,
@@ -308,7 +326,9 @@ export function LinkText({
       ]}
     >
       {icon && <Icon name={icon} size={15} color={colors.saddle} />}
-      <Text style={styles.link}>{label}</Text>
+      <View style={styles.linkLine}>
+        <Text style={styles.link}>{label}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -331,8 +351,8 @@ export function Section({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ marginBottom: sub ? space.xl : 28 }, style]}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: note ? 2 : sub ? 4 : 10, minHeight: 28 }} gap={space.md}>
+    <View style={[{ marginBottom: sub ? space.xl : 36 }, style]}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: note ? 2 : sub ? 4 : 10, minHeight: 30 }} gap={space.md}>
         <Text accessibilityRole="header" {...level(sub ? 3 : 2)} style={sub ? styles.subTitle : styles.sectionTitle}>
           {title}
         </Text>
@@ -385,8 +405,8 @@ export function ListItem({
         styles.listItem,
         eased,
         !!side && { flex: 1, marginRight: 0 },
-        onPress && hovered && { backgroundColor: 'rgba(122, 74, 52, 0.05)' },
-        pressed && { backgroundColor: 'rgba(122, 74, 52, 0.09)' },
+        onPress && hovered && { backgroundColor: HOVER },
+        pressed && { backgroundColor: PRESSED },
       ]}
     >
       {left}
@@ -403,7 +423,7 @@ export function ListItem({
         {!!note && <Text style={[styles.small, { fontFamily: fonts.sansMedium, color: colors.saddle }]}>{note}</Text>}
       </View>
       {/* In a box of its own, so a badge sits level with the middle of the row. */}
-      {right ? <View>{right}</View> : onPress && !side ? <Icon name="chevron-right" color={colors.faint} /> : null}
+      {right ? <View>{right}</View> : onPress && !side ? <Icon name="chevron-right" size={15} color={colors.faint} /> : null}
     </Pressable>
   );
   return (
@@ -421,7 +441,7 @@ export function ListItem({
   );
 }
 
-/** A card of rows that starts short, with a link to see the rest, so years of invoices don't fill the page. */
+/** Rows that start short, with a link to see the rest, so years of invoices don't fill the page. */
 export function LongList<T>({
   items,
   row,
@@ -443,7 +463,7 @@ export function LongList<T>({
   const cut = items.length > show + 2;
   const shown = cut ? items.slice(0, show) : items;
   return (
-    <Card style={{ paddingVertical: 4 }}>
+    <Card list>
       {shown.map((item, i) => (
         <React.Fragment key={i}>{row(item, i === shown.length - 1 && !cut)}</React.Fragment>
       ))}
@@ -451,7 +471,7 @@ export function LongList<T>({
         <LinkText
           label={step ? `Show more (${items.length - show} left)` : `Show all ${items.length}${noun ? ` ${noun}` : ''}`}
           onPress={() => setShow(step ? show + step : Infinity)}
-          style={{ alignSelf: 'center', minHeight: 48 }}
+          style={{ alignSelf: 'center', minHeight: 54 }}
         />
       )}
     </Card>
@@ -500,7 +520,7 @@ export function Facts({
 }
 
 export function Empty({
-  icon = 'feather',
+  icon = 'horse',
   text,
   title,
   action,
@@ -513,10 +533,10 @@ export function Empty({
 }) {
   return (
     <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: colors.moss }]}>
-        <Icon name={icon} size={20} color={colors.forest} />
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={24} color={colors.forest} />
       </View>
-      {!!title && <Strong style={{ textAlign: 'center' }}>{title}</Strong>}
+      {!!title && <Heading style={{ textAlign: 'center' }}>{title}</Heading>}
       <Body muted style={{ textAlign: 'center', maxWidth: 380 }}>
         {text}
       </Body>
@@ -546,32 +566,22 @@ export function Notice({
   action?: string;
   children?: React.ReactNode;
 }) {
+  const dark = tone === 'forest';
   const fg = { moss: colors.forest, saddle: colors.saddle, rose: colors.rose, forest: colors.cream }[tone];
   return (
-    <Card tone={tone} onPress={onPress} style={{ marginBottom: space.lg, paddingVertical: 14 }}>
-      <Row gap={space.md} style={{ alignItems: 'center' }}>
-        <View
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 19,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: tone === 'forest' ? 'rgba(245, 231, 214, 0.14)' : 'rgba(255, 255, 255, 0.6)',
-          }}
-        >
-          <Icon name={icon} size={18} color={fg} />
-        </View>
+    <Card tone={tone} onPress={onPress} style={{ marginBottom: space.lg, paddingVertical: 14, ...(dark && { padding: 20 }) }}>
+      <Row gap={14} style={{ alignItems: 'center' }}>
+        <Icon name={icon} size={24} color={dark ? colors.brassPale : fg} />
         <View style={{ flex: 1 }}>
-          <Strong style={{ color: tone === 'forest' ? colors.cream : colors.ink }}>{title}</Strong>
-          {!!text && <Small style={tone === 'forest' ? { color: colors.cream, opacity: 0.85 } : undefined}>{text}</Small>}
+          <Strong style={{ color: dark ? colors.cream : colors.ink }}>{title}</Strong>
+          {!!text && <Small style={dark ? { color: colors.cream, opacity: 0.85 } : undefined}>{text}</Small>}
         </View>
-        {onPress && !action && <Icon name="chevron-right" color={fg} />}
+        {onPress && !action && <Icon name="chevron-right" size={16} color={fg} />}
       </Row>
       {action && onPress && (
         <Button
           small
-          variant={tone === 'forest' ? 'cream' : 'primary'}
+          variant={dark ? 'cream' : 'primary'}
           label={action}
           onPress={onPress}
           style={{ marginTop: space.md, alignSelf: 'flex-start' }}
@@ -584,71 +594,67 @@ export function Notice({
 
 /* ---------- Quick actions ---------- */
 
-export type Tile = { icon: IconName; label: string; onPress: () => void; badge?: number; tone?: 'moss' | 'saddle' };
+export type Tile = { icon: IconName; label: string; onPress: () => void; badge?: number };
 
-/** Quick actions as an even grid of big, easy targets. Leave out the ones that don't apply. */
-export function Tiles({ items }: { items: (Tile | false | null | undefined | '')[] }) {
-  const wide = useRoomy();
+/**
+ * Quick actions: a round button for each with its name underneath, in even rows. Leave out the ones that don't apply.
+ * `dark` is for on top of the dark green.
+ */
+export function Tiles({ items, dark }: { items: (Tile | false | null | undefined | '')[]; dark?: boolean }) {
+  const roomy = useRoomy();
   const list = items.filter(Boolean) as Tile[];
   const n = list.length;
   if (!n) return null;
-  // Two or four go two across with the words beside the icon; more go three (or four) across with the words below.
-  const beside = n <= 4 && n !== 3;
-  const across = beside
-    ? wide
-      ? n
-      : Math.min(n, 2)
-    : wide && n > 4
-      ? n % 4 === 0 || n % 3
-        ? 4
-        : 3
-      : n === 7 || n === 8
-        ? 4
-        : 3;
-  // Rows of them on a phone are kept low, so what's under them still shows on the first screen.
-  const low = !beside && !wide;
-  const spot = low ? 34 : 38;
+  // One row of up to four, or as many even rows as it takes.
+  const across = roomy ? Math.min(n, 6) : n <= 4 ? n : n % 3 === 0 && n < 9 ? 3 : 4;
+  const spot = 56;
+  const fg = dark ? colors.cream : colors.forest;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, marginHorizontal: -4 }}>
       {list.map((t) => (
-        <View key={t.label} style={{ width: `${100 / across}%`, padding: 4 }}>
-          <Pressable
-            onPress={t.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : t.label}
-            style={({ pressed, hovered }: Press) => [
-              styles.tile,
-              beside
-                ? { flexDirection: 'row', justifyContent: 'flex-start', gap: 10, minHeight: 62, paddingHorizontal: 12 }
-                : { flexGrow: 1, minHeight: low ? 78 : 96 },
-              low && { gap: 6, paddingVertical: 9 },
-              eased,
-              hovered && { boxShadow: shadow.hover, borderColor: colors.taupe },
-              pressed && pressedStyle,
-            ]}
-          >
-            <View
-              style={{
-                width: spot,
-                height: spot,
-                borderRadius: spot / 2,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: t.tone === 'saddle' ? colors.saddleSoft : colors.moss,
-              }}
-            >
-              <Icon name={t.icon} size={low ? 17 : 18} color={t.tone === 'saddle' ? colors.saddle : colors.forest} />
-              {!!t.badge && (
-                <View style={styles.tileBadge}>
-                  <Text style={styles.tileBadgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
-                </View>
-              )}
-            </View>
-            <Text numberOfLines={2} style={[styles.tileText, beside ? { flex: 1, textAlign: 'left' } : { textAlign: 'center' }]}>
-              {t.label}
-            </Text>
-          </Pressable>
-        </View>
+        <Pressable
+          key={t.label}
+          onPress={t.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : t.label}
+          style={({ pressed }: Press) => [
+            { width: `${100 / across}%`, alignItems: 'center', gap: 9, paddingHorizontal: 4 },
+            roomy && { width: undefined, minWidth: 104 },
+            eased,
+            pressed && pressedStyle,
+          ]}
+        >
+          {({ hovered }: Press) => (
+            <>
+              <View
+                style={[
+                  {
+                    width: spot,
+                    height: spot,
+                    borderRadius: spot / 2,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: dark ? 'rgba(216, 193, 153, 0.55)' : colors.brass,
+                    backgroundColor: dark ? 'rgba(245, 231, 214, 0.06)' : colors.paper,
+                  },
+                  eased,
+                  hovered && { backgroundColor: dark ? 'rgba(245, 231, 214, 0.16)' : colors.white },
+                ]}
+              >
+                <Icon name={t.icon} size={23} color={fg} />
+                {!!t.badge && (
+                  <View style={[styles.tileBadge, { borderColor: dark ? colors.forest : colors.linen }]}>
+                    <Text style={styles.tileBadgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
+                  </View>
+                )}
+              </View>
+              <Text numberOfLines={2} style={[styles.tileText, { color: dark ? colors.cream : colors.ink }]}>
+                {t.label}
+              </Text>
+            </>
+          )}
+        </Pressable>
       ))}
     </View>
   );
@@ -692,17 +698,18 @@ export function ChoiceTiles<T extends string>({
                   padding: 14,
                   gap: 8,
                   borderRadius: radius.md,
-                  borderWidth: 1.5,
-                  borderColor: on ? colors.forest : '#EADFCF',
+                  borderWidth: 1,
+                  borderColor: on ? colors.forest : colors.line,
                   backgroundColor: on ? colors.moss : colors.paper,
                 },
                 eased,
-                hovered && !on && { borderColor: colors.taupe },
+                on && { boxShadow: `inset 0 0 0 1px ${colors.forest}` },
+                hovered && !on && { borderColor: colors.brass },
                 pressed && pressedStyle,
               ]}
             >
               <Row style={{ justifyContent: 'space-between' }}>
-                <Icon name={t.icon} size={21} color={on ? colors.forest : colors.saddle} />
+                <Icon name={t.icon} size={24} color={on ? colors.forest : colors.saddle} />
                 {single ? on && <Icon name="check" size={18} color={colors.forest} /> : <Tick on={on} size={20} />}
               </Row>
               <View>
@@ -742,17 +749,17 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const v = {
-    primary: { bg: colors.forest, fg: colors.cream, border: colors.forest, hover: colors.forestSoft },
-    secondary: { bg: colors.paper, fg: colors.forest, border: colors.stone, hover: colors.white },
-    ghost: { bg: 'transparent', fg: colors.saddle, border: 'transparent', hover: 'rgba(122, 74, 52, 0.07)' },
-    danger: { bg: colors.paper, fg: colors.rose, border: '#E6C6BE', hover: colors.roseSoft },
+    primary: { bg: colors.forest, fg: colors.cream, border: colors.forest, hover: colors.forestDeep },
+    secondary: { bg: 'transparent', fg: colors.forest, border: colors.forestSoft, hover: colors.moss },
+    ghost: { bg: 'transparent', fg: colors.saddle, border: 'transparent', hover: PRESSED },
+    danger: { bg: 'transparent', fg: colors.rose, border: '#D9AFA6', hover: colors.roseSoft },
     dangerSolid: { bg: colors.rose, fg: colors.white, border: colors.rose, hover: '#8A3F35' },
     // These two are for on top of the dark green.
     cream: { bg: colors.cream, fg: colors.forest, border: colors.cream, hover: colors.white },
     glass: {
       bg: 'rgba(245, 231, 214, 0.08)',
       fg: colors.cream,
-      border: 'rgba(245, 231, 214, 0.38)',
+      border: 'rgba(216, 193, 153, 0.6)',
       hover: 'rgba(245, 231, 214, 0.16)',
     },
   }[variant];
@@ -770,13 +777,15 @@ export function Button({
         eased,
         { backgroundColor: v.bg, borderColor: v.border },
         hovered && !off && { backgroundColor: v.hover },
+        // The main button has a fine brass line set into it.
+        variant === 'primary' && !small && { boxShadow: 'inset 0 0 0 1px rgba(216, 193, 153, 0.55)', borderWidth: 3 },
         pressed && pressedStyle,
         disabled && { opacity: 0.42 },
         style,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={v.fg} /> : icon && <Icon name={icon} size={small ? 15 : 17} color={v.fg} />}
-      <Text style={[styles.buttonText, small && { fontSize: 13.5 }, { color: v.fg }]}>{label}</Text>
+      {busy ? <ActivityIndicator size="small" color={v.fg} /> : icon && <Icon name={icon} size={small ? 15 : 18} color={v.fg} />}
+      <Text style={[styles.buttonText, small && { fontSize: 13.5, lineHeight: 19 }, { color: v.fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -806,7 +815,7 @@ export function IconButton({
       style={({ pressed, hovered }: Press) => [
         styles.iconButton,
         eased,
-        hovered && { backgroundColor: 'rgba(122, 74, 52, 0.08)' },
+        hovered && { backgroundColor: PRESSED },
         pressed && { opacity: 0.55 },
         disabled && { opacity: 0.3 },
       ]}
@@ -830,7 +839,7 @@ const grow = Platform.OS === 'web' ? ({ fieldSizing: 'content', maxHeight: 420 }
 
 /** The ring round a box being typed in. */
 function ring(colour: string): ViewStyle {
-  return { borderColor: colour, boxShadow: `0 0 0 3px ${colour}22` };
+  return { borderColor: colour, boxShadow: `0 0 0 1px ${colour}` };
 }
 
 export function Field({
@@ -959,7 +968,7 @@ export function Stepper({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 12,
+        borderRadius: radius.sm,
         borderWidth: 1,
         borderColor: colors.stone,
         backgroundColor: colors.white,
@@ -1022,7 +1031,7 @@ export function NameList({
     <View style={{ marginBottom: space.sm }}>
       {!!label && <FieldLabel>{label}</FieldLabel>}
       {items.length > 0 && (
-        <View style={[styles.card, { paddingVertical: 2, paddingRight: 6, marginBottom: 10 }]}>
+        <View style={[styles.list, { marginBottom: 14 }]}>
           {items.map((i, n) => (
             <Row key={i} style={[{ minHeight: 48 }, n < items.length - 1 && styles.listDivider]} gap={0}>
               <Text style={[styles.listTitle, { flex: 1 }]}>{i}</Text>
@@ -1096,7 +1105,7 @@ export function Tick({ on, size = 24 }: { on: boolean; size?: number }) {
         {
           width: size,
           height: size,
-          borderRadius: 7,
+          borderRadius: radius.xs,
           borderWidth: 1.5,
           borderColor: on ? colors.forest : colors.taupe,
           backgroundColor: on ? colors.forest : colors.white,
@@ -1106,7 +1115,7 @@ export function Tick({ on, size = 24 }: { on: boolean; size?: number }) {
         eased,
       ]}
     >
-      {on && <Feather aria-hidden name="check" size={size * 0.68} color={colors.cream} />}
+      {on && <Icon name="check" size={size * 0.66} color={colors.cream} />}
     </View>
   );
 }
@@ -1245,7 +1254,7 @@ export function Chip({
       style={({ pressed, hovered }: Press) => [
         styles.chip,
         eased,
-        hovered && !active && { borderColor: colors.taupe, backgroundColor: colors.white },
+        hovered && !active && { borderColor: colors.brass, backgroundColor: colors.white },
         active && { backgroundColor: colors.forest, borderColor: colors.forest },
         pressed && { opacity: 0.8 },
       ]}
@@ -1307,7 +1316,7 @@ export function FilterChips<T extends string>({
   );
 }
 
-/** Two or three views of the same page, side by side: one is always chosen. */
+/** A few views of the same page, side by side: the one you're on has a brass line under it. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -1321,11 +1330,16 @@ export function Segmented<T extends string>({
   label: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const roomy = useRoomy();
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={label}
-      style={[{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: colors.oat, marginBottom: space.lg }, style]}
+      style={[
+        { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: space.xl },
+        roomy && { gap: space.xl },
+        style,
+      ]}
     >
       {options.map((o) => {
         const on = o.key === value;
@@ -1335,27 +1349,29 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             aria-selected={on}
-            style={({ pressed }: Press) => [
+            style={({ pressed, hovered }: Press) => [
               {
-                flex: 1,
-                minHeight: 38,
-                borderRadius: 10,
-                paddingHorizontal: space.sm,
+                minHeight: 46,
+                paddingHorizontal: 6,
+                marginBottom: -1,
+                borderBottomWidth: 2,
+                borderBottomColor: on ? colors.brass : hovered ? colors.stone : 'transparent',
                 flexDirection: 'row',
                 gap: 6,
                 alignItems: 'center',
                 justifyContent: 'center',
               },
+              !roomy && { flex: 1 },
               eased,
-              on && { backgroundColor: colors.paper, boxShadow: shadow.card },
-              pressed && { opacity: 0.7 },
+              pressed && { opacity: 0.6 },
             ]}
           >
             <Text
               numberOfLines={1}
               style={{
                 fontFamily: on ? fonts.sansBold : fonts.sansMedium,
-                fontSize: 13.5,
+                fontSize: 14,
+                lineHeight: 20,
                 color: on ? colors.forest : colors.muted,
               }}
             >
@@ -1373,25 +1389,33 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Where something has got to, in a word or two after a dot of its colour: "New", "Overdue". */
 export function Pill({
   label,
   tone = 'oat',
   icon,
+  centred,
 }: {
   label: string;
   tone?: 'oat' | 'moss' | 'rose' | 'saddle' | 'forest';
   icon?: IconName;
+  /** In the middle of what it's in, rather than at the start. */
+  centred?: boolean;
 }) {
   const t = {
-    oat: { bg: colors.oat, fg: colors.ink },
-    moss: { bg: colors.moss, fg: colors.forest },
-    rose: { bg: colors.roseSoft, fg: colors.rose },
-    saddle: { bg: colors.saddleSoft, fg: colors.saddle },
-    forest: { bg: colors.forest, fg: colors.cream },
+    oat: { dot: undefined, fg: colors.muted },
+    moss: { dot: colors.forestSoft, fg: colors.forest },
+    rose: { dot: colors.rose, fg: colors.rose },
+    saddle: { dot: colors.brass, fg: colors.saddle },
+    forest: { dot: colors.forest, fg: colors.forest },
   }[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg }]}>
-      {icon && <Icon name={icon} size={12} color={t.fg} />}
+    <View style={[styles.pill, centred && { alignSelf: 'center' }]}>
+      {icon ? (
+        <Icon name={icon} size={14} color={t.fg} />
+      ) : (
+        !!t.dot && <View style={[styles.pillDot, { backgroundColor: t.dot }]} />
+      )}
       <Text style={[styles.pillText, { color: t.fg }]}>{label}</Text>
     </View>
   );
@@ -1516,7 +1540,7 @@ export function TimeField({
         style={({ pressed, hovered }: Press) => [
           {
             height: 44,
-            borderRadius: 12,
+            borderRadius: radius.sm,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: on ? colors.forest : hovered || pressed ? colors.oat : colors.linen,
@@ -1579,7 +1603,7 @@ export function TimeField({
         >
           {hours.map((n) => cell(`h${n}`, pad2(n), n === hour, () => onChange(`${pad2(n)}:${m ?? '00'}`), `${n} o’clock`, 4))}
         </View>
-        <View style={{ height: 1, backgroundColor: colors.oat, marginVertical: space.lg }} />
+        <View style={{ height: 1, backgroundColor: colors.line, marginVertical: space.lg }} />
         <View accessibilityRole="radiogroup" accessibilityLabel="Minutes" style={{ flexDirection: 'row', margin: -3 }}>
           {['00', '15', '30', '45'].map((x) =>
             cell(
@@ -1711,8 +1735,8 @@ export function DayCell({
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: selected ? colors.forest : hovered || pressed ? colors.oat : 'transparent',
-                borderWidth: isToday && !selected ? 1.5 : 0,
-                borderColor: colors.forest,
+                borderWidth: isToday && !selected ? 1 : 0,
+                borderColor: colors.brass,
               },
               eased,
             ]}
@@ -1743,21 +1767,83 @@ export function DayCell({
 
 /* ---------- Horses and people ---------- */
 
-export function HorseAvatar({ name, colour, photo, size = 48 }: { name: string; colour: string; photo?: string; size?: number }) {
-  const bg = coatColour(colour);
-  const light = ['#A8A49C', '#C2A36B', '#D3B370', '#E7DCC2'].includes(bg);
-  if (photo) {
-    return <StoredImage uri={photo} style={{ width: size, height: size, borderRadius: size / 2 }} />;
-  }
-  return (
-    <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]}>
-      <Text style={{ fontFamily: fonts.serif, fontSize: size * 0.48, color: light ? colors.ink : colors.linen }}>
-        {name.slice(0, 1).toUpperCase()}
+/** How light a hex colour is, from 0 (black) to 1 (white). */
+function lightness(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrast = (a: string, b: string) => {
+  const [x, y] = [lightness(a), lightness(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+
+/** The shape of a stable door with an arched top, as in the logo. */
+export const arch = (width: number) => ({
+  borderTopLeftRadius: width / 2,
+  borderTopRightRadius: width / 2,
+  borderBottomLeftRadius: 2,
+  borderBottomRightRadius: 2,
+});
+
+/** How wide a horse's picture is for its height. */
+export const archWidth = (height: number) => Math.round(height * 0.84);
+
+/**
+ * A horse, looking out of an arched stable door: its photo or, until there is one, the logo's horse in this horse's own
+ * colour. `size` is its height. `framed` puts a fine brass line round it, for a big one.
+ */
+export function HorseAvatar({
+  colour,
+  photo,
+  size = 48,
+  framed,
+}: {
+  name: string;
+  colour: string;
+  photo?: string;
+  size?: number;
+  framed?: boolean;
+}) {
+  const width = archWidth(size);
+  const coat = coatColour(colour);
+  // Dark horses on a pale ground, and pale ones on a dark.
+  const ground = contrast(coat, colors.oat) >= contrast(coat, colors.forestSoft) ? colors.oat : colors.forestSoft;
+  const horse = Math.round(width * 1.02);
+  const picture = photo ? (
+    <StoredImage uri={photo} style={[{ width, height: size, backgroundColor: colors.oat }, arch(width)]} />
+  ) : (
+    <View
+      aria-hidden
+      style={[
+        { width, height: size, backgroundColor: ground, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+        arch(width),
+      ]}
+    >
+      <Text
+        allowFontScaling={false}
+        selectable={false}
+        style={[
+          { fontFamily: fonts.icons, fontSize: horse, lineHeight: horse, width: horse, textAlign: 'center', color: coat },
+          Platform.OS === 'android' && { includeFontPadding: false },
+        ]}
+      >
+        {String.fromCharCode(HORSE)}
       </Text>
+    </View>
+  );
+  if (!framed) return picture;
+  return (
+    <View style={[{ padding: 5, borderWidth: 1, borderColor: colors.brass, alignSelf: 'flex-start' }, arch(width + 12)]}>
+      {picture}
     </View>
   );
 }
 
+/** A person, by their initials, like a monogram. */
 export function PersonAvatar({ name, size = 40 }: { name: string; size?: number }) {
   const initials = name
     .split(' ')
@@ -1766,13 +1852,37 @@ export function PersonAvatar({ name, size = 40 }: { name: string; size?: number 
     .join('');
   return (
     // Their name is always beside it, so a screen reader needn't spell out the letters.
-    <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.oat }]}>
-      <Text style={{ fontFamily: fonts.sansBold, fontSize: size * 0.34, color: colors.forestSoft }}>{initials}</Text>
+    <View
+      aria-hidden
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.paper,
+          borderWidth: 1,
+          borderColor: colors.brass,
+        },
+      ]}
+    >
+      <Text
+        allowFontScaling={false}
+        style={{
+          fontFamily: fonts.serif,
+          fontSize: size * 0.36,
+          lineHeight: size * 0.5,
+          letterSpacing: 0.6,
+          color: colors.forest,
+        }}
+      >
+        {initials}
+      </Text>
     </View>
   );
 }
 
-/** An icon in a soft circle, for the start of a row. */
+/** An icon in a fine circle, for the start of a row. */
 export function IconBadge({
   name,
   tone = 'moss',
@@ -1783,18 +1893,27 @@ export function IconBadge({
   size?: number;
 }) {
   const t = {
-    moss: { bg: colors.moss, fg: colors.forest },
-    saddle: { bg: colors.saddleSoft, fg: colors.saddle },
-    rose: { bg: colors.roseSoft, fg: colors.rose },
-    oat: { bg: colors.oat, fg: colors.muted },
-    forest: { bg: colors.forest, fg: colors.cream },
+    moss: { bg: colors.paper, fg: colors.forest, line: colors.stone },
+    saddle: { bg: colors.paper, fg: colors.saddle, line: colors.stone },
+    rose: { bg: colors.roseSoft, fg: colors.rose, line: colors.roseSoft },
+    oat: { bg: colors.paper, fg: colors.muted, line: colors.line },
+    forest: { bg: colors.forest, fg: colors.cream, line: colors.forest },
   }[tone];
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg }]}>
-      <Icon name={name} size={size * 0.44} color={t.fg} />
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, borderWidth: 1, borderColor: t.line },
+      ]}
+    >
+      <Icon name={name} size={Math.max(17, size * 0.46)} color={t.fg} />
     </View>
   );
 }
+
+/** Behind a row or a button with a mouse over it, and while it's being tapped. */
+const HOVER = 'rgba(122, 74, 52, 0.045)';
+const PRESSED = 'rgba(122, 74, 52, 0.09)';
 
 // The yard's own colour is swapped in while the app draws (theme.ts), so colors.forest, forestSoft and moss are read in
 // the components above, never here.
@@ -1806,101 +1925,104 @@ export const styles = StyleSheet.create({
     paddingBottom: space.md,
     backgroundColor: colors.linen,
     borderTopWidth: 1,
-    borderTopColor: colors.oat,
-    boxShadow: shadow.bar,
+    borderTopColor: colors.line,
   },
-  title: { fontFamily: fonts.serif, fontSize: 29, color: colors.ink, lineHeight: 37, ...lining },
-  heading: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink, lineHeight: 27, ...lining },
+  title: { fontFamily: fonts.serif, fontSize: 31, color: colors.ink, lineHeight: 39, ...lining },
+  heading: { fontFamily: fonts.serif, fontSize: 21, color: colors.ink, lineHeight: 28, ...lining },
   subTitle: { flex: 1, fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 20, color: colors.ink },
-  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.ink, lineHeight: 26, flexShrink: 1, ...lining },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink, lineHeight: 29, flexShrink: 1, ...lining },
   eyebrow: {
     fontFamily: fonts.sansBold,
     fontSize: 11,
     lineHeight: 15,
-    letterSpacing: 1.6,
+    letterSpacing: 1.8,
     textTransform: 'uppercase',
     color: colors.saddle,
   },
-  body: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: colors.ink },
-  small: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.muted },
+  body: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.ink },
+  small: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 19, color: colors.muted },
   strong: { fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 21, color: colors.ink },
-  link: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.saddle },
+  link: { fontFamily: fonts.sansMedium, fontSize: 13.5, lineHeight: 18, color: colors.saddle },
+  linkLine: { borderBottomWidth: 1, borderBottomColor: colors.brass },
   card: {
     backgroundColor: colors.paper,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#EADFCF',
+    borderColor: colors.line,
     padding: space.lg,
-    boxShadow: shadow.card,
   },
+  list: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    paddingVertical: 11,
-    minHeight: 58,
+    gap: 14,
+    paddingVertical: 12,
+    minHeight: 62,
     marginHorizontal: -8,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: radius.sm,
   },
-  hairline: { height: 1, backgroundColor: colors.oat },
-  listDivider: { borderBottomWidth: 1, borderBottomColor: colors.oat },
+  hairline: { height: 1, backgroundColor: colors.line },
+  listDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
   listTitle: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
-  kv: { flexDirection: 'row', paddingVertical: 10, gap: space.md },
+  kv: { flexDirection: 'row', paddingVertical: 11, gap: space.md },
   kvLabel: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, width: 124 },
   kvValue: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: colors.ink, flex: 1 },
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: 28, paddingHorizontal: space.lg },
-  emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  tile: {
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: 32, paddingHorizontal: space.lg },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: colors.brass,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#EADFCF',
-    backgroundColor: colors.paper,
-    boxShadow: shadow.card,
+    marginBottom: 6,
   },
-  tileText: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 16, color: colors.ink },
+  tileText: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 16, textAlign: 'center' },
   tileBadge: {
     position: 'absolute',
     top: -4,
-    right: -8,
-    minWidth: 20,
-    height: 20,
+    right: -6,
+    minWidth: 22,
+    height: 22,
     paddingHorizontal: 5,
-    borderRadius: 10,
+    borderRadius: 11,
     borderWidth: 2,
-    borderColor: colors.paper,
     backgroundColor: colors.saddle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileBadgeText: { fontFamily: fonts.sansBold, fontSize: 10.5, lineHeight: 13, color: colors.white },
+  tileBadgeText: { fontFamily: fonts.sansBold, fontSize: 11, lineHeight: 14, color: colors.white, ...lining },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.sm,
-    minHeight: 50,
-    paddingVertical: 10,
+    gap: 9,
+    minHeight: 52,
+    paddingVertical: 8,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 15, gap: 7 },
-  buttonText: { fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 20, textAlign: 'center', flexShrink: 1 },
+  buttonSmall: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 16, gap: 7 },
+  buttonText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: 0.15,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
   iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   fieldLabel: { fontFamily: fonts.sansBold, fontSize: 13.5, lineHeight: 19, color: colors.ink, marginBottom: 6 },
   // The box round anything typed or chosen. The words are 16 so an iPhone doesn't zoom the page in when it's tapped.
   input: {
-    minHeight: 50,
+    minHeight: 52,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.stone,
-    borderRadius: 12,
+    borderRadius: radius.sm,
     paddingHorizontal: 14,
   },
   inputText: {
@@ -1910,7 +2032,7 @@ export const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     color: colors.ink,
-    paddingVertical: 13,
+    paddingVertical: 14,
     paddingHorizontal: 0,
   },
   prefix: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22, color: colors.muted, marginRight: 5 },
@@ -1919,27 +2041,19 @@ export const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 38,
+    gap: 7,
+    minHeight: 40,
     paddingVertical: 6,
     paddingHorizontal: 15,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.stone,
     backgroundColor: colors.paper,
   },
   chipText: { fontFamily: fonts.sansMedium, fontSize: 13.5, lineHeight: 19, color: colors.ink },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-    flexShrink: 0,
-  },
-  pillText: { fontFamily: fonts.sansBold, fontSize: 11.5, lineHeight: 16 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 0 },
+  pillDot: { width: 7, height: 7, borderRadius: 4 },
+  pillText: { fontFamily: fonts.sansBold, fontSize: 12.5, lineHeight: 17 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -2039,7 +2153,7 @@ export function Select({
           styles.input,
           eased,
           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-          hovered && { borderColor: colors.taupe },
+          hovered && { borderColor: colors.brass },
           pressed && { opacity: 0.7 },
         ]}
       >
@@ -2073,7 +2187,7 @@ export function Select({
                     paddingVertical: 10,
                     paddingHorizontal: 12,
                     marginHorizontal: -12,
-                    borderRadius: 12,
+                    borderRadius: radius.sm,
                   },
                   eased,
                   on && { backgroundColor: colors.moss },

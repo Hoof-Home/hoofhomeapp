@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 import { type Press, eased } from './press';
 import { Sheet } from './Sheet';
@@ -119,7 +119,7 @@ export function MenuList({ items, onChoose }: { items: MenuItem[]; onChoose: (it
               paddingVertical: 8,
               paddingHorizontal: 12,
               marginHorizontal: -12,
-              borderRadius: 12,
+              borderRadius: radius.sm,
             },
             eased,
             hovered && { backgroundColor: colors.linen },

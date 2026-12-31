@@ -127,7 +127,7 @@ function Stables({ q }: { q: string }) {
               })}
             </View>
             {loose.length > 0 && (
-              <Card style={{ paddingVertical: 4, marginTop: space.sm }}>
+              <Card list style={{ marginTop: space.sm }}>
                 {loose.map((h, i) => (
                   <Unstabled
                     key={h.id}
@@ -144,7 +144,7 @@ function Stables({ q }: { q: string }) {
       })}
       {unstabled.length > 0 && (
         <Section title="No barn yet">
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {unstabled.map((h, i) => (
               <Unstabled
                 key={h.id}
@@ -186,7 +186,7 @@ function StableTile({ name, horse: h, onMove }: { name: string; horse: Horse; on
         minHeight: 100,
         borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: h.underVetCare ? '#E6C6BE' : '#EADFCF',
+        borderColor: h.underVetCare ? '#E6C6BE' : colors.line,
         backgroundColor: h.underVetCare ? colors.roseSoft : colors.paper,
       }}
     >
@@ -443,7 +443,7 @@ function Turnout({ q }: { q: string }) {
       })}
       {noField.length > 0 && (
         <Section title="No field yet" style={{ marginTop: space.lg }}>
-          <Card style={{ paddingVertical: 4 }}>{noField.map((h, i) => horseRow(h, i === noField.length - 1))}</Card>
+          <Card list>{noField.map((h, i) => horseRow(h, i === noField.length - 1))}</Card>
         </Section>
       )}
       {!!q.trim() && !shown.length && <Small>No horses match “{q.trim()}”.</Small>}
@@ -489,7 +489,7 @@ function Liveries({ q }: { q: string }) {
   return (
     <>
       {owners.length > 0 && (
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {owners.map((o, i) => {
             const bal = money_ ? balance(db, o.id) : 0;
             return (

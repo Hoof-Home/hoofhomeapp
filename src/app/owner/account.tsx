@@ -49,7 +49,7 @@ function OwnerAccount() {
 
   const toPay = open.length > 0 && (
     <Section title="To pay" note="Open one to see how to pay.">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {open.map((i, n) => {
           const paid = invoicePaid(db, i);
           const late = i.due < today();
@@ -93,7 +93,7 @@ function OwnerAccount() {
       {requests.length === 0 ? (
         <Card>
           <Empty
-            icon="shopping-bag"
+            icon="extras"
             text={
               canAsk
                 ? 'Rug changes, clipping, holding for the farrier: ask the yard and it goes on your next invoice.'
@@ -128,7 +128,7 @@ function OwnerAccount() {
 
   const paper = paperwork.length > 0 && (
     <Section title="Your paperwork" note="Ticked off by the yard.">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {paperwork.map((p, i) => (
           <ListItem
             key={p.key}

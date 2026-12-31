@@ -49,8 +49,8 @@ export function Preview({ width = 340 }: { width?: number }) {
         </View>
 
         <Row gap={8}>
-          <Count n="4" label="Horses" icon="heart" />
-          <Count n="1" label="Vet care" icon="plus-circle" rose />
+          <Count n="4" label="Horses" icon="horse" />
+          <Count n="1" label="Vet care" icon="vet" rose />
           <Count n="3" label="To do" icon="check-square" />
         </Row>
 
@@ -69,9 +69,9 @@ export function Preview({ width = 340 }: { width?: number }) {
         </Card>
 
         <Card style={{ paddingVertical: 3 }}>
-          <Line icon="tool" title="Farrier · Bramble" sub="Dan Hughes" at="09:30" />
-          <Line icon="user-check" title="Lesson · Duchess" sub="Sophie Lane, indoor arena" at="11:00" />
-          <Line icon="credit-card" title={`${month} invoices sent`} sub="£1,392 to your horse owners" last />
+          <Line icon="farrier" title="Farrier · Bramble" sub="Dan Hughes" at="09:30" />
+          <Line icon="lesson" title="Lesson · Duchess" sub="Sophie Lane, indoor arena" at="11:00" />
+          <Line icon="receipt" title={`${month} invoices sent`} sub="£1,392 to your horse owners" last />
         </Card>
       </View>
     </View>

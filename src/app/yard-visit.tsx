@@ -265,7 +265,7 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
                 placeholder="e.g. Front shoes only"
               />
             )}
-            <Card style={{ paddingVertical: 4 }}>
+            <Card list>
               {myHorses.map((h, i) => {
                 const v = linked.find((x) => x.horseId === h.id);
                 return (
@@ -292,10 +292,10 @@ function VisitDetails({ yv }: { yv: YardVisit }) {
 
         {isYardSide(me.role) && (
           <Section title={linked.length ? `Horses to see (${linked.length})` : 'Horses to see'}>
-            <Card style={{ paddingVertical: 4 }}>
+            <Card list>
               {linked.length === 0 && (
                 <Empty
-                  icon="heart"
+                  icon="horse"
                   text={past ? 'No horses were added.' : 'None yet. Owners add their own horses, and they show here.'}
                 />
               )}

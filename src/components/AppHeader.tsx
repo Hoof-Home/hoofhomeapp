@@ -1,4 +1,3 @@
-import Feather from '@expo/vector-icons/Feather';
 import React from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -9,42 +8,54 @@ import { toldTo } from '@/data/notify';
 import { useStore } from '@/data/store';
 import { colors, fonts, lining, space } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
+import { Icon, type IconName } from './Icon';
 import { type Press, eased } from './press';
 import { usePageTitle } from './usePageTitle';
 import { useWide } from './useWide';
 
-/** The Hoof & Home mark and name, as on the home screens; or the yard's own logo and name, if it has added one. */
-export function BrandMark({ large }: { large?: boolean }) {
+/** Behind a round button with a mouse over it. */
+const over = (dark?: boolean) => ({ backgroundColor: dark ? 'rgba(245, 231, 214, 0.12)' : 'rgba(122, 74, 52, 0.08)' });
+
+/**
+ * The Hoof & Home mark and name, at the top of the home pages and the menu on a computer; or the yard's own logo and name,
+ * if it has added one. `dark` is for on top of the dark green.
+ */
+export function BrandMark({ large, dark }: { large?: boolean; dark?: boolean }) {
   const { me, db } = useStore();
   const logo = me ? db.yard.brand?.logo : undefined;
-  const size = large ? 32 : 28;
+  const size = large ? 34 : 28;
+  const color = dark ? colors.cream : colors.forest;
   if (logo)
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-        <StoredImage
-          uri={logo}
-          style={{ width: size + 4, height: size + 4, borderRadius: 6 }}
-          resizeMode="contain"
-          accessibilityLabel={`${db.yard.name} logo`}
-        />
-        <Text
-          numberOfLines={1}
-          style={{ flexShrink: 1, fontFamily: fonts.sansMedium, letterSpacing: 2.4, fontSize: 13, color: colors.forest }}
-        >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flexShrink: 1 }}>
+        {/* A yard's logo could be any colour, so it always has pale paper behind it. */}
+        <View style={{ backgroundColor: colors.paper, borderRadius: 4, padding: 2 }}>
+          <StoredImage
+            uri={logo}
+            style={{ width: size + 4, height: size + 4, borderRadius: 3 }}
+            resizeMode="contain"
+            accessibilityLabel={`${db.yard.name} logo`}
+          />
+        </View>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.sansMedium, letterSpacing: 2.4, fontSize: 13, color }}>
           {db.yard.name.toUpperCase()}
         </Text>
       </View>
     );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Image source={require('../../assets/mark-forest.png')} style={{ width: size, height: size }} resizeMode="contain" />
-      <Text style={{ fontFamily: fonts.sansMedium, letterSpacing: 3.4, fontSize: 13, color: colors.forest }}>HOOF & HOME</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+      <Image
+        source={dark ? require('../../assets/mark-cream.png') : require('../../assets/mark-forest.png')}
+        style={{ width: size, height: size }}
+        resizeMode="contain"
+      />
+      <Text style={{ fontFamily: fonts.sansMedium, letterSpacing: 3.4, fontSize: 13, color }}>HOOF & HOME</Text>
     </View>
   );
 }
 
-/** How many are waiting, on the corner of an icon. */
-export function CountBadge({ count, style }: { count: number; style?: object }) {
+/** How many are waiting, on the corner of an icon. `dark` is for on top of the dark green. */
+export function CountBadge({ count, dark, style }: { count: number; dark?: boolean; style?: object }) {
   if (!count) return null;
   return (
     <View
@@ -54,14 +65,16 @@ export function CountBadge({ count, style }: { count: number; style?: object }) 
           height: 18,
           paddingHorizontal: 5,
           borderRadius: 9,
-          backgroundColor: colors.saddle,
+          backgroundColor: dark ? colors.brassPale : colors.saddle,
           alignItems: 'center',
           justifyContent: 'center',
         },
         style,
       ]}
     >
-      <Text style={[{ fontFamily: fonts.sansBold, fontSize: 10.5, lineHeight: 14, color: colors.cream }, lining]}>
+      <Text
+        style={[{ fontFamily: fonts.sansBold, fontSize: 10.5, lineHeight: 14, color: dark ? colors.ink : colors.cream }, lining]}
+      >
         {count > 99 ? '99+' : count}
       </Text>
     </View>
@@ -72,45 +85,50 @@ function RoundButton({
   icon,
   label,
   onPress,
+  dark,
   children,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   label: string;
   onPress: () => void;
+  dark?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={4}
+      hitSlop={2}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed, hovered }: Press) => [
-        { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+        { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
         eased,
-        hovered && { backgroundColor: 'rgba(122, 74, 52, 0.08)' },
+        hovered && over(dark),
         pressed && { opacity: 0.55 },
       ]}
     >
-      <Feather aria-hidden name={icon} size={20} color={colors.forest} />
+      <Icon name={icon} size={23} color={dark ? colors.cream : colors.forest} />
       {children}
     </Pressable>
   );
 }
 
-/** Notifications (with how many are unread) and settings, from every page once signed in. */
-export function HeaderButtons({ here }: { here?: string }) {
+/** Notifications (with how many are unread) and settings: on every page in the menu. */
+export function HeaderButtons({ dark }: { dark?: boolean }) {
   const { me, db } = useStore();
   if (!me) return null;
   const unread = toldTo(db, me.id).filter((n) => !n.read).length;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -8 }}>
-      {here !== 'notifications' && (
-        <RoundButton icon="bell" label={`Notifications, ${unread} unread`} onPress={() => router.push('/notifications')}>
-          <CountBadge count={unread} style={{ position: 'absolute', top: 1, right: 0 }} />
-        </RoundButton>
-      )}
-      {here !== 'profile' && <RoundButton icon="settings" label="Settings" onPress={() => router.push('/profile')} />}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginRight: -9 }}>
+      <RoundButton
+        icon="bell"
+        label={`Notifications, ${unread} unread`}
+        dark={dark}
+        onPress={() => router.push('/notifications')}
+      >
+        <CountBadge count={unread} dark={dark} style={{ position: 'absolute', top: 2, right: 1 }} />
+      </RoundButton>
+      <RoundButton icon="settings" label="Settings" dark={dark} onPress={() => router.push('/profile')} />
     </View>
   );
 }
@@ -127,9 +145,9 @@ type HeaderProps = {
 };
 
 /**
- * The header on every page but the home screens: the brand along the top with notifications and settings, then a back
- * button, the page title and any button the page adds on the right. On a wide screen the brand and buttons are in the
- * menu down the side, so it's just the title.
+ * The top of every page but the home pages, which have a hall of their own (Hall.tsx). A page in the menu has its name, with
+ * notifications and settings beside it. A page further in has a way back, its name, and any button of its own: nothing
+ * else, so it's plain where you are and how to leave. On a computer notifications and settings are in the menu.
  */
 export function AppHeader({ options, route, back, tab }: HeaderProps) {
   const insets = useSafeAreaInsets();
@@ -144,58 +162,53 @@ export function AppHeader({ options, route, back, tab }: HeaderProps) {
     <View
       style={{
         backgroundColor: colors.linen,
-        paddingTop: insets.top + (side ? 26 : 6),
+        paddingTop: insets.top + (side ? 34 : tab ? 12 : 8),
         paddingHorizontal: wide ? 40 : space.lg,
-        paddingBottom: side ? space.sm : 4,
+        paddingBottom: side ? 14 : tab ? 10 : 6,
       }}
     >
-      <View style={{ width: '100%', maxWidth: side ? 1080 : 760, alignSelf: side ? 'flex-start' : 'center' }}>
-        {!side && (
-          <View
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md }}
-          >
-            <BrandMark />
-            <HeaderButtons here={route.name} />
-          </View>
-        )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 42, gap: 2 }}>
-          {canGoBack && (
-            <Pressable
-              onPress={() => (router.canGoBack() || !me ? goBack() : router.replace(upFrom(route.name, me.role)))}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={({ pressed, hovered }: Press) => [
-                { width: 38, height: 38, marginLeft: -10, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-                eased,
-                hovered && { backgroundColor: 'rgba(122, 74, 52, 0.08)' },
-                pressed && { opacity: 0.55 },
-              ]}
-            >
-              <Feather aria-hidden name="chevron-left" size={26} color={colors.forest} />
-            </Pressable>
-          )}
-          <Text
-            numberOfLines={1}
-            accessibilityRole="header"
-            style={[
-              {
-                flexGrow: side ? 0 : 1,
-                flexShrink: 1,
-                fontFamily: fonts.serif,
-                fontSize: side ? 28 : 23,
-                lineHeight: side ? 36 : 30,
-                color: colors.ink,
-              },
-              lining,
+      <View
+        style={{
+          width: '100%',
+          maxWidth: side ? 1080 : 760,
+          alignSelf: side ? 'flex-start' : 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: 46,
+          gap: 4,
+        }}
+      >
+        {canGoBack && (
+          <Pressable
+            onPress={() => (router.canGoBack() || !me ? goBack() : router.replace(upFrom(route.name, me.role)))}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={({ pressed, hovered }: Press) => [
+              { width: 42, height: 42, marginLeft: -12, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+              eased,
+              hovered && over(),
+              pressed && { opacity: 0.55 },
             ]}
           >
-            {title}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: side ? 6 : 0 }}>
-            {options.headerRight?.({ tintColor: colors.forest, canGoBack })}
-          </View>
+            <Icon name="chevron-left" size={24} color={colors.forest} />
+          </Pressable>
+        )}
+        <Text
+          numberOfLines={1}
+          accessibilityRole="header"
+          style={[
+            { flexGrow: side ? 0 : 1, flexShrink: 1, fontFamily: fonts.serif, color: colors.ink },
+            side ? { fontSize: 33, lineHeight: 42 } : tab ? { fontSize: 31, lineHeight: 39 } : { fontSize: 23, lineHeight: 30 },
+            lining,
+          ]}
+        >
+          {title}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: side ? 6 : 0 }}>
+          {options.headerRight?.({ tintColor: colors.forest, canGoBack })}
         </View>
+        {tab && !side && <HeaderButtons />}
       </View>
     </View>
   );

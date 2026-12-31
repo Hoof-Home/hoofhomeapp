@@ -27,7 +27,7 @@ import { notifyRequestChanged } from '@/data/notify';
 import { requestStatusForOwner, requestsById } from '@/data/requests';
 import { useMe, useStore } from '@/data/store';
 import { careLabel, formatDate, horseWhere, isYardSide, money, relativeDay, withQty } from '@/data/util';
-import { colors, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 const when = (iso?: string) => (iso ? `${formatDate(iso.slice(0, 10))}, ${new Date(iso).toTimeString().slice(0, 5)}` : undefined);
 
@@ -104,7 +104,7 @@ export default function RequestScreen() {
             style={{
               marginTop: space.lg,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: radius.sm,
               backgroundColor: colors.roseSoft,
               alignItems: 'flex-start',
             }}
@@ -189,7 +189,7 @@ export default function RequestScreen() {
       </Card>
       <Spacer h={space.xs} />
       {horse && (
-        <Button variant="secondary" icon="heart" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
+        <Button variant="secondary" icon="horse" label={`Open ${horse.name}`} onPress={() => router.push(`/horse/${horse.id}`)} />
       )}
     </Screen>
   );
@@ -215,7 +215,7 @@ function Steps({ steps, now }: { steps: { label: string; note?: string }[]; now:
                 style={{
                   width: 24,
                   height: 24,
-                  borderRadius: 12,
+                  borderRadius: radius.sm,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: reached ? colors.forest : colors.paper,

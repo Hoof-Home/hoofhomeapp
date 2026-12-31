@@ -16,7 +16,7 @@ import { postTo } from '@/data/messages';
 import { useMe, useStore } from '@/data/store';
 import type { Message } from '@/data/types';
 import { formatDate, relativeDay, toISODate } from '@/data/util';
-import { colors, fonts, radius, shadow, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { type Press, eased, noOutline, pressedStyle } from './press';
 import { Empty, Fixed, HorseAvatar, Icon, Pill, Row, Small, useColumn } from './ui';
@@ -68,7 +68,7 @@ export function ThreadView({ ownerId }: { ownerId: string }) {
                     paddingRight: 14,
                     borderRadius: radius.pill,
                     borderWidth: 1,
-                    borderColor: hovered ? colors.taupe : '#EADFCF',
+                    borderColor: hovered ? colors.taupe : colors.line,
                     backgroundColor: colors.paper,
                   },
                   eased,
@@ -121,7 +121,7 @@ export function GroupView({ barn }: { barn: string }) {
           style={{
             backgroundColor: colors.paper,
             borderWidth: 1,
-            borderColor: '#EADFCF',
+            borderColor: colors.line,
             borderRadius: radius.md,
             paddingVertical: 10,
             paddingHorizontal: 14,
@@ -261,14 +261,13 @@ function ChatView({
                     style={{
                       maxWidth: '82%',
                       backgroundColor: mine ? colors.forest : colors.paper,
-                      borderColor: '#EADFCF',
+                      borderColor: colors.line,
                       borderWidth: mine ? 0 : 1,
-                      borderRadius: 18,
-                      borderBottomRightRadius: mine && last ? 5 : 18,
-                      borderBottomLeftRadius: !mine && last ? 5 : 18,
-                      paddingVertical: 9,
-                      paddingHorizontal: 14,
-                      boxShadow: mine ? undefined : shadow.card,
+                      borderRadius: radius.lg,
+                      borderBottomRightRadius: mine && last ? 2 : radius.lg,
+                      borderBottomLeftRadius: !mine && last ? 2 : radius.lg,
+                      paddingVertical: 10,
+                      paddingHorizontal: 15,
                     }}
                   >
                     {m.broadcast && (

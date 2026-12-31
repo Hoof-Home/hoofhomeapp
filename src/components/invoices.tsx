@@ -17,7 +17,7 @@ import {
   today,
   uid,
 } from '@/data/util';
-import { colors, fonts, space, tabular } from '@/theme';
+import { colors, fonts, radius, space, tabular } from '@/theme';
 
 import { type Press, eased } from './press';
 import { Sheet } from './Sheet';
@@ -167,7 +167,7 @@ export function InvoicePaper({ inv }: { inv: Invoice }) {
       </View>
 
       {!!inv.note && (
-        <View style={{ marginTop: 18, padding: 14, borderRadius: 12, backgroundColor: colors.linen }}>
+        <View style={{ marginTop: 18, padding: 14, borderRadius: radius.sm, backgroundColor: colors.linen }}>
           <Body>{inv.note}</Body>
         </View>
       )}
@@ -464,7 +464,7 @@ export function Lines({ lines, onChange }: { lines: InvoiceLine[]; onChange: (l:
   return (
     <>
       {lines.length > 0 && (
-        <Card style={{ paddingVertical: 4, marginBottom: space.md }}>
+        <Card list style={{ marginBottom: space.md }}>
           {lines.map((l, i) => (
             <ListItem
               key={l.id}

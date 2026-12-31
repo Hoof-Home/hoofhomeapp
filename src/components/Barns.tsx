@@ -22,7 +22,7 @@ export function Barns() {
         note="Choose how many stables each has, and they’re numbered for you."
         action={{ label: 'Add barn', icon: 'plus', onPress: () => setAdding(true) }}
       >
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {barns.map((b, i) => (
             <BarnRow key={b} barn={b} last={i === barns.length - 1} />
           ))}

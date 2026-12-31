@@ -5,7 +5,7 @@ import { billableRequest, ownPrice } from '@/data/billing';
 import { useStore } from '@/data/store';
 import type { LiveryType, Service } from '@/data/types';
 import { LESSON_LENGTHS, lessonCost, plural, priceGroups, uid } from '@/data/util';
-import { colors, fonts, space, tabular } from '@/theme';
+import { colors, fonts, radius, space, tabular } from '@/theme';
 
 import { MoreMenu } from './MoreMenu';
 import { noOutline } from './press';
@@ -53,7 +53,7 @@ export function PriceInput({
         width: 98,
         height: 44,
         paddingHorizontal: 11,
-        borderRadius: 12,
+        borderRadius: radius.sm,
         borderWidth: 1,
         borderColor: focused ? colors.forest : colors.stone,
         backgroundColor: colors.white,
@@ -115,7 +115,7 @@ export function LiveryPrices() {
   const kinds = Object.keys(db.yard.liveryPrices) as LiveryType[];
   return (
     <Section title="Livery, per month">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {kinds.map((k, i) => {
           const on = db.horses.filter((h) => h.livery === k);
           const n = on.length;
@@ -145,7 +145,7 @@ export function LessonPrice() {
   const { db, mutate } = useStore();
   return (
     <Section title="Lessons">
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         {LESSON_LENGTHS.map((m, i) => (
           <PriceRow
             key={m}
@@ -202,7 +202,7 @@ export function ServicePrices() {
     <>
       {groups.map(([cat, items]) => (
         <Section key={cat} title={cat} action={{ label: 'Add', icon: 'plus', onPress: () => setAdding(cat) }}>
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {items.map((s, i) => {
               const hidden = s.requestable === false;
               return (

@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
 import { homeFor } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { type Press, eased } from './press';
 import { Sheet } from './Sheet';
@@ -15,7 +15,7 @@ import { Button, Icon, IconBadge, type IconName, Row, Small, Strong } from './ui
 export const VIEWS: { role: Role; icon: IconName; title: string; about: string }[] = [
   { role: 'yard', icon: 'sun', title: 'Yard owner', about: 'The day at a glance, requests, the diary and invoicing' },
   { role: 'staff', icon: 'check-square', title: 'Yard staff', about: 'What each horse needs today, ticked off as it’s done' },
-  { role: 'owner', icon: 'heart', title: 'Horse owner', about: 'Their horse’s records, requests, lessons and bills' },
+  { role: 'owner', icon: 'horse', title: 'Horse owner', about: 'Their horse’s records, requests, lessons and bills' },
 ];
 
 /** Goes in as someone at the sample yard, landing on their home page with nothing of the last person's behind it. */
@@ -118,9 +118,9 @@ export function ViewChoices({ value, onChoose, across }: { value?: Role; onChoos
                 alignItems: 'center',
                 gap: 14,
                 padding: across ? 18 : 14,
-                borderRadius: 16,
+                borderRadius: radius.sm,
                 borderWidth: 1.5,
-                borderColor: on ? colors.forest : '#EADFCF',
+                borderColor: on ? colors.forest : colors.line,
                 backgroundColor: on ? colors.moss : colors.paper,
               },
               eased,

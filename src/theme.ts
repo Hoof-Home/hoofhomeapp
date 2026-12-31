@@ -1,6 +1,9 @@
 import type { TextStyle } from 'react-native';
 
 // Hoof & Home brand: Hunter Green, Warm Cream, Stone Taupe, Saddle Brown; Montserrat + Playfair Display.
+//
+// The look is a private members' club: dark green panelling, cream paper, fine lines rather than boxes and shadows, and a
+// little brass. Horses look out of an arched stable door, as in the logo. People and buttons with only an icon are round.
 
 export const colors = {
   // Brand palette (from the Hoof & Home brand guide)
@@ -13,8 +16,12 @@ export const colors = {
   linen: '#F8F1E7', // page background (a lighter warm cream)
   paper: '#FDF9F3', // cards
   oat: '#EFE4D4', // subtle fills
-  stone: '#DDD0BF', // hairline borders (light taupe)
+  stone: '#DDD0BF', // round boxes you type in
+  line: '#E5D9C7', // the fine lines between things, and round a panel
   forestSoft: '#4B6152',
+  forestDeep: '#14281C', // the dark green in shadow
+  brass: '#B0915F', // fine lines and ornaments: too pale for words, except on the dark green
+  brassPale: '#D8C199', // small words on the dark green
   moss: '#E1E7DC', // tinted green fill
   saddleSoft: '#F1E2D3',
   ink: '#1F2A22', // body text (near-black green)
@@ -39,7 +46,12 @@ export const BRAND_COLOURS = [
   { name: 'Black', hex: '#1C1C1C' },
 ] as const;
 
-const DEFAULT_BRAND = { forest: colors.forest, forestSoft: colors.forestSoft, moss: colors.moss };
+const DEFAULT_BRAND = {
+  forest: colors.forest,
+  forestSoft: colors.forestSoft,
+  forestDeep: colors.forestDeep,
+  moss: colors.moss,
+};
 
 /** Mixes a hex colour with another (0 = all `a`, 1 = all `b`). */
 function mix(a: string, b: string, t: number): string {
@@ -68,6 +80,7 @@ export function applyBrand(hex?: string) {
   }
   colors.forest = hex;
   colors.forestSoft = mix(hex, '#FFFFFF', 0.25);
+  colors.forestDeep = mix(hex, '#000000', 0.26);
   colors.moss = mix(hex, '#F8F1E7', 0.86);
 }
 
@@ -78,6 +91,7 @@ export const fonts = {
   sans: 'Montserrat_400Regular', // primary typeface
   sansMedium: 'Montserrat_500Medium',
   sansBold: 'Montserrat_600SemiBold',
+  icons: 'HoofHomeIcons', // see components/Icon.tsx
 };
 
 /**
@@ -88,16 +102,15 @@ export const lining: TextStyle = { fontVariant: ['lining-nums'] };
 /** As above, and every figure the same width, so columns of money line up. */
 export const tabular: TextStyle = { fontVariant: ['lining-nums', 'tabular-nums'] };
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 44 };
 
-export const radius = { sm: 10, md: 16, lg: 22, pill: 999 };
+/** Corners are nearly square, like good stationery, which leaves the curves to the horses' arches. */
+export const radius = { xs: 3, sm: 4, md: 6, lg: 12, pill: 999 };
 
-/** Soft shadows, in the brand's dark green rather than grey. */
+/** Only for things that float over the page. What's on the page has a fine line round it instead. */
 export const shadow = {
-  card: '0 1px 2px rgba(31, 42, 34, 0.04), 0 3px 10px rgba(31, 42, 34, 0.04)',
-  hover: '0 2px 4px rgba(31, 42, 34, 0.06), 0 8px 22px rgba(31, 42, 34, 0.09)',
+  hover: '0 1px 2px rgba(31, 42, 34, 0.05), 0 6px 18px rgba(31, 42, 34, 0.08)',
   float: '0 4px 12px rgba(31, 42, 34, 0.14), 0 16px 40px rgba(31, 42, 34, 0.18)',
-  bar: '0 -2px 14px rgba(31, 42, 34, 0.05)',
 };
 
 /** Behind pop-ups. */

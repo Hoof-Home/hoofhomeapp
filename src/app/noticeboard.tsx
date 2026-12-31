@@ -49,7 +49,7 @@ function NoticeboardPage() {
               <View style={{ flex: 1 }}>
                 {u.pinned && (
                   <View style={{ marginBottom: 8, alignItems: 'flex-start' }}>
-                    <Pill icon="bookmark" label="Pinned" />
+                    <Pill icon="pin" label="Pinned" />
                   </View>
                 )}
                 <Strong style={{ fontSize: 17, lineHeight: 24 }}>{u.title}</Strong>
@@ -64,7 +64,7 @@ function NoticeboardPage() {
                   label={`More for “${u.title}”`}
                   items={[
                     {
-                      icon: 'bookmark',
+                      icon: 'pin',
                       label: u.pinned ? 'Unpin it' : 'Pin it to the top',
                       onPress: () =>
                         mutate((d) => {

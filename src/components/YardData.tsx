@@ -9,7 +9,7 @@ import { standing } from '@/data/plan';
 import { useMe, useStore } from '@/data/store';
 import type { DB } from '@/data/types';
 import { today } from '@/data/util';
-import { colors, fonts, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { Body, Button, Card, Row, Small } from './ui';
 
@@ -97,7 +97,7 @@ export function RemoveYard() {
           ) : (
             <View
               accessibilityLabel="Confirm removing the yard"
-              style={{ backgroundColor: colors.roseSoft, borderRadius: 12, padding: space.md, gap: space.sm }}
+              style={{ backgroundColor: colors.roseSoft, borderRadius: radius.sm, padding: space.md, gap: space.sm }}
             >
               <Text style={{ fontFamily: fonts.sansBold, fontSize: 15, color: colors.rose }}>
                 Are you sure you want to remove {db.yard.name}?

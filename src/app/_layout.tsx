@@ -1,4 +1,3 @@
-import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
 import { type ErrorBoundaryProps, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -67,7 +66,7 @@ export default function RootLayout() {
     HoofHomeSerif_500Medium: require('../../assets/fonts/HoofHomeSerif_500Medium.ttf'),
     HoofHomeSerif_400Regular_Italic: require('../../assets/fonts/HoofHomeSerif_400Regular_Italic.ttf'),
     // The icons too, so they don't pop in after the words.
-    ...Feather.font,
+    HoofHomeIcons: require('../../assets/fonts/HoofHomeIcons.ttf'),
   });
   // If the letters can't be fetched, the phone's own will do.
   const ready = loaded || !!failed;
@@ -120,6 +119,7 @@ const SIGNED_IN_ROUTES = [
   'event/edit',
   'client/[id]',
   'booking',
+  'ask',
   'service-request',
   'log-extra',
   'care-request',

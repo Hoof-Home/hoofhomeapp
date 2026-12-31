@@ -28,13 +28,13 @@ export default function YardDiary() {
                   onPress: () => router.push({ pathname: '/event/edit', params: { date } }),
                 },
                 {
-                  icon: 'tool',
+                  icon: 'farrier',
                   label: 'Farrier, vet or other visit',
                   hint: 'Owners can add their own horses to it',
                   onPress: () => router.push({ pathname: '/yard-visit', params: { date } }),
                 },
                 on(db, 'lessons') && {
-                  icon: 'user-check',
+                  icon: 'lesson',
                   label: 'Lesson times',
                   hint: 'Offer times for owners to book',
                   onPress: () => router.push({ pathname: '/lessons', params: { date } }),

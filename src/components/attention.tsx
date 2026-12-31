@@ -60,11 +60,17 @@ export function attentionSummary(db: DB, role: Role): string {
     .join(' · ');
 }
 
-/** The full needs-attention list. */
-export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
+/** How many cards the list comes to: one for each horse with something waiting, and one for each payment to check. */
+export function waitingCards(db: DB, role: Role): number {
+  const { asks, services, overdue, payments } = attentionFor(db, role);
+  return new Set([...asks, ...services].map((r) => r.horseId).concat(overdue.map((o) => o.horse.id))).size + payments.length;
+}
+
+/** Everything waiting on the yard, with its answers beside it. `first` shows only the most pressing few, for Today. */
+export function AttentionList({ by = 'horse', first }: { by?: 'horse' | 'day'; first?: number }) {
   const { db, mutate } = useStore();
   const me = useMe();
-  const { asks, overdue, services, payments, plan, count } = attentionFor(db, me.role);
+  const { asks, overdue, services, payments: toCheck, plan, count } = attentionFor(db, me.role);
 
   if (!count) return <Empty icon="check-circle" title="All clear" text="Nothing needs attention right now." />;
 
@@ -128,9 +134,10 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
 
   const soonest = new Map<string, string>();
   for (const e of entries) if (!soonest.has(e.horseId) || e.date < soonest.get(e.horseId)!) soonest.set(e.horseId, e.date);
-  const byHorse = [...soonest.keys()].sort(
-    (a, b) => soonest.get(a)!.localeCompare(soonest.get(b)!) || horseName(a).localeCompare(horseName(b)),
-  );
+  const byHorse = [...soonest.keys()]
+    .sort((a, b) => soonest.get(a)!.localeCompare(soonest.get(b)!) || horseName(a).localeCompare(horseName(b)))
+    .slice(0, first);
+  const payments = first === undefined ? toCheck : toCheck.slice(0, Math.max(0, first - byHorse.length));
   const horseBlock = (id: string, list: Entry[], showDay: boolean) => (
     <HorseJobs key={id} db={db} horseId={id}>
       {list
@@ -144,6 +151,14 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
 
   return (
     <>
+      {plan && (
+        <Notice
+          icon="receipt"
+          tone={plan === 'late' ? 'rose' : 'saddle'}
+          {...planWords(plan, db)}
+          onPress={() => router.push('/yard-settings?tab=Subscription')}
+        />
+      )}
       {by === 'horse' && byHorse.map((id) => horseBlock(id, entries, true))}
       {by === 'day' &&
         days.map((day) => {
@@ -168,15 +183,6 @@ export function AttentionList({ by = 'horse' }: { by?: 'horse' | 'day' }) {
             <PaymentToCheck key={inv.id} inv={inv} onOpen={() => router.push(`/invoice/${inv.id}`)} />
           ))}
         </Section>
-      )}
-
-      {plan && (
-        <Notice
-          icon="credit-card"
-          tone={plan === 'late' ? 'rose' : 'saddle'}
-          {...planWords(plan, db)}
-          onPress={() => router.push('/yard-settings?tab=Subscription')}
-        />
       )}
     </>
   );

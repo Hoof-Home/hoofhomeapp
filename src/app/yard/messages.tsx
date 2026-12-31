@@ -55,7 +55,7 @@ function YardMessages() {
               <ListItem
                 title="Message everyone"
                 subtitle="One message to all your liveries, or just some of them"
-                left={<IconBadge name="radio" tone="forest" size={44} />}
+                left={<IconBadge name="megaphone" tone="forest" size={44} />}
                 onPress={() => router.push('/broadcast')}
               />
             ) : !chats.length ? (

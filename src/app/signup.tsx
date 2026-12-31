@@ -15,8 +15,8 @@ import { normalizeCode } from '@/data/yards';
 import { colors, fonts, radius, space } from '@/theme';
 
 const KINDS: { key: Role; icon: IconName; title: string; text: string }[] = [
-  { key: 'yard', icon: 'home', title: 'I run a yard', text: 'Set up your yard and invite everyone' },
-  { key: 'owner', icon: 'heart', title: 'I keep a horse at a yard', text: 'Join with your yard’s code' },
+  { key: 'yard', icon: 'barn', title: 'I run a yard', text: 'Set up your yard and invite everyone' },
+  { key: 'owner', icon: 'horse', title: 'I keep a horse at a yard', text: 'Join with your yard’s code' },
   { key: 'staff', icon: 'users', title: 'I work at a yard', text: 'Join with your staff code' },
 ];
 
@@ -131,7 +131,7 @@ export default function SignUp() {
                     paddingHorizontal: 14,
                     borderRadius: radius.md,
                     borderWidth: 1.5,
-                    borderColor: on ? colors.forest : '#EADFCF',
+                    borderColor: on ? colors.forest : colors.line,
                     backgroundColor: on ? colors.moss : colors.paper,
                   },
                   eased,
@@ -197,7 +197,13 @@ export default function SignUp() {
               {kind === 'owner' && !code.trim() && (
                 <Row
                   gap={space.md}
-                  style={{ backgroundColor: colors.saddleSoft, borderRadius: 12, padding: 14, marginTop: -4, marginBottom: 20 }}
+                  style={{
+                    backgroundColor: colors.saddleSoft,
+                    borderRadius: radius.sm,
+                    padding: 14,
+                    marginTop: -4,
+                    marginBottom: 20,
+                  }}
                 >
                   <Small style={{ flex: 1, color: colors.ink }}>Yard not using Hoof & Home yet?</Small>
                   <LinkText icon="send" label="Tell them about it" onPress={tellMyYard} />

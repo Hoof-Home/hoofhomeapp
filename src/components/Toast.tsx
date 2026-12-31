@@ -1,13 +1,13 @@
-import Feather from '@expo/vector-icons/Feather';
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
 import { useStore } from '@/data/store';
 import { colors, fonts, shadow, space } from '@/theme';
 
+import { Icon, type IconName } from './Icon';
 import { useTakenUp } from './keepClear';
 
-type ToastMessage = { id: number; text: string; undo?: () => void; icon?: React.ComponentProps<typeof Feather>['name'] };
+type ToastMessage = { id: number; text: string; undo?: () => void; icon?: IconName };
 
 let show: ((t: ToastMessage) => void) | undefined;
 let count = 0;
@@ -96,7 +96,7 @@ export function ToastHost() {
             transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
           }}
         >
-          <Feather aria-hidden name={t.icon ?? 'check'} size={17} color={colors.cream} />
+          <Icon name={t.icon ?? 'check'} size={17} color={colors.cream} />
           <Text
             style={{
               flexShrink: 1,

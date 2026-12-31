@@ -38,7 +38,7 @@ export default function NotificationsScreen() {
   };
 
   const list = (items: AppNotification[]) => (
-    <Card style={{ paddingVertical: 4 }}>
+    <Card list>
       {items.map((n, i) => (
         <ListItem
           key={n.id}

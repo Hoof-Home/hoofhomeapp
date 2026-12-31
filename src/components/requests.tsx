@@ -15,7 +15,7 @@ import {
 import { useMe, useStore } from '@/data/store';
 import type { DB } from '@/data/types';
 import { formatTime, horseWhere, money, relativeDay } from '@/data/util';
-import { colors, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 import { MoreMenu } from './MoreMenu';
 import { type Press, eased } from './press';
@@ -222,7 +222,7 @@ export function RequestButtons({ item, onOpen }: { item: RequestItem; onOpen?: (
               marginTop: 10,
               paddingVertical: 8,
               paddingHorizontal: 12,
-              borderRadius: 10,
+              borderRadius: radius.sm,
               backgroundColor: colors.linen,
             },
             pressed && { opacity: 0.6 },

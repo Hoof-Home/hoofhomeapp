@@ -271,7 +271,7 @@ function InvoiceRun() {
 
         {plan.length > 0 ? (
           <Section title={`${name}’s invoices`} note="Tap one to see what’s on it. Untick anyone to leave out.">
-            <Card style={{ paddingVertical: 4 }}>{plan.map((p, i) => ownerRow(p, i === plan.length - 1))}</Card>
+            <Card list>{plan.map((p, i) => ownerRow(p, i === plan.length - 1))}</Card>
             {billed.length > 0 && (
               <Small style={{ marginTop: space.sm }}>
                 Already invoiced for {name}: {billed.map((o) => o.name).join(', ')}.
@@ -296,7 +296,7 @@ function InvoiceRun() {
         )}
 
         {leftOff.length > 0 && (
-          <Card style={{ paddingVertical: 4, marginBottom: space.xl }}>
+          <Card list style={{ marginBottom: space.xl }}>
             {leftOff.map((h, i) => (
               <ListItem
                 key={h.id}
@@ -327,7 +327,7 @@ function InvoiceRun() {
             />
           </Section>
         )}
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           <ListItem
             last
             title="Automatic monthly invoices"

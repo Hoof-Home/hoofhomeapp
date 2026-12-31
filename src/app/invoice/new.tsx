@@ -239,7 +239,7 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
 
   const form = (
     <>
-      <Card style={{ paddingVertical: 4, marginBottom: space.xl }}>
+      <Card list style={{ marginBottom: space.xl }}>
         <ListItem
           last
           title={owner.name}
@@ -258,7 +258,7 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
             onChange={setMonth}
             style={{ marginBottom: space.md }}
           />
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {livery.map((o, i) => (
               <BillRow
                 key={o.key}
@@ -290,7 +290,7 @@ function Compose({ owner, onSwap }: { owner: User; onSwap?: () => void }) {
           title={lessons.length ? 'Extras and lessons' : 'Extras'}
           note="Not on an invoice yet. Untick any to leave for another time."
         >
-          <Card style={{ paddingVertical: 4 }}>
+          <Card list>
             {[...extras, ...lessons].map((o, i, all) => (
               <BillRow
                 key={o.key}

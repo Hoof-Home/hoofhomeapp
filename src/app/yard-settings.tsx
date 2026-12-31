@@ -49,14 +49,14 @@ import { colors, fonts, radius, space } from '@/theme';
 
 /** Every section, in the order of the menu. Links open one with /yard-settings?tab=… */
 const TABS: { key: string; icon: IconName; about: string }[] = [
-  { key: 'About', icon: 'home', about: 'Name, address, arenas and hours' },
+  { key: 'About', icon: 'barn', about: 'Name, address, arenas and hours' },
   { key: 'Branding', icon: 'droplet', about: 'Your logo and colour' },
   { key: 'Users', icon: 'users', about: 'Horse owners, staff and invites' },
-  { key: 'Barns', icon: 'grid', about: 'Barns and stables' },
+  { key: 'Barns', icon: 'barn', about: 'Barns and stables' },
   { key: 'Turnout', icon: 'sun', about: 'Fields' },
   { key: 'Payments', icon: 'credit-card', about: 'How owners pay you' },
   { key: 'Livery Types', icon: 'tag', about: 'Monthly prices, and who pays what' },
-  { key: 'Services', icon: 'shopping-bag', about: 'Extras you charge for' },
+  { key: 'Services', icon: 'extras', about: 'Extras you charge for' },
   { key: 'Lessons', icon: 'award', about: 'Instructor, arena and prices' },
   { key: 'Notifications', icon: 'bell', about: 'Quiet hours' },
   { key: 'Subscription', icon: 'star', about: 'What you pay Hoof & Home' },
@@ -130,7 +130,7 @@ function YardSettings() {
                         gap: 12,
                         minHeight: 42,
                         paddingHorizontal: 12,
-                        borderRadius: 10,
+                        borderRadius: radius.sm,
                       },
                       eased,
                       hovered && { backgroundColor: colors.paper },
@@ -360,8 +360,8 @@ function Users() {
             !!u.phone && { icon: 'phone', label: 'Call', hint: u.phone, onPress: () => Linking.openURL(`tel:${u.phone}`) },
             !!u.email && { icon: 'mail', label: 'Email', hint: u.email, onPress: () => Linking.openURL(`mailto:${u.email}`) },
             u.role === 'owner'
-              ? { icon: 'user-check', label: 'Make them staff', hint: ACCESS.staff, onPress: () => setRole(u, 'staff') }
-              : { icon: 'heart', label: 'Make them a horse owner', hint: ACCESS.owner, onPress: () => setRole(u, 'owner') },
+              ? { icon: 'users', label: 'Make them staff', hint: ACCESS.staff, onPress: () => setRole(u, 'staff') }
+              : { icon: 'horse', label: 'Make them a horse owner', hint: ACCESS.owner, onPress: () => setRole(u, 'owner') },
             u.role === 'owner' && u.notice
               ? {
                   icon: 'clock',
@@ -381,13 +381,13 @@ function Users() {
       <JoiningCode />
       <StaffInvite />
       <Section title="Horse owners" action={{ label: 'Add by hand', icon: 'user-plus', onPress: () => setAdding(true) }}>
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           {owners.map((u, i) => row(u, i === owners.length - 1))}
           {!owners.length && <Small style={{ paddingVertical: space.lg, textAlign: 'center' }}>Nobody has joined yet.</Small>}
         </Card>
       </Section>
       <Section title="Yard team">
-        <Card style={{ paddingVertical: 4 }}>
+        <Card list>
           <ListItem
             title={me.name}
             subtitle="You · yard owner"

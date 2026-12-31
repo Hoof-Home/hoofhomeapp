@@ -292,7 +292,7 @@ function TellAYard() {
         onShare={share}
       />
       {referrals.length > 0 && (
-        <Card style={{ paddingVertical: 4, marginBottom: space.lg }}>
+        <Card list style={{ marginBottom: space.lg }}>
           {referrals.map((r, i) => (
             <ListItem
               key={r.yardId}
@@ -310,7 +310,7 @@ function TellAYard() {
           ))}
         </Card>
       )}
-      <Card style={{ paddingVertical: 4 }}>
+      <Card list>
         <ListItem
           last
           title="Enter a code"

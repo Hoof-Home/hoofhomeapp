@@ -190,6 +190,14 @@ export const MONTHS_LONG = [
   'December',
 ];
 
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "Thursday 31 December": the date at the top of the home pages. */
+export function dayInFull(iso: string): string {
+  const d = parseDate(iso);
+  return `${DAYS_LONG[d.getDay()]} ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`;
+}
+
 export function formatDate(iso: string, opts: { weekday?: boolean; year?: boolean } = {}): string {
   if (!iso) return '';
   const d = parseDate(iso);

@@ -43,6 +43,7 @@ const SECTION: Record<string, string> = {
   notifications: 'index',
   reports: 'index',
   visit: 'diary',
+  ask: 'index',
   'care-request': 'index',
   'service-request': 'index',
   'log-extra': 'index',

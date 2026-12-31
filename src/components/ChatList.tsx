@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { barnOwners, groupOf, groupUnread, groupsFor } from '@/data/groups';
 import type { DB, Message, User } from '@/data/types';
 import { horseNames, shortWhen, unreadCount } from '@/data/util';
-import { colors, fonts, tabular } from '@/theme';
+import { colors, fonts, radius, tabular } from '@/theme';
 
 import { Card, IconBadge, ListItem, PersonAvatar, Small } from './ui';
 
@@ -30,7 +30,7 @@ export function UnreadBadge({ n }: { n: number }) {
       accessibilityLabel={`${n} unread`}
       style={{
         backgroundColor: colors.saddle,
-        borderRadius: 10,
+        borderRadius: radius.sm,
         minWidth: 20,
         height: 20,
         paddingHorizontal: 6,
@@ -119,7 +119,7 @@ export function newestFirst(chats: Chat[]): Chat[] {
 export function ChatList({ chats, top }: { chats: Chat[]; top?: React.ReactNode }) {
   if (!chats.length && !top) return null;
   return (
-    <Card style={{ paddingVertical: 4 }}>
+    <Card list>
       {top}
       {chats.map((c, i) => (
         <ListItem

@@ -21,15 +21,15 @@ const native = Platform.OS !== 'web';
 /** The picture for each kind of notification, here and in the inbox. */
 export function notificationIcon(kind: AppNotification['kind']): IconName {
   const icons: Record<AppNotification['kind'], IconName> = {
-    vaccination: 'shield',
+    vaccination: 'syringe',
     payment: 'credit-card',
-    farrier: 'tool',
+    farrier: 'farrier',
     join: 'user-plus',
-    left: 'user-minus',
+    left: 'user-x',
     setup: 'clipboard',
     message: 'message-circle',
     closing: 'alert-triangle',
-    lessons: 'user-check',
+    lessons: 'lesson',
     request: 'check-square',
   };
   return icons[kind] ?? 'bell';

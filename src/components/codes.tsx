@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { inviteOwners, inviteStaff } from '@/data/invites';
 import { useStore } from '@/data/store';
 import { makeCode } from '@/data/yards';
-import { colors, fonts, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 import { MoreMenu } from './MoreMenu';
 import { Sheet } from './Sheet';
@@ -43,7 +43,7 @@ export function CodeCard({
           marginTop: space.md,
           paddingVertical: 14,
           paddingHorizontal: space.sm,
-          borderRadius: 12,
+          borderRadius: radius.sm,
           borderWidth: 1.5,
           borderStyle: 'dashed',
           borderColor: colors.taupe,

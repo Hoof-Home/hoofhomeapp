@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 
 import { on } from '@/data/features';
 import { requestStatusForOwner } from '@/data/requests';
@@ -22,9 +22,8 @@ import {
   today,
   withQty,
 } from '@/data/util';
-import { colors, fonts, lining, radius, shadow, space, tabular } from '@/theme';
+import { colors, fonts, lining, radius, space, tabular } from '@/theme';
 
-import { BrandMark, HeaderButtons } from './AppHeader';
 import { MenuButton, type MenuItem } from './MoreMenu';
 import { type Press, eased, pressedStyle } from './press';
 import { Sheet } from './Sheet';
@@ -53,33 +52,25 @@ import {
   dateInWords,
   styles,
 } from './ui';
-import { useWide } from './useWide';
+import { useRoomy, useWide } from './useWide';
 
-/* ---------- Brand header for the home tabs ---------- */
+/* ---------- Words ---------- */
 
-/** The top of the home screens: the brand with notifications and settings, then a greeting. */
-export function BrandHeader({ greeting, subtitle }: { greeting: string; subtitle: string }) {
-  const wide = useWide();
-  return (
-    <View style={{ marginBottom: space.lg }}>
-      {/* On a wide screen the brand and its buttons are in the menu down the side. */}
-      {!wide && (
-        <Row style={{ justifyContent: 'space-between', marginTop: -6, marginBottom: 10, minHeight: 44 }} gap={space.md}>
-          <BrandMark />
-          <HeaderButtons />
-        </Row>
-      )}
-      <Title>{greeting}</Title>
-      <Body muted>{subtitle}</Body>
-    </View>
-  );
-}
-
-export function greeting(name: string): string {
+/** "Good morning", "Good afternoon" or "Good evening", by the clock. */
+export function hello(): string {
   const h = new Date().getHours();
-  const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  return `${part}, ${name.split(' ')[0]}`;
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+const FIGURES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** A small number as it's said: "three", but "14". */
+export const inWords = (n: number) => FIGURES[n] ?? String(n);
+
+/** "Bramble", "Bramble and Pip", "Bramble, Pip and Duchess". */
+export const together = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+export const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 /* ---------- Horses ---------- */
 
@@ -90,31 +81,65 @@ export function nextVisit(db: DB, horseId: string) {
     .sort((a, b) => (a.date < b.date ? -1 : 1))[0];
 }
 
-/** One horse, with room for a few details. For lists of a handful. */
-export function HorseCard({ horse, db, showOwner }: { horse: Horse; db: DB; showOwner?: boolean }) {
-  const stable = db.stables.find((s) => s.id === horse.stableId);
-  const owner = db.users.find((u) => u.id === horse.ownerId);
-  const visit = nextVisit(db, horse.id);
+/** Horses as a row of portraits, for the handful someone owns: each looking out of its stable door, with its name beneath. */
+export function HorsePortraits({ horses, db }: { horses: Horse[]; db: DB }) {
+  const roomy = useRoomy();
+  // One has the page to itself. More sit side by side.
+  const height = horses.length === 1 ? 236 : roomy ? 214 : 176;
   return (
-    <Card onPress={() => router.push(`/horse/${horse.id}`)} style={{ marginBottom: space.md }}>
-      <Row gap={14}>
-        <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={60} />
-        <View style={{ flex: 1 }}>
-          <Heading>{horse.name}</Heading>
-          <Small>{[horse.colour, horse.breed, horse.heightHands && `${horse.heightHands}hh`].filter(Boolean).join(' · ')}</Small>
-          {showOwner && owner && <Small>{[owner.name, owner.phone].filter(Boolean).join(' · ')}</Small>}
-        </View>
-        <Icon name="chevron-right" color={colors.faint} />
-      </Row>
-      <Row style={{ marginTop: space.md, flexWrap: 'wrap' }} gap={6}>
-        {horse.underVetCare && <Pill tone="rose" icon="plus-circle" label="Under vet care" />}
-        <Pill tone="moss" label={`${horse.livery} livery`} />
-        {(stable || horseBarn(db, horse)) && <Pill label={stable ? `${stable.block} · ${stable.name}` : horseBarn(db, horse)!} />}
-        {visit && <Pill tone="saddle" icon="calendar" label={`${visit.kind} · ${relativeDay(visit.date)}`} />}
-      </Row>
-    </Card>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: horses.length === 1 && !roomy ? 'center' : 'flex-start',
+        marginHorizontal: -6,
+        rowGap: space.xl,
+      }}
+    >
+      {horses.map((h) => (
+        <HorsePortrait
+          key={h.id}
+          horse={h}
+          db={db}
+          height={height}
+          style={{ width: horses.length === 1 ? 300 : roomy ? 220 : '50%' }}
+        />
+      ))}
+    </View>
   );
 }
+
+function HorsePortrait({ horse, db, height, style }: { horse: Horse; db: DB; height: number; style: ViewStyle }) {
+  const stable = db.stables.find((s) => s.id === horse.stableId);
+  const visit = nextVisit(db, horse.id);
+  const where = stable?.name ?? horseBarn(db, horse);
+  const next = visit && `${visit.kind} ${near(visit.date)}`;
+  return (
+    <Pressable
+      onPress={() => router.push(`/horse/${horse.id}`)}
+      accessibilityRole="link"
+      accessibilityLabel={[horse.name, horse.underVetCare && 'under vet care', where, `${horse.livery} livery`, next]
+        .filter(Boolean)
+        .join(', ')}
+      style={({ pressed }: Press) => [{ alignItems: 'center', paddingHorizontal: 6 }, eased, style, pressed && pressedStyle]}
+    >
+      <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={height} framed />
+      <Text style={[styles.heading, { fontSize: 24, lineHeight: 31, marginTop: 12, textAlign: 'center' }]}>{horse.name}</Text>
+      <Small style={{ textAlign: 'center' }}>{[where, `${horse.livery} livery`].filter(Boolean).join(' · ')}</Small>
+      {horse.underVetCare ? (
+        <Pill tone="rose" icon="vet" label="Under vet care" centred />
+      ) : (
+        !!next && <Pill tone="saddle" label={next} centred />
+      )}
+    </Pressable>
+  );
+}
+
+/** A day in the middle of a sentence: "today", "tomorrow", "on Fri 8 Jan". */
+export const near = (date: string) => {
+  const day = relativeDay(date);
+  return day === formatDate(date) ? `on ${day}` : day.toLowerCase();
+};
 
 /** One horse on one line, for the long lists a full yard has. */
 export function HorseRow({
@@ -138,7 +163,7 @@ export function HorseRow({
       onPress={() => router.push(`/horse/${horse.id}`)}
       title={horse.name}
       subtitle={[stable?.name ?? horseBarn(db, horse), owner?.name, `${horse.livery} livery`].filter(Boolean).join(' · ')}
-      left={<HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={44} />}
+      left={<HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={52} />}
       note={
         vetCare
           ? horse.vetCareNote
@@ -150,7 +175,7 @@ export function HorseRow({
         horse.underVetCare && !vetCare ? (
           <Row gap={6}>
             <Pill tone="rose" label="Vet care" />
-            <Icon name="chevron-right" color={colors.faint} />
+            <Icon name="chevron-right" size={15} color={colors.faint} />
           </Row>
         ) : undefined
       }
@@ -181,13 +206,13 @@ export function HorseChip({
       style={({ pressed, hovered }: Press) => [
         styles.chip,
         eased,
-        { minHeight: 44, paddingLeft: 6, paddingRight: 16, gap: 9 },
-        hovered && !on && { borderColor: colors.taupe },
-        on && { backgroundColor: colors.moss, borderColor: colors.forest },
+        { minHeight: 52, paddingLeft: 8, paddingRight: 16, paddingVertical: 5, gap: 10 },
+        hovered && !on && { borderColor: colors.brass },
+        on && { backgroundColor: colors.moss, borderColor: colors.forest, boxShadow: `inset 0 0 0 1px ${colors.forest}` },
         pressed && { opacity: 0.8 },
       ]}
     >
-      <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={32} />
+      <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={40} />
       <Text style={{ fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 14.5, color: colors.ink }}>{label}</Text>
     </Pressable>
   );
@@ -230,7 +255,7 @@ export function Noticeboard({ db, limit }: { db: DB; limit?: number }) {
         <Card key={u.id} tone={u.pinned ? 'saddle' : 'paper'} style={{ marginBottom: space.sm }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Strong style={{ flex: 1 }}>{u.title}</Strong>
-            {u.pinned && <Icon name="bookmark" size={15} color={colors.saddle} />}
+            {u.pinned && <Icon name="pin" size={15} color={colors.saddle} />}
           </Row>
           <Small style={{ marginBottom: 6 }}>{relativeDay(u.date)}</Small>
           <Body>{u.body}</Body>
@@ -276,7 +301,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
           : e.kind === 'Clinic'
             ? 'book-open'
             : e.kind === 'Social'
-              ? 'coffee'
+              ? 'champagne'
               : e.kind === 'Yard'
                 ? 'flag'
                 : 'calendar',
@@ -303,7 +328,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `yv-${yv.id}`,
       date: yv.date,
       sortKey: yv.time ?? '00:00',
-      icon: yv.kind === 'Vet' ? 'plus-circle' : yv.kind === 'Farrier' ? 'tool' : 'activity',
+      icon: yv.kind === 'Vet' ? 'vet' : yv.kind === 'Farrier' ? 'farrier' : 'activity',
       title: `${yv.kind} at the yard`,
       time: yv.time || undefined,
       subtitle: [yv.practitioner !== yv.kind ? yv.practitioner : undefined, who].filter(Boolean).join(' · '),
@@ -318,7 +343,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `v-${v.id}`,
       date: v.date,
       sortKey: v.time ?? '00:00',
-      icon: v.kind === 'Vet' ? 'plus-circle' : v.kind === 'Farrier' ? 'tool' : 'activity',
+      icon: v.kind === 'Vet' ? 'vet' : v.kind === 'Farrier' ? 'farrier' : 'activity',
       title: `${v.kind} · ${horseName(v.horseId) ?? ''}`,
       time: v.time || undefined,
       subtitle: [v.practitioner, v.done ? 'Done' : undefined, v.paymentProof ? 'Paid ✓' : undefined].filter(Boolean).join(' · '),
@@ -368,7 +393,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `l-${l.id}`,
       date: l.date,
       sortKey: l.time,
-      icon: 'user-check',
+      icon: 'lesson',
       title: l.booking?.style ? `${l.booking.style} lesson` : 'Lesson',
       time: lessonLabel(l.time, l.minutes),
       subtitle: [opts.ownerId ? db.yard.instructor : who, horseName(l.booking.horseId)].filter(Boolean).join(' · '),
@@ -391,7 +416,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
           ? 'check-circle'
           : r.status === 'Not done' || r.status === 'Cancelled'
             ? 'x-circle'
-            : 'message-square',
+            : 'message-circle',
       title: `${horseName(r.horseId) ?? 'Horse'} · ${careLabel(r)}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
@@ -415,8 +440,7 @@ export function agendaFor(db: DB, opts: { horseIds?: string[]; ownerId?: string;
       id: `sr-${r.id}`,
       date: r.date,
       sortKey: '~' + r.id,
-      icon:
-        r.status === 'Done' ? 'check-circle' : r.status === 'Cancelled' || r.status === 'Not done' ? 'x-circle' : 'shopping-bag',
+      icon: r.status === 'Done' ? 'check-circle' : r.status === 'Cancelled' || r.status === 'Not done' ? 'x-circle' : 'extras',
       title: `${horseName(r.horseId) ?? 'Horse'} · ${withQty(service?.name ?? 'Extra service', r.quantity)}`,
       subtitle: [
         opts.ownerId ? undefined : horseWhere(db, r.horseId),
@@ -456,15 +480,17 @@ export function requestStatus(status: string, forOwner: boolean): NonNullable<Ag
   };
 }
 
+/** What's on, in order, like a programme: the time, then what it is. Requests have where they've got to instead. */
 export function AgendaList({ items, empty = 'Nothing planned.' }: { items: AgendaItem[]; empty?: string }) {
   if (!items.length)
     return (
-      <Card>
-        <Empty icon="sun" text={empty} />
+      <Card list>
+        <Small style={{ paddingVertical: 20 }}>{empty}</Small>
       </Card>
     );
+  const colour = { moss: colors.forest, saddle: colors.saddle, rose: colors.rose, oat: colors.muted, forest: colors.forest };
   return (
-    <Card style={{ paddingVertical: 4 }}>
+    <Card list>
       {items.map((it, i) => (
         <ListItem
           key={it.id}
@@ -472,13 +498,30 @@ export function AgendaList({ items, empty = 'Nothing planned.' }: { items: Agend
           title={it.title}
           subtitle={it.subtitle}
           onPress={it.onPress}
-          left={<IconBadge name={it.icon} tone={it.tone} size={38} />}
+          left={
+            it.group ? (
+              <IconBadge name={it.icon} tone={it.tone} size={40} />
+            ) : (
+              <View style={{ width: 50 }}>
+                {it.time ? (
+                  <Text style={[{ fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.ink }, tabular]}>
+                    {it.time.split('–')[0]}
+                  </Text>
+                ) : (
+                  <Small style={{ fontSize: 12.5, lineHeight: 16 }}>Any time</Small>
+                )}
+                {!!it.time?.includes('–') && (
+                  <Small style={[{ fontSize: 12.5, lineHeight: 16 }, tabular]}>to {it.time.split('–')[1]}</Small>
+                )}
+              </View>
+            )
+          }
           right={
             it.status ? (
               <Pill tone={it.status.tone} label={it.status.label} />
-            ) : it.time ? (
-              <Text style={[{ fontFamily: fonts.sansBold, fontSize: 13, color: colors.forest }, tabular]}>{it.time}</Text>
-            ) : undefined
+            ) : (
+              <Icon name={it.icon} size={21} color={colour[it.tone]} />
+            )
           }
         />
       ))}
@@ -490,19 +533,21 @@ export function AgendaList({ items, empty = 'Nothing planned.' }: { items: Agend
 export function UpcomingList({
   items,
   days = 7,
+  from = today(),
   empty = 'A quiet week ahead.',
 }: {
   items: AgendaItem[];
   days?: number;
+  /** The first day to show. */
+  from?: string;
   empty?: string;
 }) {
-  const t = today();
-  const end = addDays(t, days);
-  const upcoming = items.filter((i) => !i.group && i.date >= t && i.date <= end);
+  const end = addDays(from, days);
+  const upcoming = items.filter((i) => !i.group && i.date >= from && i.date <= end);
   if (!upcoming.length)
     return (
-      <Card>
-        <Empty icon="sun" text={empty} />
+      <Card list>
+        <Small style={{ paddingVertical: 20 }}>{empty}</Small>
       </Card>
     );
   const groups = upcoming.reduce<Record<string, AgendaItem[]>>((acc, it) => {
@@ -514,7 +559,7 @@ export function UpcomingList({
       {Object.keys(groups)
         .sort()
         .map((d) => (
-          <View key={d} style={{ marginBottom: 14 }}>
+          <View key={d} style={{ marginBottom: space.xl }}>
             <DayTitle date={d} />
             <AgendaList items={groups[d]} />
           </View>
@@ -800,14 +845,13 @@ export function DayStrip({
                   width: 58,
                   paddingVertical: 9,
                   alignItems: 'center',
-                  borderRadius: radius.md,
+                  borderRadius: radius.sm,
                   backgroundColor: sel ? colors.forest : colors.paper,
                   borderWidth: 1,
-                  borderColor: sel ? colors.forest : '#EADFCF',
-                  boxShadow: shadow.card,
+                  borderColor: sel ? colors.forest : colors.line,
                 },
                 eased,
-                hovered && !sel && { borderColor: colors.taupe },
+                hovered && !sel && { borderColor: colors.brass },
                 pressed && pressedStyle,
               ]}
             >
@@ -853,18 +897,18 @@ export function BalanceCard({
 }) {
   const owed = amount > 0.005;
   return (
-    <Card tone="forest" onPress={onPress} style={{ paddingVertical: 20, paddingHorizontal: 20 }}>
+    <Card tone="forest" onPress={onPress} style={{ paddingVertical: 24, paddingHorizontal: 24 }}>
       <Row gap={space.md}>
         <View style={{ flex: 1 }}>
-          <Small style={{ color: colors.cream, opacity: 0.85 }}>{label}</Small>
-          <Figure size={38} color={colors.cream}>
+          <Small style={{ color: colors.brassPale }}>{label}</Small>
+          <Figure size={40} color={colors.cream}>
             {money(amount)}
           </Figure>
           <Small style={{ color: colors.cream, opacity: 0.85, marginTop: 2 }}>
             {note ?? (owed ? 'Outstanding balance' : amount < -0.005 ? 'In credit' : 'All settled, thank you')}
           </Small>
         </View>
-        {onPress && <Icon name="chevron-right" size={22} color={colors.cream} />}
+        {onPress && <Icon name="chevron-right" size={18} color={colors.brassPale} />}
       </Row>
       {children}
     </Card>
@@ -941,63 +985,35 @@ export function Stat({
   );
 }
 
-/* ---------- Noticeboard ticker ---------- */
+/* ---------- The latest notice ---------- */
 
-/** A slim strip at the top of Today that cycles through the latest notices. Tap to open the noticeboard. */
-export function NoticeTicker({ db }: { db: DB }) {
-  const items = [...db.updates]
-    .sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.date < b.date ? 1 : -1))
-    .slice(0, 5);
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (items.length < 2) return;
-    const id = setInterval(() => setI((n) => (n + 1) % items.length), 4500);
-    return () => clearInterval(id);
-  }, [items.length]);
+/** One line near the top of the home pages: the pinned notice, or the newest, and how many more there are to read. */
+export function LatestNotice({ db }: { db: DB }) {
+  const items = [...db.updates].sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.date < b.date ? 1 : -1));
   if (!items.length) return null;
-  const u = items[i % items.length];
+  const [u, ...more] = items;
   return (
     <Pressable
       onPress={() => router.push('/noticeboard')}
       accessibilityRole="link"
-      accessibilityLabel={`Noticeboard: ${u.title}. Open the noticeboard`}
+      accessibilityLabel={`Noticeboard: ${u.title}. ${more.length ? `${more.length} more. ` : ''}Open the noticeboard`}
       style={({ pressed, hovered }: Press) => [
-        {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space.sm,
-          minHeight: 40,
-          paddingHorizontal: 14,
-          marginBottom: space.lg,
-          borderRadius: radius.pill,
-          backgroundColor: colors.saddleSoft,
-        },
+        { flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 28 },
         eased,
-        hovered && { opacity: 0.88 },
-        pressed && pressedStyle,
+        (pressed || hovered) && { opacity: 0.7 },
       ]}
     >
-      <Icon name={u.pinned ? 'bookmark' : 'clipboard'} size={15} color={colors.saddle} />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.sansMedium, fontSize: 13.5, color: colors.ink }}>
-        {u.title}
-      </Text>
-      {items.length > 1 && (
-        <Row gap={4}>
-          {items.map((x, j) => (
-            <View
-              key={x.id}
-              style={{
-                width: 5,
-                height: 5,
-                borderRadius: 3,
-                backgroundColor: colors.saddle,
-                opacity: j === i % items.length ? 1 : 0.28,
-              }}
-            />
-          ))}
-        </Row>
-      )}
-      <Icon name="chevron-right" size={16} color={colors.saddle} />
+      <Icon name="megaphone" size={22} color={colors.saddle} />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={2} style={styles.listTitle}>
+          {u.title}
+        </Text>
+        <Small>
+          Noticeboard · {relativeDay(u.date)}
+          {more.length ? ` · ${more.length} more` : ''}
+        </Small>
+      </View>
+      <Icon name="chevron-right" size={15} color={colors.faint} />
     </Pressable>
   );
 }

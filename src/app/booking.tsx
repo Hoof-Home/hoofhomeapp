@@ -64,7 +64,7 @@ function Booking() {
         kind: 'blocked',
         title: what,
         note: rest.join(' · ') || undefined,
-        icon: what === 'Hired out' ? 'key' : what === 'Maintenance' ? 'tool' : 'lock',
+        icon: what === 'Hired out' ? 'key' : what === 'Maintenance' ? 'wrench' : 'lock',
         bookings: [b],
       };
     }
@@ -100,7 +100,7 @@ function Booking() {
             return `${l.time} ${who ?? 'not booked yet'}`;
           })
           .join(', '),
-        icon: 'user-check',
+        icon: 'lesson',
         onPress: () => router.push({ pathname: '/lessons', params: { date } }),
       };
     if (date < today() || (date === today() && h < nowHour)) return { from: h, to: h + 1, kind: 'past', title: 'Gone' };
