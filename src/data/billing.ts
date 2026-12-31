@@ -44,10 +44,19 @@ export function lastMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+/** The monthly price agreed with a horse's owner in place of the usual one for its livery type, if there is one. */
+export function ownPrice(db: DB, h: Horse): number | undefined {
+  const own = db.users.find((u) => u.id === h.ownerId)?.ownPrices?.[h.id];
+  return own?.livery === h.livery ? own.price : undefined;
+}
+
+/** What a horse's livery costs for a full month: its owner's own price, or the usual one for its livery type. */
+export const liveryPrice = (db: DB, h: Horse): number => ownPrice(db, h) ?? db.yard.liveryPrices[h.livery];
+
 /** What some horses' livery comes to in a full month. The yard's own horses aren't charged. */
 export function monthlyLivery(db: DB, horses: Horse[]): number {
   const paying = new Set(db.users.filter((u) => u.role === 'owner').map((u) => u.id));
-  return horses.filter((h) => paying.has(h.ownerId)).reduce((n, h) => n + (db.yard.liveryPrices[h.livery] ?? 0), 0);
+  return horses.filter((h) => paying.has(h.ownerId)).reduce((n, h) => n + (liveryPrice(db, h) ?? 0), 0);
 }
 
 /** A share of a monthly fee for some of the month's days, to the penny. */
@@ -66,7 +75,7 @@ export function dailyRate(monthly: number, month: string): number {
  * yard owner can set a daily charge; otherwise the days are worked out from the monthly fee.
  */
 export function liveryLine(db: DB, h: Horse, month: string, days?: number, daily?: number): InvoiceLine {
-  const monthly = db.yard.liveryPrices[h.livery];
+  const monthly = liveryPrice(db, h);
   const all = daysInMonth(month);
   const part = days !== undefined && days < all;
   const from = { livery: { horseId: h.id, month } };

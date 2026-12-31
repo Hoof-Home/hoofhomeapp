@@ -91,6 +91,11 @@ export const YARD_FAQS: Faq[] = [
     for: ['yard'],
   },
   {
+    q: 'Can I charge one horse owner a different price for livery?',
+    a: 'Yes. Open their page, or go to Yard settings → Livery Types → “Who pays what”, and tap their horse. Pick a livery type, or switch on “A different price” and type what you’ve agreed. Their invoices use it from then on, and other owners don’t see it.',
+    for: ['yard'],
+  },
+  {
     q: 'I made a mistake on an invoice. Can I fix it?',
     a: 'Yes. Open the invoice, tap the “…” button at the top, then “Edit invoice”. If it was already sent, the owner is told it changed and sees the new total. A payment recorded by mistake can be taken off there too, from the “…” beside the payment.',
     for: ['yard'],

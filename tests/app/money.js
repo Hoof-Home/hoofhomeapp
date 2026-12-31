@@ -326,3 +326,78 @@ test('an owner can’t open somebody else’s invoice', { tag: '@olivia' }, asyn
   await go('/invoice/i3');
   await see('This invoice isn’t here');
 });
+
+/* ---------- Who pays what ---------- */
+
+const livery = (invoice) => invoice.lines.filter((l) => l.from?.livery).map((l) => [l.description.split(' (')[0], l.unitPrice]);
+
+test('an owner’s own livery price is used by “Invoice everyone”, month after month', async ({ api, go, tap, fill, see, db }) => {
+  await go('/client/u_james');
+  await tap(/^Monty.*£520/, { role: 'link' });
+  await tap('A different price for James', { role: 'switch' });
+  await fill('Price a month', '475.50');
+  await tap('Save');
+  await see('Monty: Full livery, £475.50 a month');
+  await see('Their own price, usually £520.00');
+  const { livery: kind, price } = (await db()).users.find((u) => u.id === 'u_james').ownPrices.h_monty;
+  same([kind, price], ['Full', 475.5], 'kept');
+  await go('/invoice/run');
+  await chooseMonth(api, month(1));
+  await tap(/Send 3/);
+  await tap('Send', { exact: true });
+  await see('3 invoices sent');
+  const invoices = added(await db());
+  same(livery(invoices.find((i) => i.ownerId === 'u_james')), [['Full livery — Monty', 475.5]], 'James pays his own price');
+  ok(
+    livery(invoices.find((i) => i.ownerId === 'u_olivia')).some(([, price]) => price === 520),
+    'Olivia still pays the usual one',
+  );
+});
+
+test('automatic invoices use an owner’s own price, only for the livery it was agreed for', async ({ prep, go, db, date }) => {
+  await prep((yard) => {
+    yard.users.find((u) => u.id === 'u_james').ownPrices = { h_monty: { livery: 'Full', price: 475 } };
+    // Agreed while she was on full livery, and she's on DIY now.
+    yard.users.find((u) => u.id === 'u_sophie').ownPrices = { h_duchess: { livery: 'Full', price: 400 } };
+    yard.yard.autoInvoice = { on: true, day: 1, dueDays: 14, send: true, extras: false };
+  });
+  const d = new Date();
+  const next = new Date(d.getFullYear(), d.getMonth() + 1, 2, 12);
+  await date(next.toISOString().slice(0, 10));
+  await go('/yard');
+  const invoices = added(await db());
+  const pays = (who) => livery(invoices.find((i) => i.ownerId === who));
+  same(pays('u_james'), [['Full livery — Monty', 475]], 'his own price');
+  same(pays('u_sophie'), [['DIY livery — Duchess', 180]], 'the usual price');
+});
+
+test('put an owner on another livery price, and back from their own', async ({ prep, go, tap, see, gone, db }) => {
+  await prep((yard) => {
+    yard.users.find((u) => u.id === 'u_james').ownPrices = { h_monty: { livery: 'Full', price: 475 } };
+  });
+  await go('/pricing');
+  await see('Who pays what');
+  await see('1 at a different price');
+  await tap(/^James Carter/, { role: 'link' });
+  await tap(/^Part · £340/, { role: 'radio' });
+  await tap('A different price for James', { role: 'switch' });
+  await tap('Save');
+  await see('Monty: Part livery, £340.00 a month');
+  await gone('Their own price');
+  const yard = await db();
+  same(yard.horses.find((h) => h.id === 'h_monty').livery, 'Part', 'livery type');
+  ok(!yard.users.find((u) => u.id === 'u_james').ownPrices, 'no price of his own');
+});
+
+test('owners aren’t sent the price agreed with them', { tag: '@server' }, async ({ prep, go, db, as, page }) => {
+  await prep((yard) => {
+    yard.users.find((u) => u.id === 'u_james').ownPrices = { h_monty: { livery: 'Full', price: 475.25 } };
+  });
+  await go('/yard');
+  const bodies = [];
+  page.on('response', async (r) => bodies.push(await r.text().catch(() => '')));
+  await as('u_james', '/owner');
+  await go('/profile');
+  await db();
+  ok(bodies.some((b) => b.includes('Monty')) && !bodies.some((b) => b.includes('475.25')), 'it isn’t sent to him');
+});

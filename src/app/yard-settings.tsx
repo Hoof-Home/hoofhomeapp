@@ -40,6 +40,7 @@ import {
   confirm,
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
+import { WhoPays } from '@/components/WhoPays';
 import { RemoveYard } from '@/components/YardData';
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
@@ -55,7 +56,7 @@ const TABS: { key: string; icon: IconName; about: string }[] = [
   { key: 'Barns', icon: 'grid', about: 'Barns and stables' },
   { key: 'Turnout', icon: 'sun', about: 'Fields' },
   { key: 'Payments', icon: 'credit-card', about: 'How owners pay you' },
-  { key: 'Livery Types', icon: 'tag', about: 'Monthly livery prices' },
+  { key: 'Livery Types', icon: 'tag', about: 'Monthly prices, and who pays what' },
   { key: 'Services', icon: 'shopping-bag', about: 'Extras you charge for' },
   { key: 'Lessons', icon: 'award', about: 'Instructor, arena and prices' },
   { key: 'Notifications', icon: 'bell', about: 'Quiet hours' },
@@ -87,7 +88,12 @@ function YardSettings() {
           <CardPayments back={params.cards} />
         </>
       )}
-      {tab === 'Livery Types' && <LiveryPrices />}
+      {tab === 'Livery Types' && (
+        <>
+          <LiveryPrices />
+          {on(db, 'billing') && <WhoPays />}
+        </>
+      )}
       {tab === 'Services' && <ServicePrices />}
       {tab === 'Lessons' && <Lessons />}
       {tab === 'Notifications' && <QuietHours />}
