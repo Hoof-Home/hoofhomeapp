@@ -44,22 +44,6 @@ function planWaiting(db: DB): 'due' | 'late' | 'ended' | undefined {
   return now === 'due' || now === 'late' || now === 'ended' ? now : undefined;
 }
 
-/** What the count is made of: "3 new requests · 2 to do · 1 booster overdue". */
-export function attentionSummary(db: DB, role: Role): string {
-  const { asks, overdue, services, payments, plan } = attentionFor(db, role);
-  const fresh = asks.filter((r) => r.status === 'Sent').length + services.filter((r) => r.status === 'Requested').length;
-  const accepted = asks.length + services.length - fresh;
-  return [
-    fresh && `${fresh} new request${fresh === 1 ? '' : 's'}`,
-    accepted && `${accepted} to do`,
-    overdue.length && `${overdue.length} booster${overdue.length === 1 ? '' : 's'} overdue`,
-    payments.length && `${payments.length} payment${payments.length === 1 ? '' : 's'} to check`,
-    plan && 'your subscription',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
 /** How many cards the list comes to: one for each horse with something waiting, and one for each payment to check. */
 export function waitingCards(db: DB, role: Role): number {
   const { asks, services, overdue, payments } = attentionFor(db, role);
@@ -75,7 +59,7 @@ export function AttentionList({ by = 'horse', first }: { by?: 'horse' | 'day'; f
   if (!count) return <Empty icon="check-circle" title="All clear" text="Nothing needs attention right now." />;
 
   // 'horse': horse by horse, each horse's things in date order, horses in the order of their soonest item.
-  // 'day' (the To do view): day by day (overdue first, then today, tomorrow, and on), and within each day horse by horse.
+  // 'day': day by day (overdue first, then today, tomorrow, and on), and within each day horse by horse.
   type Entry = { key: string; horseId: string; date: string; node: (day: boolean) => React.ReactNode };
   const entries: Entry[] = [
     ...requestsById(

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { only } from '@/components/guards';
 import { MoreMenu } from '@/components/MoreMenu';
+import { noticesInOrder } from '@/components/shared';
 import { toast } from '@/components/Toast';
 import { Body, Button, Card, Empty, Pill, Row, Screen, Small, Strong } from '@/components/ui';
 import { useMe, useStore } from '@/data/store';
@@ -15,7 +16,7 @@ function NoticeboardPage() {
   const { db, mutate } = useStore();
   const me = useMe();
   const canPost = me.role === 'yard' || me.role === 'staff';
-  const items = [...db.updates].sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.date < b.date ? 1 : -1));
+  const items = noticesInOrder(db);
   const day = (iso: string) => (relativeDay(iso) === formatDate(iso) ? formatDate(iso, { year: true }) : relativeDay(iso));
   const lower = (s: string) => s.replace(/^(Today|Yesterday|Tomorrow)$/, (w) => w.toLowerCase());
 

@@ -76,7 +76,7 @@ export type Vaccination = {
   date: string;
   nextDue?: string;
   vet?: string;
-  /** The yard marked an overdue booster as not done: kept off Needs attention until this date. */
+  /** The yard marked an overdue booster as not done: kept off “Waiting for you” until this date. */
   snoozedUntil?: string;
 };
 

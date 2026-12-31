@@ -122,7 +122,7 @@ test.each([
 test('if the whole app falls over, Try again brings it back', async () => {
   const post = async (title) => {
     const date = new Date().toLocaleDateString('en-CA');
-    await prep((d) => d.updates.unshift({ id: `up_${title}`, title, body: 'x', date, pinned: true }));
+    await prep((d) => void d.updates.push({ id: `up_${title}`, title, body: 'x', date, pinned: true }));
   };
   await signIn('u_olivia');
   await go('/owner');

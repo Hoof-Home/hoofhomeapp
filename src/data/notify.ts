@@ -78,7 +78,7 @@ export function daysUntil(iso: string, from = today()): number {
 
 export type VaccineState = { horse: Horse; v: Vaccination; days: number };
 
-/** Boosters that are overdue, most overdue first. Used for the yard's "Needs attention" list. */
+/** Boosters that are overdue, most overdue first. Used for what’s “Waiting for you”. */
 export function overdueVaccinations(db: DB, on = today()): VaccineState[] {
   return db.horses
     .flatMap((horse) =>

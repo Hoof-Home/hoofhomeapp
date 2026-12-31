@@ -21,7 +21,7 @@ export function QuietHours() {
 
   return (
     <Section title="Quiet hours">
-      <Card>
+      <Card style={!q && { paddingBottom: 4 }}>
         <Toggle
           label="Silence push notifications"
           hint="Between the times you choose, nothing pops up on your phone. Everything still goes in your inbox."

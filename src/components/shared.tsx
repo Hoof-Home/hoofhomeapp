@@ -28,7 +28,6 @@ import { MenuButton, type MenuItem } from './MoreMenu';
 import { type Press, eased, pressedStyle } from './press';
 import { Sheet } from './Sheet';
 import {
-  Body,
   Card,
   DayCell,
   Empty,
@@ -246,25 +245,9 @@ export function HorsePicker({
 
 /* ---------- Noticeboard ---------- */
 
-export function Noticeboard({ db, limit }: { db: DB; limit?: number }) {
-  const items = [...db.updates].sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.date < b.date ? 1 : -1));
-  const shown = limit ? items.slice(0, limit) : items;
-  if (!shown.length) return <Empty icon="clipboard" text="No yard updates yet." />;
-  return (
-    <>
-      {shown.map((u) => (
-        <Card key={u.id} tone={u.pinned ? 'saddle' : 'paper'} style={{ marginBottom: space.sm }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Strong style={{ flex: 1 }}>{u.title}</Strong>
-            {u.pinned && <Icon name="pin" size={15} color={colors.saddle} />}
-          </Row>
-          <Small style={{ marginBottom: 6 }}>{relativeDay(u.date)}</Small>
-          <Body>{u.body}</Body>
-        </Card>
-      ))}
-    </>
-  );
-}
+/** The yard's notices: pinned ones first, then the newest. Of two put up on the same day, the later one comes first. */
+export const noticesInOrder = (db: DB) =>
+  [...db.updates].reverse().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.date.localeCompare(a.date));
 
 /* ---------- Agenda: everything happening on a day ---------- */
 
@@ -963,9 +946,8 @@ export function LedgerList({ db, ownerId, first }: { db: DB; ownerId: string; fi
 
 /** One line near the top of the home pages: the pinned notice, or the newest, and how many more there are to read. */
 export function LatestNotice({ db }: { db: DB }) {
-  const items = [...db.updates].sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.date < b.date ? 1 : -1));
-  if (!items.length) return null;
-  const [u, ...more] = items;
+  const [u, ...more] = noticesInOrder(db);
+  if (!u) return null;
   return (
     <Pressable
       onPress={() => router.push('/noticeboard')}

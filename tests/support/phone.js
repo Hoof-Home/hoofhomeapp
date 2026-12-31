@@ -89,9 +89,12 @@ export const go = async (url) => {
   drawn = true;
   await wait(onServer ? 900 : 400);
 };
-/** All the words on the page. */
+/** All the words on the page. Words in one line run on from each other, however many ways they're drawn. */
 export const text = () => {
-  const words = (n) => (typeof n === 'string' ? n : Array.isArray(n) ? n.map(words).join(' ') : n ? words(n.children) : '');
+  const words = (n, gap = ' ') => {
+    if (Array.isArray(n)) return n.map((part) => words(part, gap)).join(gap);
+    return typeof n === 'string' ? n : n ? words(n.children, n.type === 'Text' ? '' : gap) : '';
+  };
   return words(screen.toJSON()).replace(/\s+/g, ' ');
 };
 
