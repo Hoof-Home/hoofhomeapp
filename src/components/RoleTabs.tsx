@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { Platform } from 'react-native';
 
 import { useStore } from '@/data/store';
 import type { Role } from '@/data/types';
@@ -18,6 +19,8 @@ export function RoleTabs({ roles, tabs }: { roles: Role[]; tabs: TabDef[] }) {
   return (
     <Tabs
       tabBar={() => null}
+      // In a browser, Back goes to the page they were last on, as on any website. On a phone it goes to the first tab.
+      backBehavior={Platform.OS === 'web' ? 'fullHistory' : undefined}
       screenOptions={{
         header: (props) => <AppHeader tab {...(props as React.ComponentProps<typeof AppHeader>)} />,
         sceneStyle: { backgroundColor: colors.linen },

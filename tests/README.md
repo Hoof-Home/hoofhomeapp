@@ -49,6 +49,7 @@ To run only some of them:
 |                     |                                                                                         |
 | ------------------- | --------------------------------------------------------------------------------------- |
 | `every-page.js`     | every page, as a yard owner, staff, a horse owner and nobody, on a phone and a computer |
+| `getting-around.js` | the menu, and going back                                                                |
 | `front-door.js`     | looking round, signing up, logging in, joining a yard, and having more than one         |
 | `money.js`          | invoices, payments, automatic invoices, and what's owed                                 |
 | `horses.js`         | a horse's page, records, photos, vet care, and moving stable                            |
