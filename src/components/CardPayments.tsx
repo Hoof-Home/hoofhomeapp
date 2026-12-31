@@ -40,12 +40,12 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
   const [busy, setBusy] = useState(back === 'again');
   const [problem, setProblem] = useState<string>();
 
-  const check = useCallback(async () => {
-    const { problem: no, ...now } = await checkCards(yard);
+  const checked = useCallback(({ problem: no, ...now }: Cards & { problem?: string }) => {
     if (no) setProblem(no);
     else setCards(now);
     setChecking(false);
-  }, [yard]);
+  }, []);
+  const check = useCallback(() => void checkCards(yard).then(checked), [yard, checked]);
 
   const answered = useCallback((r: { problem?: string }) => {
     // Stripe's page is on its way. If it opens on top of this one, this has to be ready for when it's closed.
@@ -63,7 +63,7 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
   useEffect(() => {
     if (back) router.setParams({ cards: undefined });
     if (back === 'again') void setUpCards(yard).then(answered);
-    else if (first.started) void check();
+    else if (first.started) check();
     // Only when it's opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -71,7 +71,7 @@ function Standing({ first, back }: { first: Cards; back?: string }) {
   // On a phone Stripe's page opens on top of the app, so closing it brings this back.
   useEffect(() => {
     const app = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && (cards.started || busy)) void check();
+      if (s === 'active' && (cards.started || busy)) check();
     });
     return () => app.remove();
   }, [check, cards.started, busy]);
