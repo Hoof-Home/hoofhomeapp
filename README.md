@@ -190,6 +190,8 @@ select w.created_at, w.role, r.status_code, r.content
 
 Loops has a ready-made connection to Supabase too. Leave that off: it would tell Loops about people before they've confirmed their address, and without saying who they are or which yard they've joined.
 
+**9. Card payments, to try.** Horse owners can pay a yard's invoices by card, into the yard's own Stripe account, with 1% going to Hoof & Home (nothing from yards that are free for good). So far it's only for trying with pretend cards, at yards that belong to an admin. [docs/card-payments.md](docs/card-payments.md) says how to set it up, and what's needed before real money.
+
 **Checks.** `supabase/tests/permissions_test.sql` signs in as a yard owner, staff, two horse owners and a stranger and checks each can only see and change what they should; `supabase/tests/admin_test.sql` checks only admins can use the admin page; `supabase/tests/plans_test.sql` goes through a yard's payments, from the first to the last; `supabase/tests/welcome_emails_test.sql` checks what Loops is told, and that it's only told it once. `npm test -- rules` runs them all on a database of their own (see [tests/README.md](tests/README.md)). To run the first two on a Supabase test project instead (they undo everything when they finish; the others need the tests' stand-ins for Stripe and Loops):
 
 ```bash
@@ -204,7 +206,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_test.sql
 
 **Not on the server yet:**
 - Push notifications are still sent by the app on each person's phone, and the daily reminders run when the yard owner (or, for their own horses, the horse owner) opens the app.
-- Paying an invoice by card inside the app: a yard can add its own payment link instead (see *Next steps*).
+- Paying an invoice by card inside the app is only being tried out (step 9). A yard can add its own payment link instead.
 - Everyone in a yard can open its uploaded photos if they have the link (each link lasts a few hours).
 
 **On a weak signal.** The app shows a change straight away and queues it for the server. With no signal the queue waits on the device (for up to 21 days) and is tried again until it goes; first the yard is loaded again and the waiting changes are made again on top, so two people's changes don't undo each other. `src/data/keeper.ts` does this and explains it; it knows nothing about Supabase or React, so it can be tested by itself.
@@ -248,6 +250,7 @@ src/
     sync.ts             turns a yard into the server's rows and back, and works out what changed
     rules.ts notify.ts  what happens by itself (reminders, automatic invoices), and telling people
     billing.ts accounts.ts printInvoice.ts   invoices, files for the accountant, and the printed invoice
+    cards.ts            horse owners paying invoices by card
     plan.ts             what a yard pays Hoof & Home, and how it stands
     lessons.ts events.ts messages.ts requests.ts   changes made from more than one screen
     pictureLinks.ts     links to photos on the server, kept so they aren't downloaded again
@@ -258,6 +261,7 @@ src/
 public/                 the web page the app loads in, its icons, link preview and sw.js
 assets/                 logo, app icon, splash, arch pattern, fonts and icons
 supabase/
+  functions/            card payments: what talks to Stripe Connect, and hears from it (Deno)
   migrations/           the database: tables, privacy rules, server functions, photo storage
   tests/                permission checks for each kind of person
 tests/                  npm test: uses the app the way people do and checks it all still works (its README explains)
@@ -271,6 +275,6 @@ Checks: `npm test` (what it covers and what it needs is in [tests/README.md](tes
 
 1. **Go live on the server.** The backend is built (see *Connect the server*): make the Supabase project, connect the app, and try it with a friendly yard before launch.
 2. **Push from the server.** Notifications are already worked out in `src/data/notify.ts` and shown on the device signed in. Next, the same rules run on the server each morning (a Supabase Edge Function on a schedule) and send through [Expo push notifications](https://docs.expo.dev/push-notifications/overview/), so the yard opening lessons reaches every owner's phone. Messages and invoices can be added to the same system.
-3. **Paying invoices online.** For example Stripe or GoCardless, so horse owners can pay the yard's invoices in the app. (What yards pay Hoof & Home goes through Stripe already: see step 7 above.)
+3. **Paying invoices online.** It's built, for trying out (step 9 above). [docs/card-payments.md](docs/card-payments.md) lists what's left before yards can take real money.
 4. **Your support inbox and FAQs.** The support email (`SUPPORT_EMAIL`, hello@hoofandhome.co.uk), the FAQs and the how-to tips are all in `src/data/help.ts`; edit them there.
 5. **App stores.** Build and submit with [EAS](https://docs.expo.dev/eas/) (`npx eas-cli build`). This needs an Apple Developer account (£79/year) and a Google Play account ($25, paid once).

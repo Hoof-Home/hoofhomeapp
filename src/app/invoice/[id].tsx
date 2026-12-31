@@ -24,6 +24,7 @@ import {
   Spacer,
   confirm,
 } from '@/components/ui';
+import { useCards } from '@/data/cards';
 import { deleteDraft, sendInvoice } from '@/data/billing';
 import { goBack } from '@/data/nav';
 import { canPrint, printInvoice } from '@/data/printInvoice';
@@ -70,6 +71,7 @@ function ForYard({ inv }: { inv: Invoice }) {
   const first = name.split(' ')[0];
   const here = db.users.some((u) => u.id === inv.ownerId);
   const pay = db.yard.payment;
+  const cards = useCards();
   const open = !draft && state !== 'paid';
   const edit = () => router.push(`/invoice/edit?id=${inv.id}`);
 
@@ -127,7 +129,7 @@ function ForYard({ inv }: { inv: Invoice }) {
       >
         {open && <PaymentToCheck inv={inv} />}
         {draft && <Notice icon="eye-off" title="Not sent yet" text={`${first} can’t see this until you send it.`} />}
-        {!pay?.accountNumber && !pay?.cardLink && state !== 'paid' && (
+        {!pay?.accountNumber && !pay?.cardLink && !cards?.ready && state !== 'paid' && (
           <Notice
             icon="credit-card"
             tone="rose"
@@ -153,10 +155,13 @@ function ForYard({ inv }: { inv: Invoice }) {
 
 function ForOwner({ inv }: { inv: Invoice }) {
   const { db } = useStore();
+  const { card } = useLocalSearchParams<{ card?: string }>();
   const print = usePrint(inv);
   const [paying, setPaying] = useState(false);
   const left = invoiceOutstanding(db, inv);
   const claim = left > 0.005 ? inv.paidClaim : undefined;
+  // Back from paying on Stripe's page. That isn't proof, so it's the server that says when it's paid, usually in seconds.
+  const arriving = card === 'paid' && left > 0.005;
   return (
     <>
       <Stack.Screen
@@ -169,12 +174,20 @@ function ForOwner({ inv }: { inv: Invoice }) {
       />
       <Screen
         footer={
-          left > 0.005 && !claim ? (
+          left > 0.005 && !claim && !arriving ? (
             <Button icon="credit-card" label={`Pay ${money(left)}`} onPress={() => setPaying(true)} />
           ) : undefined
         }
       >
-        {claim && (
+        {arriving && (
+          <Notice
+            icon="clock"
+            tone="moss"
+            title="Your payment is going through"
+            text="This page says when it’s paid, usually in a few seconds. You don’t need to pay again."
+          />
+        )}
+        {claim && !arriving && (
           <Notice
             icon="clock"
             tone="moss"
@@ -221,10 +234,10 @@ function Payments({ inv, canChange }: { inv: Invoice; canChange?: boolean }) {
             last={i === list.length - 1}
             title={p.method}
             subtitle={formatDate(p.date, { year: true })}
-            left={<IconBadge name="check" size={36} />}
+            left={<IconBadge name={p.amount < 0 ? 'rotate-ccw' : 'check'} size={36} />}
             right={<Amount value={p.amount} />}
             side={
-              canChange ? (
+              canChange && !p.stripe ? (
                 <MoreMenu
                   title={`${money(p.amount)}, ${formatDate(p.date)}`}
                   label={`More for the ${money(p.amount)} payment`}

@@ -5,6 +5,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { AllPrices } from '@/components/AllPrices';
 import { Barns } from '@/components/Barns';
 import { Branding } from '@/components/Branding';
+import { CardPayments } from '@/components/CardPayments';
 import { JoiningCode, StaffInvite } from '@/components/codes';
 import { FeatureList } from '@/components/FeatureList';
 import { only } from '@/components/guards';
@@ -48,8 +49,11 @@ import type { User } from '@/data/types';
 import { formatDate, hourLabel, renameArena, uid } from '@/data/util';
 import { colors, fonts, space } from '@/theme';
 
+/** Said by a page of Stripe's as it sends them back here: that they've paid Hoof & Home, or how setting up card payments went. */
+type Back = { paid?: string; cards?: string };
+
 /** What each section holds. Quiet hours and getting in touch are on other pages now, but older links still open them here. */
-function Contents({ section, justPaid }: { section: string; justPaid: boolean }) {
+function Contents({ section, paid, cards }: { section: string } & Back) {
   switch (section) {
     case 'Branding':
       return <Branding />;
@@ -62,9 +66,14 @@ function Contents({ section, justPaid }: { section: string; justPaid: boolean })
     case 'Prices':
       return <AllPrices />;
     case 'Payments':
-      return <Payments />;
+      return (
+        <>
+          <Payments />
+          <CardPayments back={cards} />
+        </>
+      );
     case 'Subscription':
-      return <Subscription justPaid={justPaid} />;
+      return <Subscription justPaid={paid === '1'} />;
     case 'Features':
       return <FeatureList />;
     case 'Lessons':
@@ -87,10 +96,10 @@ function Contents({ section, justPaid }: { section: string; justPaid: boolean })
 function YardSettings() {
   const { db } = useStore();
   const wide = useWide();
-  const params = useLocalSearchParams<{ tab?: string; paid?: string }>();
+  const params = useLocalSearchParams<{ tab?: string } & Back>();
   const [chosen, setChosen] = useState(params.tab);
   const now = yardSection(db, chosen);
-  const page = <Contents section={now.key} justPaid={params.paid === '1'} />;
+  const page = <Contents section={now.key} paid={params.paid} cards={params.cards} />;
   if (!wide)
     return (
       <>

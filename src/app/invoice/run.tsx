@@ -41,6 +41,7 @@ import {
   planRun,
   runInvoices,
 } from '@/data/billing';
+import { useCards } from '@/data/cards';
 import { inviteOwners } from '@/data/invites';
 import { useMe, useStore } from '@/data/store';
 import { addDays, money, plural, today } from '@/data/util';
@@ -97,6 +98,7 @@ function InvoiceRun() {
   const leftOff = liveries.filter((h) => parts[h.id]?.days === 0 && !plan.some((p) => p.owner.id === h.ownerId));
   const name = monthName(month).split(' ')[0];
   const pay = db.yard.payment;
+  const cards = useCards();
 
   const make = (send: boolean) => {
     const ownerIds = chosen.map((p) => p.owner.id);
@@ -266,7 +268,7 @@ function InvoiceRun() {
             setParts({});
           }}
         />
-        {chosen.length > 0 && !pay?.accountNumber && !pay?.cardLink && (
+        {chosen.length > 0 && !pay?.accountNumber && !pay?.cardLink && !cards?.ready && (
           <Notice
             icon="credit-card"
             tone="rose"

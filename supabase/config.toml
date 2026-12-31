@@ -1,0 +1,15 @@
+# Settings for the functions in supabase/functions, for `supabase functions deploy`.
+#
+# Each one checks for itself who's asking, so Supabase isn't asked to as well: the app's sign-in is looked up with Supabase
+# (_shared/person.ts), and Stripe's messages have to be signed (stripe-webhook).
+[functions.connect-onboard]
+verify_jwt = false
+
+[functions.connect-status]
+verify_jwt = false
+
+[functions.pay-invoice]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

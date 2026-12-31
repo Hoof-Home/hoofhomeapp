@@ -347,6 +347,8 @@ export type Payment = {
   date: string;
   method: string;
   invoiceId?: string;
+  /** It came through Stripe (its name for the payment), so only Stripe can change it. A refund is one with less than nothing. */
+  stripe?: string;
 };
 
 /** How horse owners pay the yard. */
