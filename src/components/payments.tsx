@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
+import { payByCard, useCards } from '@/data/cards';
 import { on } from '@/data/features';
 import { notifyPayment } from '@/data/notify';
 import { thankForPayment } from '@/data/requests';
@@ -47,7 +48,11 @@ export function PaySheet({ inv, onClose }: { inv: Invoice; onClose: () => void }
   const hasBank = !!(pay.sortCode && pay.accountNumber);
   // The sample yard shows what paying by card is like without a payment provider behind it.
   const pretend = backend === 'demo' && !pay.cardLink;
-  const hasCard = !!pay.cardLink || pretend;
+  // In the app, into the yard's own account with Stripe, if it takes cards that way. If not, its own link, if it has one.
+  const inApp = !!useCards()?.ready;
+  const hasCard = inApp || !!pay.cardLink || pretend;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const [wentToCard, setWentToCard] = useState(false);
   const left = invoiceOutstanding(db, inv);
   const amount = money(left);
@@ -62,7 +67,21 @@ export function PaySheet({ inv, onClose }: { inv: Invoice; onClose: () => void }
     onClose();
     toast(`${db.yard.name} will check it’s arrived`);
   };
+  const goToStripe = async () => {
+    setBusy(true);
+    setProblem(undefined);
+    const r = await payByCard(db.yard.id, inv.id);
+    if (r.done) {
+      onClose();
+      return toast('That’s paid already. Thank you');
+    }
+    // Stripe's page is on its way. If it opens on top of this one, this has to be ready for when it's closed.
+    if (!r.problem) return void setTimeout(() => setBusy(false), 5000);
+    setBusy(false);
+    setProblem(r.problem);
+  };
   const byCard = () => {
+    if (inApp) return void goToStripe();
     if (pay.cardLink) {
       Linking.openURL(pay.cardLink);
       setWentToCard(true);
@@ -119,11 +138,14 @@ export function PaySheet({ inv, onClose }: { inv: Invoice; onClose: () => void }
     >
       {hasCard && (
         <>
-          <Button icon="credit-card" label={`Pay ${amount} by card`} onPress={byCard} />
+          <Button icon="credit-card" label={`Pay ${amount} by card`} busy={busy} onPress={byCard} />
+          {!!problem && <Small style={{ marginTop: space.sm, textAlign: 'center', color: colors.rose }}>{problem}</Small>}
           <Small style={{ marginTop: space.sm, textAlign: 'center' }}>
             {pretend
               ? 'This is the sample yard, so no money moves.'
-              : `Opens ${db.yard.name}’s secure Stripe page. Put ${inv.number} as the reference.`}
+              : inApp
+                ? `Opens a secure Stripe page. ${db.yard.name} is told when it’s paid. This is being tried out: only pretend cards work, and no money moves.`
+                : `Opens ${db.yard.name}’s secure Stripe page. Put ${inv.number} as the reference.`}
           </Small>
         </>
       )}

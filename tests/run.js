@@ -14,7 +14,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const { APP, LIVE, SAMPLE, SERVER } = require('./support/places');
+const { APP, CONNECT, FUNCTIONS, LIVE, SAMPLE, SERVER } = require('./support/places');
 
 /** Something the person has to put right, said plainly, without a list of the code that noticed. */
 class Stop extends Error {}
@@ -49,7 +49,7 @@ async function check() {
         'On a Mac: brew install postgresql@16. On Ubuntu or Debian: sudo apt-get install postgresql',
     );
   }
-  for (const port of [SAMPLE, LIVE, SERVER]) {
+  for (const port of [SAMPLE, LIVE, SERVER, CONNECT, FUNCTIONS]) {
     const free = await new Promise((done) => {
       const probe = net.createServer().once('error', () => done(false));
       probe.listen(port, '127.0.0.1', () => probe.close(() => done(true)));
@@ -109,7 +109,9 @@ async function main() {
     const { findPostgres, startDatabase } = require('./support/database');
     database = startDatabase(findPostgres());
     started.push(database.stop);
-    const server = await require('./support/server')({ port: SERVER, database: database.config });
+    const functions = wanted('web') && (await require('./support/connect')({ stripe: CONNECT, port: FUNCTIONS, server: SERVER }));
+    if (functions) started.push(functions.close);
+    const server = await require('./support/server')({ port: SERVER, database: database.config, functions: functions?.at });
     started.push(server.close);
   }
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { dailyRate, daysInMonth, isSetupFee, liveryPrice, monthName, partMonth, shownLines, sum } from '@/data/billing';
+import { useCards } from '@/data/cards';
 import { useStore } from '@/data/store';
 import type { DB, Horse, Invoice, InvoiceLine } from '@/data/types';
 import {
@@ -88,6 +89,7 @@ export function Amount({ value, color = colors.ink }: { value: number; color?: s
 export function InvoicePaper({ inv }: { inv: Invoice }) {
   const { db } = useStore();
   const pay = db.yard.payment ?? {};
+  const byCard = !!useCards()?.ready || !!pay.cardLink;
   const logo = db.yard.brand?.logo;
   const state = invoiceState(db, inv);
   const total = invoiceTotal(inv);
@@ -179,8 +181,8 @@ export function InvoicePaper({ inv }: { inv: Invoice }) {
             {!!pay.accountName && <KeyValue label="Account name" value={pay.accountName} />}
             <KeyValue label="Sort code" value={pay.sortCode} />
             <KeyValue label="Account number" value={pay.accountNumber} />
-            <KeyValue label="Reference" value={inv.number} last={!pay.cardLink} />
-            {!!pay.cardLink && <KeyValue label="Or by card" value="Online, from the Pay button in the app" last />}
+            <KeyValue label="Reference" value={inv.number} last={!byCard} />
+            {byCard && <KeyValue label="Or by card" value="Online, from the Pay button in the app" last />}
           </View>
         </View>
       )}

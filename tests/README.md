@@ -56,6 +56,7 @@ To run only some of them:
 | `lessons.js`        | the yard offering lessons, and owners booking them                                      |
 | `people.js`         | each person's own settings, notifications and data, and messages to several people      |
 | `settings.js`       | the yard's settings, one section at a time                                              |
+| `cards.js`          | paying invoices by card: setting it up, paying, refunds, disputes, and nobody cheating  |
 | `plan.js`           | what a yard pays Hoof & Home: how much, starting, failing, stopping, and sharing it     |
 | `notice.js`         | removing a horse owner: their 7 days’ notice, and what happens when it’s up             |
 | `signal.js`         | a weak signal, no signal, and two people busy at once                                   |
@@ -74,7 +75,7 @@ To run only some of them:
 
 **The database's own rules** are in `supabase/tests`, written in SQL.
 
-**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones). Nor is Stripe: the tests have a stand-in, with pages of its own, that only knows the answers the app needs. Nor is Loops, which sends the welcome emails: its stand-in only keeps a list of what it's told.
+**What isn't tested**, so is worth trying by hand: how it looks and feels on a real phone, notifications arriving on one, browsers other than Chrome, emails, and the parts of Supabase the stand-in imitates (signing in, storing photos and sending out changes; the database and its rules are the real ones). Nor is Stripe: the tests have stand-ins, with pages of their own, that only know the answers the app needs. Nor is Loops, which sends the welcome emails: its stand-in only keeps a list of what it's told.
 
 ## Writing one
 
@@ -158,6 +159,7 @@ DAYS=9 npm test
 | `server.js` `database.js` `supabase.sql` | the stand-in for Supabase, and the database behind it            |
 | `stripe.sql` `loops.sql`                 | the stand-ins for Stripe and for Loops                           |
 | `clock.sql`                              | the day the database thinks it is                                |
+| `connect.js` `functions.ts`              | the real `supabase/functions`, and the stand-in for Stripe they use |
 | `build.js` `site.js`                     | building the web app, and a small website to open it from        |
 | `phone-setup.js` `phone-environment.js`  | what stands in for the parts of a phone                          |
 | `photo.js` `places.js`                   | a photo as a phone takes them, and where everything's kept       |
