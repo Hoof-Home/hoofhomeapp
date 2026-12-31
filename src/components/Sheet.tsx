@@ -117,20 +117,20 @@ export function Sheet({
                 alignItems: 'flex-start',
                 gap: space.md,
                 paddingHorizontal: 20,
-                paddingTop: phone ? 14 : 20,
-                paddingBottom: space.sm,
+                paddingTop: phone ? 14 : 22,
+                paddingBottom: space.md,
               }}
             >
-              <View style={{ flex: 1, paddingTop: 5 }}>
+              <View style={{ flex: 1, paddingTop: 3 }}>
                 <Text
                   accessibilityRole="header"
                   aria-level={2}
-                  style={[{ fontFamily: fonts.serif, fontSize: 21, lineHeight: 28, color: colors.ink }, lining]}
+                  style={[{ fontFamily: fonts.serif, fontSize: 24, lineHeight: 31, color: colors.ink }, lining]}
                 >
                   {title}
                 </Text>
                 {!!note && (
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 }}>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 4 }}>
                     {note}
                   </Text>
                 )}
@@ -141,16 +141,17 @@ export function Sheet({
                 accessibilityLabel="Close"
                 hitSlop={8}
                 style={({ pressed }) => ({
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  borderWidth: 1,
+                  borderColor: colors.line,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: colors.oat,
                   opacity: pressed ? 0.6 : 1,
                 })}
               >
-                <Icon name="x" size={18} />
+                <Icon name="x" size={17} color={colors.forest} />
               </Pressable>
             </View>
           )}
@@ -172,7 +173,7 @@ export function Sheet({
                 paddingTop: space.md,
                 paddingBottom: space.lg + (phone ? insets.bottom : 0),
                 borderTopWidth: 1,
-                borderTopColor: colors.oat,
+                borderTopColor: colors.line,
               }}
             >
               {footer}

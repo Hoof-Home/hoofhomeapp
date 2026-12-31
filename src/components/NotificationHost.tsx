@@ -10,7 +10,7 @@ import { rulesDue } from '@/data/rules';
 import { useStore } from '@/data/store';
 import type { AppNotification } from '@/data/types';
 import { inQuietHours } from '@/data/util';
-import { colors, fonts, shadow, space } from '@/theme';
+import { colors, fonts, radius, shadow, space } from '@/theme';
 import { on } from '@/data/features';
 
 import { type Press, eased } from './press';
@@ -193,8 +193,10 @@ export function NotificationHost() {
           alignItems: 'center',
           width: '100%',
           maxWidth: 440,
-          borderRadius: 18,
-          backgroundColor: colors.forest,
+          borderRadius: radius.sm,
+          borderWidth: 1,
+          borderColor: colors.brass,
+          backgroundColor: colors.paper,
           boxShadow: shadow.float,
           overflow: 'hidden',
         }}
@@ -204,20 +206,17 @@ export function NotificationHost() {
           accessibilityRole="button"
           accessibilityLabel={`${banner.title}. ${banner.body}`}
           style={({ pressed, hovered }: Press) => [
-            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingLeft: 14 },
+            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 11, paddingLeft: 15 },
             eased,
             (pressed || hovered) && { opacity: 0.8 },
           ]}
         >
-          <Icon name={notificationIcon(banner.kind)} color={colors.cream} size={19} />
+          <Icon name={notificationIcon(banner.kind)} color={colors.saddle} size={22} />
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ fontFamily: fonts.sansBold, fontSize: 13.5, lineHeight: 19, color: colors.cream }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.sansBold, fontSize: 14, lineHeight: 19, color: colors.ink }}>
               {banner.title}
             </Text>
-            <Text
-              numberOfLines={1}
-              style={{ fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 17, color: colors.cream, opacity: 0.88 }}
-            >
+            <Text numberOfLines={1} style={{ fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.muted }}>
               {banner.body}
             </Text>
           </View>
@@ -228,7 +227,7 @@ export function NotificationHost() {
           accessibilityLabel="Dismiss"
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs }}
         >
-          <Icon name="x" color={colors.cream} size={17} />
+          <Icon name="x" color={colors.muted} size={17} />
         </Pressable>
       </View>
     </View>

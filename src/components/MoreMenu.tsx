@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 import { type Press, eased } from './press';
 import { Sheet } from './Sheet';
@@ -14,11 +14,14 @@ export function MoreMenu({
   title,
   items,
   label = 'More options',
+  plain,
 }: {
   title: string;
   items: (MenuItem | false | null | undefined)[];
   /** What a screen reader calls the button. */
   label?: string;
+  /** Without its ring, beside the other icons in a page's header. */
+  plain?: boolean | 'dark';
 }) {
   const [open, setOpen] = useState(false);
   const list = items.filter(Boolean) as MenuItem[];
@@ -40,17 +43,17 @@ export function MoreMenu({
             width: 40,
             height: 40,
             borderRadius: 20,
-            borderWidth: 1,
-            borderColor: colors.stone,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: hovered ? colors.white : colors.paper,
           },
+          plain
+            ? hovered && { backgroundColor: plain === 'dark' ? 'rgba(245, 231, 214, 0.1)' : colors.oat }
+            : { borderWidth: 1, borderColor: colors.line, backgroundColor: hovered ? colors.white : colors.paper },
           eased,
           pressed && { opacity: 0.6 },
         ]}
       >
-        <Icon name="more-horizontal" size={18} color={colors.forest} />
+        <Icon name="more-horizontal" size={plain ? 24 : 19} color={plain === 'dark' ? colors.cream : colors.forest} />
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)} title={title} maxWidth={400}>
         <MenuList items={list} onChoose={choose} />
@@ -103,8 +106,8 @@ export function MenuButton({
 /** A plain list of things to do, each with its icon. */
 export function MenuList({ items, onChoose }: { items: MenuItem[]; onChoose: (item: MenuItem) => void }) {
   return (
-    <View style={{ gap: 2 }}>
-      {items.map((m) => (
+    <View>
+      {items.map((m, i) => (
         <Pressable
           key={m.label}
           onPress={() => onChoose(m)}
@@ -114,19 +117,20 @@ export function MenuList({ items, onChoose }: { items: MenuItem[]; onChoose: (it
             {
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 14,
-              minHeight: 52,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
-              marginHorizontal: -12,
-              borderRadius: radius.sm,
+              gap: 16,
+              minHeight: 60,
+              paddingVertical: 11,
+              paddingHorizontal: 20,
+              marginHorizontal: -20,
+              borderTopWidth: i ? 1 : 0,
+              borderTopColor: colors.line,
             },
             eased,
             hovered && { backgroundColor: colors.linen },
             pressed && { backgroundColor: colors.oat },
           ]}
         >
-          <Icon name={m.icon} size={18} color={m.danger ? colors.rose : colors.forest} />
+          <Icon name={m.icon} size={23} color={m.danger ? colors.rose : colors.forest} />
           <View style={{ flex: 1 }}>
             <Text
               style={{ fontFamily: fonts.sansMedium, fontSize: 15.5, lineHeight: 21, color: m.danger ? colors.rose : colors.ink }}

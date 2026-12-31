@@ -116,7 +116,12 @@ export function Hall({
       }}
     >
       {focused && <StatusBar style="light" />}
-      {wide ? <Arches width={300} height={330} style={{ right: 48 }} /> : <Arches width={230} style={{ right: -46 }} />}
+      {wide ? (
+        <Arches width={300} height={330} style={{ right: 48 }} />
+      ) : (
+        // Mostly off the edge, and faint, as the greeting goes over it.
+        <Arches width={250} strength={0.2} style={{ right: -92 }} />
+      )}
       {!wide && (
         <View
           style={{

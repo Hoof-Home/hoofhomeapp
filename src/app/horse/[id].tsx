@@ -1,9 +1,10 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { type ArrangedSection, SectionsScreen } from '@/components/Arranged';
 import { Tip } from '@/components/help';
+import { HorseHall } from '@/components/HorseHall';
 import { MoreMenu } from '@/components/MoreMenu';
 import { MoveHorse } from '@/components/MoveHorse';
 import { PictureViewer } from '@/components/PictureViewer';
@@ -17,7 +18,6 @@ import {
   Empty,
   Facts,
   Figure,
-  HorseAvatar,
   Icon,
   IconBadge,
   IconButton,
@@ -30,7 +30,7 @@ import {
   Section,
   Small,
   Strong,
-  Tiles,
+  type Tile,
   confirm,
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
@@ -41,7 +41,7 @@ import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import type { ContactKind, DB, DocKind, Horse, HorseDoc, Visit } from '@/data/types';
 import { PAPERWORK, addDays, ageFrom, formatDate, horseBarn, relativeDay, today, visitDone } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 // The visits the profile shows the last date for.
 const LAST_SEEN = ['Farrier', 'Dentist', 'Physio', 'Saddle fitter', 'Vaccinations'] as const;
@@ -60,6 +60,9 @@ const DOC_LABEL: Record<DocKind, string> = {
   other: 'Document',
 };
 
+/** How far down the page the horse's name has gone out of sight. */
+const NAME = 58;
+
 const call = (phone: string) => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`);
 
 export default function HorseProfile() {
@@ -68,6 +71,9 @@ export default function HorseProfile() {
   const me = useMe();
   const [viewing, setViewing] = useState<HorseDoc | undefined>();
   const [moving, setMoving] = useState(false);
+  const wide = useWide();
+  // Whether the name at the top has scrolled out of sight, so the header says it instead.
+  const [past, setPast] = useState(false);
   const horse = db.horses.find((h) => h.id === id);
 
   if (!horse) {
@@ -95,9 +101,8 @@ export default function HorseProfile() {
   const canEdit = isOwner || me.role === 'yard';
   // Yard staff see everything about a horse's care, but not its passport or vaccinations.
   const staff = me.role === 'staff';
-  // Horse owners ask the yard for extras (a clip, a bag of feed) straight from their horse.
-  const askService = isOwner && me.role === 'owner' && on(db, 'services') && canAskForExtras(me);
-  const askCare = isOwner && me.role === 'owner' && on(db, 'requests');
+  // Horse owners ask the yard for care, or for extras (a clip, a bag of feed), straight from their horse.
+  const asks = isOwner && me.role === 'owner' && (on(db, 'requests') || (on(db, 'services') && canAskForExtras(me)));
   const t = today();
 
   const change = (f: (h: Horse, d: DB) => void) =>
@@ -144,50 +149,45 @@ export default function HorseProfile() {
       'Remove',
     );
 
+  const visit: Tile = { icon: 'calendar', label: 'Add a visit', onPress: () => record('visit') };
+  // The four things most often done with a horse, by whoever's looking. The rest are in its sections, or behind "…".
+  const tiles: (Tile | false | undefined)[] = [
+    asks && {
+      icon: 'service-bell',
+      label: 'Ask the yard',
+      onPress: () => router.push({ pathname: '/ask', params: { horse: horse.id } }),
+    },
+    yardSide &&
+      owner?.role === 'owner' &&
+      on(db, 'services') && {
+        icon: 'extras',
+        label: 'Log an extra',
+        onPress: () => router.push({ pathname: '/log-extra', params: { horse: horse.id } }),
+      },
+    me.role === 'yard' &&
+      !!owner &&
+      !isOwner &&
+      on(db, 'messages') && {
+        icon: 'message-circle',
+        label: 'Message',
+        say: `Message ${owner.name}`,
+        onPress: () => router.push(`/thread/${owner.id}`),
+      },
+    staff && !!owner?.phone && { icon: 'phone', label: 'Call', say: `Call ${owner.name}`, onPress: () => call(owner.phone) },
+    isOwner && visit,
+    isOwner && { icon: 'activity', label: 'Log a ride', onPress: () => record('training') },
+    me.role === 'yard' && { icon: 'move', label: 'Move stable', onPress: () => setMoving(true) },
+    canEdit &&
+      (horse.underVetCare
+        ? !isOwner && visit
+        : { icon: 'vet', label: 'Vet care', say: 'Mark as under vet care', onPress: () => edit('vet') }),
+  ];
+
   const head = (
     <>
       <Tip screen="horse" />
-      <Header horse={horse} onPhoto={canEdit ? setPhoto : undefined} />
-      <View style={{ marginBottom: space.lg }}>
-        <Tiles
-          items={
-            isOwner && !yardSide
-              ? [
-                  askCare && {
-                    icon: 'sunrise',
-                    label: 'Ask for care',
-                    onPress: () => router.push({ pathname: '/care-request', params: { horse: horse.id } }),
-                  },
-                  { icon: 'calendar', label: 'Add a visit', onPress: () => record('visit') },
-                  { icon: 'activity', label: 'Log a ride', onPress: () => record('training') },
-                  { icon: 'file-plus', label: 'Add a document', onPress: () => record('document') },
-                ]
-              : [
-                  owner?.role === 'owner' &&
-                    on(db, 'services') && {
-                      icon: 'extras',
-                      label: 'Log an extra',
-                      onPress: () => router.push({ pathname: '/log-extra', params: { horse: horse.id } }),
-                    },
-                  me.role === 'yard' &&
-                    owner &&
-                    !isOwner &&
-                    on(db, 'messages') && {
-                      icon: 'message-circle',
-                      label: `Message ${owner.name.split(' ')[0]}`,
-                      onPress: () => router.push(`/thread/${owner.id}`),
-                    },
-                  !!owner?.phone &&
-                    !isOwner && { icon: 'phone', label: `Call ${owner.name.split(' ')[0]}`, onPress: () => call(owner.phone) },
-                  me.role === 'yard' && { icon: 'move', label: 'Move stable', onPress: () => setMoving(true) },
-                  me.role === 'yard' && { icon: 'calendar', label: 'Add a visit', onPress: () => record('visit') },
-                ]
-          }
-        />
-      </View>
-
       {horse.underVetCare && (
-        <Card tone="rose" style={{ marginBottom: space.lg }}>
+        <Card tone="rose" style={{ marginTop: space.lg, marginBottom: wide ? space.xl : 0 }}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
             <Icon name="vet" size={20} color={colors.rose} />
             <View style={{ flex: 1 }}>
@@ -200,28 +200,6 @@ export default function HorseProfile() {
               <Button small variant="danger" label="All better" onPress={clearVet} />
               <Button small variant="ghost" label="Change the note" onPress={() => edit('vet')} />
             </Row>
-          )}
-        </Card>
-      )}
-      {(askService || (canEdit && !horse.underVetCare)) && (
-        <Card list style={{ marginBottom: space.lg }}>
-          {canEdit && !horse.underVetCare && (
-            <ListItem
-              title="Mark as under vet care"
-              subtitle={yardSide ? 'Flags it to the whole team' : `Flags it to everyone at ${db.yard.name}`}
-              left={<IconBadge name="vet" tone="rose" size={38} />}
-              onPress={() => edit('vet')}
-              last={!askService}
-            />
-          )}
-          {askService && (
-            <ListItem
-              title="Add a service request"
-              subtitle="A clip, extra bedding, holding for the farrier"
-              left={<IconBadge name="extras" size={38} />}
-              onPress={() => router.push({ pathname: '/service-request', params: { horse: horse.id } })}
-              last
-            />
           )}
         </Card>
       )}
@@ -470,21 +448,32 @@ export default function HorseProfile() {
       <Stack.Screen
         options={{
           title: horse.name,
+          headerTitle: past ? undefined : '',
+          headerTintColor: colors.cream,
           headerRight: canEdit
             ? () => (
-                <Row gap={4}>
-                  <IconButton name="edit-2" label={`Edit ${horse.name}`} onPress={() => edit()} />
+                <Row gap={2} style={{ marginRight: -8 }}>
+                  <IconButton name="edit-2" size={22} color={colors.cream} label={`Edit ${horse.name}`} onPress={() => edit()} />
                   <MoreMenu
+                    plain="dark"
                     title={horse.name}
                     label={`More for ${horse.name}`}
                     items={[
+                      !isOwner && { ...visit, icon: 'calendar' },
+                      !isOwner &&
+                        !!owner?.phone && {
+                          icon: 'phone',
+                          label: `Call ${owner.name}`,
+                          hint: owner.phone,
+                          onPress: () => call(owner.phone),
+                        },
+                      isOwner && { icon: 'file-plus', label: 'Add a document', onPress: () => record('document') },
                       { icon: 'camera', label: horse.photo ? 'Change the photo' : 'Add a photo', onPress: setPhoto },
                       !!horse.photo && {
                         icon: 'image',
                         label: 'Take the photo off',
                         onPress: () => change((h) => void (h.photo = undefined)),
                       },
-                      { icon: 'edit-2', label: 'Edit everything', onPress: () => edit() },
                       {
                         icon: 'trash-2',
                         label: isOwner ? 'Remove this horse' : `Remove ${horse.name} from the yard`,
@@ -498,7 +487,13 @@ export default function HorseProfile() {
             : undefined,
         }}
       />
-      <SectionsScreen head={head} screen="horse" sections={sections} />
+      <SectionsScreen
+        hall={<HorseHall horse={horse} onPhoto={canEdit ? setPhoto : undefined} tiles={tiles} />}
+        head={head}
+        screen="horse"
+        sections={sections}
+        onScroll={(y) => setPast(y > NAME)}
+      />
       {moving && <MoveHorse horseId={horse.id} onClose={() => setMoving(false)} />}
       <PictureViewer
         uri={viewing?.image}
@@ -521,76 +516,6 @@ export default function HorseProfile() {
         )}
       </PictureViewer>
     </>
-  );
-}
-
-/** The horse at a glance: photo, show name, age and size, whose it is, livery and stable. */
-function Header({ horse, onPhoto }: { horse: Horse; onPhoto?: () => void }) {
-  const { db } = useStore();
-  const me = useMe();
-  const wide = useWide();
-  const owner = db.users.find((u) => u.id === horse.ownerId);
-  const stable = db.stables.find((s) => s.id === horse.stableId);
-  const size = wide ? 104 : 84;
-  const photo = <HorseAvatar name={horse.name} colour={horse.colour} photo={horse.photo} size={size} />;
-  return (
-    <Row gap={space.lg} style={{ marginBottom: space.lg }}>
-      {onPhoto ? (
-        <Pressable
-          onPress={onPhoto}
-          accessibilityRole="button"
-          accessibilityLabel={horse.photo ? 'Change the photo' : 'Add a photo'}
-          style={({ pressed }) => pressed && { opacity: 0.7 }}
-        >
-          {photo}
-          <View
-            style={{
-              position: 'absolute',
-              right: -2,
-              bottom: -2,
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              borderWidth: 2.5,
-              borderColor: colors.linen,
-              backgroundColor: colors.forest,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="camera" size={13} color={colors.cream} />
-          </View>
-        </Pressable>
-      ) : (
-        photo
-      )}
-      <View style={{ flex: 1, gap: 3 }}>
-        {!!horse.stableName && (
-          <Body style={{ fontFamily: fonts.serifItalic, fontSize: 18, lineHeight: 24 }}>{horse.stableName}</Body>
-        )}
-        <Small>
-          {[
-            horse.yearOfBirth ? `${ageFrom(horse.yearOfBirth)} years` : '',
-            horse.heightHands && `${horse.heightHands}hh`,
-            [horse.colour.toLowerCase(), horse.sex.toLowerCase()].filter(Boolean).join(' '),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Small>
-        {me.role !== 'owner' && owner && horse.ownerId !== me.id && (
-          <LinkText
-            icon="user"
-            label={owner.name}
-            onPress={() => router.push(`/client/${owner.id}`)}
-            style={{ alignSelf: 'flex-start' }}
-          />
-        )}
-        <Row gap={6} style={{ flexWrap: 'wrap', marginTop: 3 }}>
-          <Pill tone="moss" label={`${horse.livery} livery`} />
-          {(stable || horseBarn(db, horse)) && <Pill label={stable?.name ?? horseBarn(db, horse)!} />}
-        </Row>
-      </View>
-    </Row>
   );
 }
 

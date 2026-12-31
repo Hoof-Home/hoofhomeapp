@@ -167,18 +167,14 @@ export function HorseRow({
       note={
         vetCare
           ? horse.vetCareNote
-          : visit && visit.date <= addDays(today(), 7)
-            ? `${visit.kind} · ${relativeDay(visit.date)}`
-            : undefined
+          : [
+              horse.underVetCare && 'Under vet care',
+              visit && visit.date <= addDays(today(), 7) && `${visit.kind} ${near(visit.date)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined
       }
-      right={
-        horse.underVetCare && !vetCare ? (
-          <Row gap={6}>
-            <Pill tone="rose" label="Vet care" />
-            <Icon name="chevron-right" size={15} color={colors.faint} />
-          </Row>
-        ) : undefined
-      }
+      alarm={horse.underVetCare}
     />
   );
 }
@@ -502,7 +498,7 @@ export function AgendaList({ items, empty = 'Nothing planned.' }: { items: Agend
             it.group ? (
               <IconBadge name={it.icon} tone={it.tone} size={40} />
             ) : (
-              <View style={{ width: 50 }}>
+              <View style={{ width: 58 }}>
                 {it.time ? (
                   <Text style={[{ fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.ink }, tabular]}>
                     {it.time.split('–')[0]}

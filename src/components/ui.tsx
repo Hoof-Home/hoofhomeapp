@@ -95,11 +95,19 @@ export function Screen({
             style={{ backgroundColor: colors.linen }}
             contentContainerStyle={[inner, styles.scrollEnd]}
             keyboardShouldPersistTaps="handled"
-            stickyHeaderIndices={bar ? [1] : undefined}
+            stickyHeaderIndices={bar ? [hall ? 2 : 1] : undefined}
             onScroll={onScroll && ((e) => onScroll(e.nativeEvent.contentOffset.y))}
             scrollEventThrottle={onScroll ? 32 : undefined}
           >
-            {!!hall && <View style={{ marginHorizontal: -side, marginBottom: wide ? space.xxl : space.xl }}>{hall}</View>}
+            {!!hall && (
+              <View style={{ marginHorizontal: -side, marginBottom: bar ? 0 : wide ? space.xxl : space.xl }}>
+                {/* Pulling the page down on an iPhone shows more of the green above it, not cream. */}
+                <View
+                  style={{ position: 'absolute', top: -800, height: 801, left: 0, right: 0, backgroundColor: colors.forest }}
+                />
+                {hall}
+              </View>
+            )}
             {(!!head || !!bar) && <View style={column}>{head}</View>}
             {!!bar && <View style={{ marginHorizontal: -side, backgroundColor: colors.linen }}>{bar}</View>}
             <View style={column} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>
@@ -380,6 +388,7 @@ export function ListItem({
   numberOfLines,
   side,
   strong,
+  alarm,
 }: {
   title: string;
   subtitle?: string;
@@ -395,6 +404,8 @@ export function ListItem({
   side?: React.ReactNode;
   /** Stands out from the rest, e.g. a chat with something unread. */
   strong?: boolean;
+  /** The note is something wrong, so it's red. */
+  alarm?: boolean;
 }) {
   const row = (
     <Pressable
@@ -420,7 +431,9 @@ export function ListItem({
             {subtitle}
           </Text>
         )}
-        {!!note && <Text style={[styles.small, { fontFamily: fonts.sansMedium, color: colors.saddle }]}>{note}</Text>}
+        {!!note && (
+          <Text style={[styles.small, { fontFamily: fonts.sansMedium, color: alarm ? colors.rose : colors.saddle }]}>{note}</Text>
+        )}
       </View>
       {/* In a box of its own, so a badge sits level with the middle of the row. */}
       {right ? <View>{right}</View> : onPress && !side ? <Icon name="chevron-right" size={15} color={colors.faint} /> : null}
@@ -594,7 +607,14 @@ export function Notice({
 
 /* ---------- Quick actions ---------- */
 
-export type Tile = { icon: IconName; label: string; onPress: () => void; badge?: number };
+export type Tile = {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  badge?: number;
+  /** What a screen reader says, where the word or two underneath leaves too much out. */
+  say?: string;
+};
 
 /**
  * Quick actions: a round button for each with its name underneath, in even rows. Leave out the ones that don't apply.
@@ -616,10 +636,10 @@ export function Tiles({ items, dark }: { items: (Tile | false | null | undefined
           key={t.label}
           onPress={t.onPress}
           accessibilityRole="button"
-          accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : t.label}
+          accessibilityLabel={t.badge ? `${t.label}, ${t.badge} waiting` : (t.say ?? t.label)}
           style={({ pressed }: Press) => [
-            { width: `${100 / across}%`, alignItems: 'center', gap: 9, paddingHorizontal: 4 },
-            roomy && { width: undefined, minWidth: 104 },
+            { alignItems: 'center', gap: 9, paddingHorizontal: 4 },
+            roomy ? { minWidth: 104 } : { width: `${100 / across}%` },
             eased,
             pressed && pressedStyle,
           ]}

@@ -1,5 +1,5 @@
 import { type Href, router, usePathname, useSegments } from 'expo-router';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { on } from '@/data/features';
@@ -46,7 +46,6 @@ export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | nu
     tabs: [
       { name: 'index', title: 'Today', icon: 'sun', headerShown: false },
       { name: 'horses', title: 'Horses', icon: 'horse' },
-      { name: 'yard', title: 'Yard', icon: 'barn' },
       { name: 'diary', title: 'Diary', icon: 'calendar' },
       {
         name: 'messages',
@@ -56,6 +55,8 @@ export function useRoleTabs(): { base: '/yard' | '/owner'; tabs: TabDef[] } | nu
         hidden: !on(db, 'messages'),
       },
       { name: 'billing', title: 'Billing', icon: 'receipt', hidden: staff || !on(db, 'billing') },
+      // Where the stables used to be. It only sends older links on, but has to be here for them to open it.
+      { name: 'yard', title: 'Horses', icon: 'horse', hidden: true },
     ],
   };
 }

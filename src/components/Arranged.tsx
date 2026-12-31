@@ -126,7 +126,7 @@ export function Arranged({
               <Row
                 key={s.key}
                 gap={2}
-                style={{ minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.oat, justifyContent: 'space-between' }}
+                style={{ minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, justifyContent: 'space-between' }}
               >
                 <Text style={[styles.listTitle, { flex: 1, paddingRight: space.sm }]}>{s.title}</Text>
                 <IconButton name="arrow-up" label={`Move ${s.title} up`} disabled={i === 0} onPress={() => move(s.key, -1)} />
@@ -150,16 +150,22 @@ export function Arranged({
  * and a tap goes straight to a section. There's room for two columns on a wide screen, so there it isn't needed.
  */
 export function SectionsScreen({
+  hall,
   head,
   screen,
   sections,
   canArrange,
+  onScroll: scrolled,
 }: {
-  /** The top of the page, above the sections. */
+  /** The top of the page on the dark green, from edge to edge. */
+  hall?: React.ReactNode;
+  /** What comes before the sections. */
   head: React.ReactNode;
   screen: LayoutScreen;
   sections: ArrangedSection[];
   canArrange?: boolean;
+  /** Told how far down the page is. */
+  onScroll?: (y: number) => void;
 }) {
   const me = useMe();
   const wide = useWide();
@@ -174,7 +180,7 @@ export function SectionsScreen({
   const body = <Arranged screen={screen} sections={sections} canArrange={canArrange} />;
   if (wide)
     return (
-      <Screen roomy>
+      <Screen roomy hall={hall} onScroll={scrolled}>
         {head}
         {body}
       </Screen>
@@ -193,6 +199,7 @@ export function SectionsScreen({
     scroller.current?.scrollTo({ y: top.current + (places.current[key] ?? 0) - BAR - 8, animated: true });
   };
   const onScroll = (y: number) => {
+    scrolled?.(y);
     if (going.current) return;
     const line = y - top.current + BAR + 40;
     let now = shown[0]?.key;
@@ -202,6 +209,7 @@ export function SectionsScreen({
 
   return (
     <Screen
+      hall={hall}
       head={head}
       scroller={scroller}
       onScroll={onScroll}
@@ -215,7 +223,7 @@ export function SectionsScreen({
           showsHorizontalScrollIndicator={false}
           accessibilityRole="tablist"
           accessibilityLabel="Go to a section"
-          style={{ height: BAR, borderBottomWidth: 1, borderBottomColor: colors.oat }}
+          style={{ height: BAR, borderBottomWidth: 1, borderBottomColor: colors.line }}
           contentContainerStyle={{ paddingHorizontal: space.lg - 10 }}
         >
           {shown.map((s) => {
@@ -233,8 +241,8 @@ export function SectionsScreen({
                   {
                     justifyContent: 'center',
                     paddingHorizontal: 10,
-                    borderBottomWidth: 2.5,
-                    borderBottomColor: on ? colors.forest : 'transparent',
+                    borderBottomWidth: 2,
+                    borderBottomColor: on ? colors.brass : 'transparent',
                   },
                   eased,
                   pressed && { opacity: 0.6 },
@@ -268,4 +276,4 @@ export function SectionsScreen({
   );
 }
 
-const BAR = 46;
+const BAR = 48;

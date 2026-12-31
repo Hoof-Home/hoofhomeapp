@@ -12,7 +12,7 @@ import { toast } from './Toast';
 const NONE = 'None';
 
 /** Puts a horse in a stable (and its barn), or in a barn with no stable. A horse already in that stable swaps places. */
-function place(d: DB, horseId: string, stableId: string | undefined, barn: string | undefined) {
+export function place(d: DB, horseId: string, stableId: string | undefined, barn: string | undefined) {
   const h = d.horses.find((x) => x.id === horseId);
   if (!h) return;
   const other = stableId ? d.horses.find((x) => x.id !== h.id && x.stableId === stableId) : undefined;
@@ -129,7 +129,7 @@ export function FillStable({ stableId, onClose }: { stableId?: string; onClose: 
           last={i === horses.length - 1}
           title={h.name}
           subtitle={h.stableId ? `Now in ${stableOf(h.stableId)}` : 'No stable yet'}
-          left={<HorseAvatar name={h.name} colour={h.colour} photo={h.photo} size={38} />}
+          left={<HorseAvatar name={h.name} colour={h.colour} photo={h.photo} size={48} />}
           right={!h.stableId ? <Small style={{ fontFamily: fonts.sansBold, color: colors.saddle }}>Put in</Small> : undefined}
           onPress={() => {
             mutate((d) => place(d, h.id, stable.id, stable.block));

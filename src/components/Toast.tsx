@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
 import { useStore } from '@/data/store';
-import { colors, fonts, shadow, space } from '@/theme';
+import { colors, fonts, radius, shadow, space } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 import { useTakenUp } from './keepClear';
@@ -84,19 +84,21 @@ export function ToastHost() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 10,
+            gap: 11,
             maxWidth: 480,
-            minHeight: 48,
+            minHeight: 50,
             paddingLeft: space.lg,
-            paddingRight: t.undo ? 6 : space.lg,
-            borderRadius: 24,
-            backgroundColor: colors.ink,
+            paddingRight: t.undo ? 4 : 18,
+            borderRadius: radius.sm,
+            borderWidth: 1,
+            borderColor: 'rgba(216, 193, 153, 0.45)',
+            backgroundColor: colors.forestDeep,
             boxShadow: shadow.float,
             opacity: slide,
             transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
           }}
         >
-          <Icon name={t.icon ?? 'check'} size={17} color={colors.cream} />
+          <Icon name={t.icon ?? 'check'} size={18} color={colors.brassPale} />
           <Text
             style={{
               flexShrink: 1,
@@ -118,14 +120,15 @@ export function ToastHost() {
               accessibilityRole="button"
               accessibilityLabel={`Undo: ${text}`}
               style={({ pressed }) => ({
-                minHeight: 38,
-                paddingHorizontal: 14,
-                borderRadius: 19,
+                minHeight: 44,
+                paddingHorizontal: 12,
                 justifyContent: 'center',
-                backgroundColor: pressed ? 'rgba(245, 231, 214, 0.24)' : 'rgba(245, 231, 214, 0.14)',
+                opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.cream }}>Undo</Text>
+              <View style={{ borderBottomWidth: 1, borderBottomColor: colors.brass }}>
+                <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, lineHeight: 19, color: colors.cream }}>Undo</Text>
+              </View>
             </Pressable>
           )}
         </Animated.View>

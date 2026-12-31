@@ -1,6 +1,7 @@
 import React from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Image, Pressable, Text, type TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack, upFrom } from '@/data/nav';
@@ -10,7 +11,7 @@ import { colors, fonts, lining, space } from '@/theme';
 import { StoredImage } from '@/components/StoredImage';
 import { Icon, type IconName } from './Icon';
 import { type Press, eased } from './press';
-import { usePageTitle } from './usePageTitle';
+import { useBarColour, usePageTitle } from './usePageTitle';
 import { useWide } from './useWide';
 
 /** Behind a round button with a mouse over it. */
@@ -136,6 +137,10 @@ export function HeaderButtons({ dark }: { dark?: boolean }) {
 type HeaderProps = {
   options: {
     title?: string;
+    /** Empty while the page's own name can be seen underneath, so it isn't there twice. */
+    headerTitle?: unknown;
+    /** Cream carries the dark green at the top of the page (HorseHall.tsx) on up through its header. */
+    headerTintColor?: unknown;
     headerRight?: (p: { tintColor?: string; canGoBack: boolean }) => React.ReactNode;
   };
   route: { name: string };
@@ -158,15 +163,21 @@ export function AppHeader({ options, route, back, tab }: HeaderProps) {
   // Joining a first yard comes before everything else, so there's nothing to go back to.
   const canGoBack = !tab && (!!back || route.name !== 'join' || !!me);
   const side = !!me && wide;
+  const dark = options.headerTintColor === colors.cream;
+  const unnamed = options.headerTitle === '';
+  const focused = useIsFocused();
+  useBarColour(colors.forest, dark && focused && !wide);
+  const tint = dark ? colors.cream : colors.forest;
   return (
     <View
       style={{
-        backgroundColor: colors.linen,
+        backgroundColor: dark ? colors.forest : colors.linen,
         paddingTop: insets.top + (side ? 34 : tab ? 12 : 8),
         paddingHorizontal: wide ? 40 : space.lg,
         paddingBottom: side ? 14 : tab ? 10 : 6,
       }}
     >
+      {dark && focused && <StatusBar style="light" />}
       <View
         style={{
           width: '100%',
@@ -187,26 +198,38 @@ export function AppHeader({ options, route, back, tab }: HeaderProps) {
             style={({ pressed, hovered }: Press) => [
               { width: 42, height: 42, marginLeft: -12, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
               eased,
-              hovered && over(),
+              hovered && over(dark),
               pressed && { opacity: 0.55 },
             ]}
           >
-            <Icon name="chevron-left" size={24} color={colors.forest} />
+            <Icon name="chevron-left" size={24} color={tint} />
           </Pressable>
         )}
         <Text
           numberOfLines={1}
           accessibilityRole="header"
+          aria-hidden={unnamed}
           style={[
-            { flexGrow: side ? 0 : 1, flexShrink: 1, fontFamily: fonts.serif, color: colors.ink },
-            side ? { fontSize: 33, lineHeight: 42 } : tab ? { fontSize: 31, lineHeight: 39 } : { fontSize: 23, lineHeight: 30 },
+            {
+              flexGrow: side && !dark ? 0 : 1,
+              flexShrink: 1,
+              fontFamily: fonts.serif,
+              color: dark ? colors.cream : colors.ink,
+              opacity: unnamed ? 0 : 1,
+            },
+            eased as TextStyle,
+            side && !dark
+              ? { fontSize: 33, lineHeight: 42 }
+              : tab
+                ? { fontSize: 31, lineHeight: 39 }
+                : { fontSize: 23, lineHeight: 30 },
             lining,
           ]}
         >
           {title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: side ? 6 : 0 }}>
-          {options.headerRight?.({ tintColor: colors.forest, canGoBack })}
+          {options.headerRight?.({ tintColor: tint, canGoBack })}
         </View>
         {tab && !side && <HeaderButtons />}
       </View>
