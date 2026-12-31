@@ -11,7 +11,7 @@ Built with [Expo](https://expo.dev) (React Native), so one codebase becomes the 
   <img src="docs/screenshots/owner-home.png" width="210" alt="Home, for a horse owner" />
 </p>
 
-<img src="docs/screenshots/computer.png" width="860" alt="Billing on a computer" />
+<img src="docs/screenshots/computer.png" width="860" alt="Today on a computer" />
 
 ## What it does
 
