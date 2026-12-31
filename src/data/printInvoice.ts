@@ -30,8 +30,9 @@ function page(db: DB, inv: Invoice, logo: string | undefined): string {
         `<tr><td>${safe(l.description)}</td><td class="n">${l.qty}</td><td class="n each">${money(l.unitPrice)}</td><td class="n">${money(l.qty * l.unitPrice)}</td></tr>`,
     )
     .join('');
-  // The app's own fonts, if they're loaded in this page.
-  const fonts = document.getElementById('expo-generated-fonts')?.textContent ?? '';
+  // The app's own fonts, which are only in the page's style sheet, not in the words of its <style>.
+  const loaded = document.getElementById('expo-generated-fonts') as HTMLStyleElement | null;
+  const fonts = Array.from(loaded?.sheet?.cssRules ?? [], (rule) => rule.cssText).join('\n');
   return `<!doctype html>
 <html lang="en-GB">
 <head>
@@ -43,15 +44,15 @@ ${fonts}
 * { box-sizing: border-box; }
 body { margin: 0; background: #efe4d4; color: ${colors.ink}; font: 14px/1.5 Montserrat_400Regular, system-ui, sans-serif; }
 b, th, .strong { font-family: Montserrat_600SemiBold, system-ui, sans-serif; font-weight: 600; }
-h1 { margin: 0; font: 500 30px/1.2 HoofHomeSerif_500Medium, Georgia, serif; color: ${colors.forest}; }
+h1 { margin: 0; font: 500 24px/1.3 HoofHomeSerif_500Medium, Georgia, serif; color: ${colors.forest}; }
 .bar { position: sticky; top: 0; display: flex; gap: 12px; justify-content: center; padding: 14px; background: ${colors.forest}; }
-.bar button { font: 600 15px Montserrat_600SemiBold, system-ui, sans-serif; border: 0; border-radius: 99px; padding: 12px 22px; background: #f5e7d6; color: #1f2a22; cursor: pointer; }
+.bar button { font: 600 15px Montserrat_600SemiBold, system-ui, sans-serif; border: 0; border-radius: 4px; padding: 12px 22px; background: #f5e7d6; color: #1f2a22; cursor: pointer; }
 .bar .quiet { background: transparent; color: #f5e7d6; }
 main { max-width: 760px; margin: 24px auto; background: #fff; padding: 44px 48px; border-radius: 6px; }
-header { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 34px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 30px; padding-bottom: 22px; border-bottom: 1px solid ${colors.brass}; }
 .yard { display: flex; gap: 14px; align-items: center; }
 .yard img { width: 60px; height: 60px; object-fit: contain; }
-.yard .strong { font-size: 17px; }
+.yard .strong { font: 500 24px/1.3 HoofHomeSerif_500Medium, Georgia, serif; color: ${colors.forest}; }
 .soft { color: ${colors.muted}; }
 .right { text-align: right; }
 .meta { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; margin-bottom: 30px; }
@@ -70,7 +71,7 @@ header { display: flex; justify-content: space-between; gap: 24px; margin-bottom
 .pay h2 { margin: 0 0 8px; font: 600 15px Montserrat_600SemiBold, system-ui, sans-serif; }
 @media (max-width: 600px) {
   main { margin: 0; padding: 28px 20px; border-radius: 0; }
-  header, .meta { flex-direction: column; gap: 18px; }
+  header, .meta { flex-direction: column; align-items: flex-start; gap: 18px; }
   .right { text-align: left; }
   .lines .each { display: none; }
 }
@@ -84,7 +85,7 @@ header { display: flex; justify-content: space-between; gap: 24px; margin-bottom
 </style>
 </head>
 <body>
-<div class="bar"><button onclick="print()">Print or save as a PDF</button><button class="quiet" onclick="close()">Close</button></div>
+<div class="bar"><button onclick="window.print()">Print or save as a PDF</button><button class="quiet" onclick="window.close()">Close</button></div>
 <main>
 <header>
 <div class="yard">${logo ? `<img src="${safe(logo)}" alt="">` : ''}<div><div class="strong">${safe(db.yard.name)}</div><div class="soft">${paragraphs(db.yard.address)}</div></div></div>

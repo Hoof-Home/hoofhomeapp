@@ -340,7 +340,11 @@ function Users() {
     <>
       <JoiningCode />
       <StaffInvite />
-      <Section title="Horse owners" action={{ label: 'Add by hand', icon: 'user-plus', onPress: () => setAdding(true) }}>
+      <Section
+        title="Horse owners"
+        action={{ label: 'Add by hand', icon: 'user-plus', onPress: () => setAdding(true) }}
+        style={{ marginTop: space.xl }}
+      >
         <Card list>
           {owners.map((u, i) => row(u, i === owners.length - 1))}
           {!owners.length && <Small style={{ paddingVertical: space.lg, textAlign: 'center' }}>Nobody has joined yet.</Small>}

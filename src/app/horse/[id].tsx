@@ -40,7 +40,7 @@ import { SMALL, pickImage } from '@/data/images';
 import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import type { ContactKind, DB, DocKind, Horse, HorseDoc, Visit } from '@/data/types';
-import { PAPERWORK, addDays, ageFrom, formatDate, horseBarn, relativeDay, today, visitDone } from '@/data/util';
+import { PAPERWORK, addDays, ageFrom, formatDate, horseBarn, phoneText, relativeDay, today, visitDone } from '@/data/util';
 import { colors, radius, space } from '@/theme';
 
 // The visits the profile shows the last date for.
@@ -612,7 +612,7 @@ function Contacts({ horse, onEdit, yardSide }: { horse: Horse; onEdit?: () => vo
       <Card list style={{ marginBottom: space.md }}>
         <ListItem
           title={owner?.id === me.id ? 'You' : (owner?.name ?? 'Owner')}
-          subtitle={[`Emergency contact for ${horse.name}`, owner?.phone].filter(Boolean).join(' · ')}
+          subtitle={[`Emergency contact for ${horse.name}`, phoneText(owner?.phone)].filter(Boolean).join(' · ')}
           left={<IconBadge name="alert-circle" tone="rose" size={38} />}
           onPress={yardSide && owner && owner.id !== me.id ? () => router.push(`/client/${owner.id}`) : undefined}
           side={owner?.id === me.id ? undefined : phone(owner?.name ?? 'the owner', owner?.phone)}
@@ -625,7 +625,7 @@ function Contacts({ horse, onEdit, yardSide }: { horse: Horse; onEdit?: () => vo
               ? [
                   owner?.id === me.id ? 'Your next of kin' : `${first}’s next of kin`,
                   kin.relation && kin.relation.toLowerCase(),
-                  kin.phone,
+                  phoneText(kin.phone),
                 ]
                   .filter(Boolean)
                   .join(' · ')
@@ -644,7 +644,7 @@ function Contacts({ horse, onEdit, yardSide }: { horse: Horse; onEdit?: () => vo
               key={key}
               last={i === known.length - 1 && !unknown.length}
               title={c.name}
-              subtitle={[label, c.practice, c.phone].filter(Boolean).join(' · ')}
+              subtitle={[label, c.practice, phoneText(c.phone)].filter(Boolean).join(' · ')}
               left={<IconBadge name={icon} size={38} />}
               side={phone(c.name, c.phone)}
             />

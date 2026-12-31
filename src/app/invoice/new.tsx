@@ -81,7 +81,7 @@ function WhoFor({ owners, onPick }: { owners: User[]; onPick: (id: string) => vo
           icon="users"
           title="No horse owners yet"
           text="Once they’ve joined you can invoice them here."
-          action={{ label: 'Invite horse owners', icon: 'share', onPress: () => inviteOwners(db) }}
+          action={{ label: 'Invite horse owners', icon: 'send', onPress: () => inviteOwners(db) }}
         />
       </Screen>
     );

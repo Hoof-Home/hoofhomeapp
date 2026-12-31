@@ -30,8 +30,11 @@ export function toast(text: string, opts: { undo?: () => void; icon?: ToastMessa
   show?.({ id: ++count, text, ...opts });
 }
 
-/** Mount once, over the pages: it sits just above the bottom bar, and above a button fixed to the bottom of the page. */
-export function ToastHost() {
+/**
+ * Mount once, over the pages: it sits just above the bottom bar, and above a button fixed to the bottom of the page. News
+ * that pops up (`children`) goes in the same place, so nothing ever covers the way back or a page's own buttons.
+ */
+export function ToastHost({ children }: { children?: React.ReactNode }) {
   const takenUp = useTakenUp();
   const [t, setT] = useState<ToastMessage | undefined>();
   const [slide] = useState(() => new Animated.Value(0));
@@ -74,10 +77,12 @@ export function ToastHost() {
         right: 0,
         bottom: takenUp + space.lg,
         alignItems: 'center',
+        gap: 10,
         paddingHorizontal: space.lg,
         zIndex: 50,
       }}
     >
+      {children}
       {t && (
         <Animated.View
           key={t.id}

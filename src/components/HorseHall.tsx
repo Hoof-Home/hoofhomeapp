@@ -7,7 +7,7 @@ import type { Horse } from '@/data/types';
 import { ageFrom, horseBarn } from '@/data/util';
 import { colors, fonts, lining, space } from '@/theme';
 
-import { Arches } from './Hall';
+import { Arches, Rail, useArchesRight } from './Hall';
 import { type Press, eased } from './press';
 import { HorseAvatar, Icon, Row, type Tile, Tiles, level } from './ui';
 import { useWide } from './useWide';
@@ -29,6 +29,7 @@ export function HorseHall({
   const { db } = useStore();
   const me = useMe();
   const wide = useWide();
+  const right = useArchesRight(280, 720);
   const owner = db.users.find((u) => u.id === horse.ownerId);
   const stable = db.stables.find((s) => s.id === horse.stableId);
   const about = [
@@ -55,11 +56,8 @@ export function HorseHall({
         overflow: 'hidden',
       }}
     >
-      {wide ? (
-        <Arches width={280} height={300} style={{ right: 48 }} />
-      ) : (
-        <Arches width={250} strength={0.18} style={{ right: -120 }} />
-      )}
+      {wide && <Arches width={280} height={262} style={{ right }} />}
+      <Rail />
       <View style={{ width: '100%', maxWidth: wide ? 1080 : 760, alignSelf: wide ? 'flex-start' : 'center' }}>
         <Row gap={wide ? 40 : 20}>
           {onPhoto ? (

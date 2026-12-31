@@ -181,7 +181,7 @@ function Billing() {
               icon="file-text"
               title="No invoices yet"
               text="Once your horse owners have joined, you can bill everyone’s livery in one go."
-              action={{ label: 'Invite horse owners', icon: 'share', onPress: () => inviteOwners(db) }}
+              action={{ label: 'Invite horse owners', icon: 'send', onPress: () => inviteOwners(db) }}
             />
           )}
         </Card>

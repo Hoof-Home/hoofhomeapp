@@ -9,7 +9,7 @@ import { SHOWS_PRICE, priceWords } from '@/data/plan';
 import { colors, fonts, lining, space } from '@/theme';
 
 import { BrandMark } from './AppHeader';
-import { Arches, Doorway } from './Hall';
+import { Arches, Doorway, Rail } from './Hall';
 import { Body, Icon, IconButton, Row, level } from './ui';
 import { useBarColour, usePageTitle } from './usePageTitle';
 import { useWide } from './useWide';
@@ -34,6 +34,9 @@ export function FrontDoor({
   children: React.ReactNode;
 }) {
   const wide = useWide();
+  const { width } = useWindowDimensions();
+  // Every title on one line, down to the smallest phones, with the arches to the right of it.
+  const small = width < 375;
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   usePageTitle(title);
@@ -51,7 +54,7 @@ export function FrontDoor({
         { fontFamily: fonts.serif },
         wide
           ? { flex: 1, fontSize: 36, lineHeight: 46, color: colors.ink }
-          : { fontSize: 33, lineHeight: 42, color: colors.cream },
+          : { fontSize: small ? 29 : 33, lineHeight: 42, color: colors.cream },
         lining,
       ]}
     >
@@ -78,7 +81,14 @@ export function FrontDoor({
                 paddingHorizontal: space.lg,
               }}
             >
-              <Arches width={150} height={126} rings={4} strength={0.3} style={{ right: -48 }} />
+              <Arches
+                width={150}
+                height={126}
+                rings={4}
+                strength={0.3}
+                style={{ left: Math.max(small ? 300 : 340, width - 102) }}
+              />
+              <Rail />
               <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center' }}>
                 <Row gap={4} style={{ minHeight: 46, marginBottom: 18 }}>
                   {chevron}

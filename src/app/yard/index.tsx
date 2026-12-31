@@ -183,7 +183,7 @@ function TodayHall({ waiting, diary }: { waiting: number; diary: AgendaItem[] })
     },
     on(db, 'lessons') && { icon: 'lesson', label: 'Lessons', onPress: () => router.push('/lessons') },
     on(db, 'events') && { icon: 'calendar', label: 'Add an event', onPress: () => router.push('/event/edit') },
-    on(db, 'billing') && { icon: 'receipt', label: 'New invoice', onPress: () => router.push('/invoice/new') },
+    on(db, 'billing') && { icon: 'file-plus', label: 'New invoice', onPress: () => router.push('/invoice/new') },
     { icon: 'bar-chart-2', label: 'Reports', hint: 'How the yard is doing', onPress: () => router.push('/reports') },
     { icon: 'tag', label: 'Prices', hint: 'What you charge for livery and extras', onPress: () => router.push('/pricing') },
     { icon: 'sliders', label: 'Features', hint: 'Turn parts of the app on or off', onPress: () => router.push('/features') },
@@ -195,7 +195,7 @@ function TodayHall({ waiting, diary }: { waiting: number; diary: AgendaItem[] })
         dark
         items={[
           on(db, 'services') &&
-            db.horses.length > 0 && { icon: 'plus', label: 'Log an extra', onPress: () => router.push('/log-extra') },
+            db.horses.length > 0 && { icon: 'extras', label: 'Log an extra', onPress: () => router.push('/log-extra') },
           staff &&
             requests && {
               icon: 'check-square',

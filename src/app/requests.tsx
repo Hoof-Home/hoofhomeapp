@@ -80,7 +80,7 @@ function Requests() {
             {on(db, 'services') && (
               <Button
                 variant="secondary"
-                icon="plus"
+                icon="extras"
                 label="Log an extra"
                 onPress={() => router.push({ pathname: '/log-extra', params: { date } })}
                 style={{ marginTop: space.sm }}

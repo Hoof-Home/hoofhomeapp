@@ -161,7 +161,7 @@ test('owner with nothing free is told so and can ask', { tag: '@olivia' }, async
   });
   await go('/lessons');
   await see('No free lessons just now');
-  await tap('Ask the yard');
+  await tap('Message the yard');
   ok(/^\/thread\//.test(path()), path());
 });
 

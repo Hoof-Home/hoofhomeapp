@@ -320,6 +320,14 @@ test('print page has the invoice and nothing else', async ({ go, tap, context, p
   const said = await print.evaluate(() => document.body.innerText);
   for (const words of ['James Carter', '520.00', '320.00', '40-12-34']) ok(said.includes(words), `no ${words}: ${said}`);
   ok(!/Billing|Messages/.test(said), 'only the invoice');
+  const fonts = await print.evaluate(async () =>
+    [...(await document.fonts.ready)].filter((f) => f.status === 'loaded').map((f) => f.family),
+  );
+  ok(
+    fonts.some((f) => /Montserrat/.test(f)) && fonts.some((f) => /HoofHomeSerif/.test(f)),
+    `in the app’s own lettering: ${fonts}`,
+  );
+  await Promise.all([print.waitForEvent('close'), print.getByRole('button', { name: 'Close', exact: true }).click()]);
 });
 
 test('an owner can’t open somebody else’s invoice', { tag: '@olivia' }, async ({ go, see }) => {

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toldTo } from '@/data/notify';
@@ -14,6 +14,8 @@ import { type Press, eased } from './press';
 import { PersonAvatar } from './ui';
 
 export const SIDEBAR_WIDTH = 248;
+/** Shorter than this, as on a small laptop, and the menu closes up a little so that all of it still shows. */
+const SHORT = 700;
 
 const ROLE: Record<Role, string> = { yard: 'Yard owner', staff: 'Yard staff', owner: 'Horse owner' };
 
@@ -25,6 +27,7 @@ export function SideBar() {
   const menu = useMenu();
   const { me, db } = useStore();
   const insets = useSafeAreaInsets();
+  const short = useWindowDimensions().height < SHORT;
   if (!menu || !me) return null;
   const unread = toldTo(db, me.id).filter((n) => !n.read).length;
   return (
@@ -32,19 +35,19 @@ export function SideBar() {
       style={{
         width: SIDEBAR_WIDTH,
         backgroundColor: colors.forest,
-        paddingTop: insets.top + 34,
-        paddingBottom: space.lg,
+        paddingTop: insets.top + (short ? 24 : 34),
+        paddingBottom: short ? space.sm : space.lg,
       }}
     >
       <Pressable
         onPress={menu.items[0]?.go}
         accessibilityRole="link"
         accessibilityLabel="Home"
-        style={{ paddingHorizontal: 26, marginBottom: 34 }}
+        style={{ paddingHorizontal: 26, marginBottom: short ? 20 : 34 }}
       >
         <BrandMark large dark />
       </Pressable>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: short ? 0 : 2 }} showsVerticalScrollIndicator={false}>
         {menu.items.map((t) => (
           <Item
             key={t.name}
@@ -52,19 +55,33 @@ export function SideBar() {
             label={t.title}
             badge={t.badge}
             active={t.active && menu.here !== 'notifications'}
+            short={short}
             onPress={t.go}
           />
         ))}
-        <View style={{ height: 1, backgroundColor: LINE, marginVertical: 18, marginHorizontal: 26 }} />
+        <View style={{ height: 1, backgroundColor: LINE, marginVertical: short ? 10 : 18, marginHorizontal: 26 }} />
         <Item
           icon="bell"
           label="Notifications"
           badge={unread}
           active={menu.here === 'notifications'}
+          short={short}
           onPress={() => router.navigate('/notifications')}
         />
-        <Item icon="settings" label="Settings" active={SETTINGS.has(menu.here)} onPress={() => router.navigate('/profile')} />
-        <Item icon="help-circle" label="Help" active={menu.here === 'help'} onPress={() => router.navigate('/help')} />
+        <Item
+          icon="settings"
+          label="Settings"
+          active={SETTINGS.has(menu.here)}
+          short={short}
+          onPress={() => router.navigate('/profile')}
+        />
+        <Item
+          icon="help-circle"
+          label="Help"
+          active={menu.here === 'help'}
+          short={short}
+          onPress={() => router.navigate('/help')}
+        />
       </ScrollView>
       <View style={{ height: 1, backgroundColor: LINE, marginHorizontal: 26, marginBottom: 8 }} />
       <Pressable
@@ -101,12 +118,14 @@ function Item({
   label,
   badge,
   active,
+  short,
   onPress,
 }: {
   icon: IconName;
   label: string;
   badge?: number;
   active: boolean;
+  short: boolean;
   onPress: () => void;
 }) {
   return (
@@ -120,7 +139,7 @@ function Item({
           flexDirection: 'row',
           alignItems: 'center',
           gap: 14,
-          minHeight: 48,
+          minHeight: short ? 44 : 48,
           paddingLeft: 23,
           paddingRight: 24,
           borderLeftWidth: 3,

@@ -584,7 +584,7 @@ function OwnerLessons() {
               icon="lesson"
               title="No free lessons just now"
               text="You’ll be told as soon as the yard adds more times."
-              action={{ label: 'Ask the yard', icon: 'message-circle', onPress: () => router.push(`/thread/${me.id}`) }}
+              action={{ label: 'Message the yard', icon: 'message-circle', onPress: () => router.push(`/thread/${me.id}`) }}
             />
           </Card>
         ) : (

@@ -47,7 +47,9 @@ function Shell() {
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flex: 1 }}>
           <AppStack />
-          <ToastHost />
+          <ToastHost>
+            <NotificationHost />
+          </ToastHost>
         </View>
         <CookieBanner />
         <SignalBar />
@@ -82,7 +84,6 @@ export default function RootLayout() {
         <Gate>
           <Shell />
           <ConfirmHost />
-          <NotificationHost />
         </Gate>
       </StoreProvider>
     </SafeAreaProvider>

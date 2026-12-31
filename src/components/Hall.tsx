@@ -1,18 +1,22 @@
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { Text, View, type ViewStyle } from 'react-native';
+import { Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
 
 import { colors, fonts, lining, space } from '@/theme';
 
 import { BrandMark, HeaderButtons } from './AppHeader';
+import { SIDEBAR_WIDTH } from './SideBar';
 import { arch, level } from './ui';
 import { useBarColour } from './usePageTitle';
 import { useWide } from './useWide';
 
+/** How far the brass line is from the foot of the dark green. */
+const RAIL = 4;
+
 /**
- * Stable doors, one inside another, in fine brass lines: the ornament on the dark green. It stands on the bottom edge of
- * whatever it's in, which needs `overflow: 'hidden'` if it's to be cut off.
+ * Stable doors, one inside another, in fine brass lines: the ornament on the dark green. They stand on the Rail at the
+ * foot of whatever they're in, which needs `overflow: 'hidden'` if they're to be cut off. Never behind words.
  */
 export function Arches({
   width,
@@ -31,7 +35,7 @@ export function Arches({
   style?: ViewStyle;
 }) {
   return (
-    <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', bottom: 0, width, height }, style]}>
+    <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', bottom: RAIL + 1, width, height }, style]}>
       {Array.from({ length: rings }, (_, i) => {
         const w = width - i * gap * 2;
         return (
@@ -56,6 +60,25 @@ export function Arches({
         );
       })}
     </View>
+  );
+}
+
+/**
+ * How far from the right edge the arches stand at the top of a page on a wide screen. Where there's less room they go off
+ * the edge, rather than behind the words and buttons on the left (`taken`).
+ */
+export function useArchesRight(width: number, taken: number): number {
+  return Math.min(48, useWindowDimensions().width - SIDEBAR_WIDTH - taken - width);
+}
+
+/** The fine brass line along the foot of the dark green, which the arches stand on. It needs to go in something as wide. */
+export function Rail() {
+  return (
+    <View
+      aria-hidden
+      pointerEvents="none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: RAIL, height: 1, backgroundColor: colors.brass, opacity: 0.6 }}
+    />
   );
 }
 
@@ -122,6 +145,7 @@ export function Hall({
   children?: React.ReactNode;
 }) {
   const wide = useWide();
+  const right = useArchesRight(300, 610);
   const focused = useIsFocused();
   useBarColour(colors.forest, focused && !wide);
   const words = (
@@ -160,12 +184,9 @@ export function Hall({
       }}
     >
       {focused && <StatusBar style="light" />}
-      {wide ? (
-        <Arches width={300} height={330} style={{ right: 48 }} />
-      ) : (
-        // Mostly off the edge, and faint, as the greeting goes over it.
-        <Arches width={250} strength={0.2} style={{ right: -92 }} />
-      )}
+      {/* On a phone the words fill the width, so there's no room for arches without crossing them. */}
+      {wide && <Arches width={300} height={280} style={{ right }} />}
+      <Rail />
       {!wide && (
         <View
           style={{

@@ -37,12 +37,12 @@ export function Preview({ width = 340 }: { width?: number }) {
               maxWidth: 250,
             }}
           >
-            One request is waiting for you. The farrier is here at 09:30.
+            One thing needs you. Next in the diary: Farrier at 09:30.
           </Text>
           <Row gap={0} style={{ marginTop: 18, alignSelf: 'stretch', justifyContent: 'space-evenly' }}>
             <Way icon="extras" label="Log an extra" />
-            <Way icon="megaphone" label="Message all" />
-            <Way icon="layers" label="Invoice all" />
+            <Way icon="send" label="Message all" />
+            <Way icon="megaphone" label="Post a notice" />
           </Row>
         </View>
 
@@ -62,7 +62,7 @@ export function Preview({ width = 340 }: { width?: number }) {
             </Row>
           </Card>
 
-          <Heading>Today</Heading>
+          <Heading>In the diary today</Heading>
           <View style={{ marginTop: 6 }}>
             <Line icon="farrier" title="Farrier · Bramble" sub="Dan Hughes" at="09:30" />
             <Line icon="lesson" title="Jumping lesson" sub="Sophie · Duchess" at="11:00" last />

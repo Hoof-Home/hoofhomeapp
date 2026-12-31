@@ -830,7 +830,7 @@ export function DayStrip({
               accessibilityState={{ selected: sel }}
               style={({ pressed, hovered }: Press) => [
                 {
-                  width: 58,
+                  width: 61,
                   paddingVertical: 9,
                   alignItems: 'center',
                   borderRadius: radius.sm,

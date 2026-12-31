@@ -27,7 +27,7 @@ import { WhoPays } from '@/components/WhoPays';
 import { on } from '@/data/features';
 import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
-import { balance, emergencyLabel, horseNames } from '@/data/util';
+import { balance, emergencyLabel, horseNames, phoneText } from '@/data/util';
 import { colors, space } from '@/theme';
 
 const call = (phone: string) => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`);
@@ -150,7 +150,7 @@ function Client() {
                       <ListItem
                         last
                         title={kin.name}
-                        subtitle={['Next of kin', kin.relation?.toLowerCase(), kin.phone].filter(Boolean).join(' · ')}
+                        subtitle={['Next of kin', kin.relation?.toLowerCase(), phoneText(kin.phone)].filter(Boolean).join(' · ')}
                         left={<IconBadge name="users" tone="rose" size={38} />}
                         side={
                           kin.phone ? (

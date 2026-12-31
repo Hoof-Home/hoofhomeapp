@@ -23,8 +23,8 @@ function Attention() {
           <Segmented
             label="Order"
             options={[
-              { key: 'day', label: 'By day' },
               { key: 'horse', label: 'By horse' },
+              { key: 'day', label: 'By day' },
             ]}
             value={by}
             onChange={setBy}

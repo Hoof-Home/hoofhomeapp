@@ -404,6 +404,9 @@ export function unreadCount(db: DB, ownerId: string, viewer: 'owner' | 'yard', m
   return t.messages.filter((m) => m.at > since && m.fromId !== meId).length;
 }
 
+/** A phone number that stays on one line, instead of being split over two. */
+export const phoneText = (number: string | undefined) => number?.trim().replace(/ /g, '\u00a0');
+
 /** A person's name, including people who have since left the yard (for old invoices and payments). */
 export function personName(db: DB, id: string): string {
   return db.users.find((u) => u.id === id)?.name ?? db.former?.[id] ?? 'Former member';

@@ -295,7 +295,7 @@ function InvoiceRun() {
                 title="Nobody to invoice yet"
                 text="Once your horse owners have added their horses, their livery shows up here."
                 action={
-                  owners.length ? undefined : { label: 'Invite horse owners', icon: 'share', onPress: () => inviteOwners(db) }
+                  owners.length ? undefined : { label: 'Invite horse owners', icon: 'send', onPress: () => inviteOwners(db) }
                 }
               />
             )}

@@ -81,7 +81,7 @@ function Choice({ label, filled, wide, onPress }: { label: string; filled?: bool
       style={({ pressed, hovered }: Press) => ({
         ...(wide ? { width: 120 } : { flexGrow: 1, flexBasis: 120 }),
         minHeight: 44,
-        borderRadius: radius.pill,
+        borderRadius: radius.sm,
         borderWidth: 1,
         borderColor: colors.forest,
         backgroundColor: filled ? colors.forest : hovered ? colors.linen : 'transparent',
