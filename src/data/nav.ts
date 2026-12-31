@@ -22,7 +22,7 @@ export function afterSignIn(r: Result): Href {
 /** Which tab each page belongs under, so the menu shows where you are and Back always has somewhere sensible to go. */
 const SECTION: Record<string, string> = {
   horse: 'horses',
-  client: 'yard',
+  client: 'horses',
   thread: 'messages',
   group: 'messages',
   broadcast: 'messages',
@@ -32,9 +32,6 @@ const SECTION: Record<string, string> = {
   'yard-visit': 'diary',
   invoice: 'billing',
   accounts: 'billing',
-  'yard-settings': 'yard',
-  pricing: 'yard',
-  features: 'yard',
   noticeboard: 'index',
   notice: 'index',
   attention: 'index',
@@ -52,13 +49,17 @@ const SECTION: Record<string, string> = {
 /** The tab a page sits under for this person ('index' is their home tab), or undefined for pages of their own. */
 export function sectionOf(route: string, role: Role): string | undefined {
   const s = SECTION[route.split('/')[0]];
-  // Horse owners have an account where the yard has billing, and no Yard tab.
-  if (role === 'owner') return s === 'billing' ? 'account' : s === 'yard' ? undefined : s;
-  return s;
+  // Horse owners have an account where the yard has billing.
+  return role === 'owner' && s === 'billing' ? 'account' : s;
 }
+
+/** Opened from the Settings page, so that's where Back goes. */
+const SETTINGS = new Set(['yard-settings', 'pricing', 'features']);
 
 /** The page above this one, for Back on a page opened straight from a link or a notification. */
 export function upFrom(route: string, role: Role): Href {
+  if (SETTINGS.has(route)) return '/profile';
+  if (route.startsWith('client')) return { pathname: '/yard/horses', params: { view: 'owners', at: 'client' } };
   const section = sectionOf(route, role);
   const home = homeFor(role);
   return (section && section !== 'index' ? `${home}/${section}` : home) as Href;

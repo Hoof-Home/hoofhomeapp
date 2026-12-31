@@ -2,15 +2,17 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { AllPrices } from '@/components/AllPrices';
 import { Barns } from '@/components/Barns';
 import { Branding } from '@/components/Branding';
 import { JoiningCode, StaffInvite } from '@/components/codes';
+import { FeatureList } from '@/components/FeatureList';
 import { only } from '@/components/guards';
 import { Support } from '@/components/help';
-import { MenuList, type MenuItem, MoreMenu } from '@/components/MoreMenu';
+import { MoreMenu } from '@/components/MoreMenu';
 import { type PayDetails, PaymentFields, payDetails, tidyPay } from '@/components/PaymentFields';
 import { checklistSummary } from '@/components/people';
-import { LessonPrice, LiveryPrices, ServicePrices } from '@/components/PriceList';
+import { LessonPrice } from '@/components/PriceList';
 import { type Press, eased } from '@/components/press';
 import { QuietHours } from '@/components/QuietHours';
 import { useRemove } from '@/components/RemovalNotice';
@@ -24,7 +26,6 @@ import {
   Columns,
   Field,
   Icon,
-  type IconName,
   ListItem,
   NameList,
   PersonAvatar,
@@ -39,162 +40,121 @@ import {
   confirm,
 } from '@/components/ui';
 import { useWide } from '@/components/useWide';
-import { WhoPays } from '@/components/WhoPays';
 import { RemoveYard } from '@/components/YardData';
+import { type YardSection, yardSection, yardSections } from '@/components/yardSections';
 import { on } from '@/data/features';
 import { useMe, useStore } from '@/data/store';
 import type { User } from '@/data/types';
 import { formatDate, hourLabel, renameArena, uid } from '@/data/util';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
 
-/** Every section, in the order of the menu. Links open one with /yard-settings?tab=… */
-const TABS: { key: string; icon: IconName; about: string }[] = [
-  { key: 'About', icon: 'barn', about: 'Name, address, arenas and hours' },
-  { key: 'Branding', icon: 'droplet', about: 'Your logo and colour' },
-  { key: 'Users', icon: 'users', about: 'Horse owners, staff and invites' },
-  { key: 'Barns', icon: 'barn', about: 'Barns and stables' },
-  { key: 'Turnout', icon: 'sun', about: 'Fields' },
-  { key: 'Payments', icon: 'credit-card', about: 'How owners pay you' },
-  { key: 'Livery Types', icon: 'tag', about: 'Monthly prices, and who pays what' },
-  { key: 'Services', icon: 'extras', about: 'Extras you charge for' },
-  { key: 'Lessons', icon: 'award', about: 'Instructor, arena and prices' },
-  { key: 'Notifications', icon: 'bell', about: 'Quiet hours' },
-  { key: 'Subscription', icon: 'star', about: 'What you pay Hoof & Home' },
-  { key: 'Support', icon: 'help-circle', about: 'Get in touch with us' },
-  { key: 'Your data', icon: 'download', about: 'Download it, or remove the yard' },
-];
+/** What each section holds. Quiet hours and getting in touch are on other pages now, but older links still open them here. */
+function Contents({ section, justPaid }: { section: string; justPaid: boolean }) {
+  switch (section) {
+    case 'Branding':
+      return <Branding />;
+    case 'Users':
+      return <Users />;
+    case 'Barns':
+      return <Barns />;
+    case 'Turnout':
+      return <Turnout />;
+    case 'Prices':
+      return <AllPrices />;
+    case 'Payments':
+      return <Payments />;
+    case 'Subscription':
+      return <Subscription justPaid={justPaid} />;
+    case 'Features':
+      return <FeatureList />;
+    case 'Lessons':
+      return <Lessons />;
+    case 'Your data':
+      return <RemoveYard />;
+    case 'Notifications':
+      return <QuietHours />;
+    case 'Support':
+      return <Support />;
+    default:
+      return <About />;
+  }
+}
 
-/** The yard owner's settings. The sections are in a menu: behind a button on a phone, always open where there's room. */
+/**
+ * One section of the yard owner's settings, opened from the list on the Settings page. On a computer the list is down the side
+ * as well, to go from one to the next.
+ */
 function YardSettings() {
   const { db } = useStore();
   const wide = useWide();
   const params = useLocalSearchParams<{ tab?: string; paid?: string }>();
-  const tabs = TABS.filter((t) => t.key !== 'Lessons' || on(db, 'lessons'));
-  const [tab, setTab] = useState(() => tabs.find((t) => t.key === params.tab)?.key ?? 'About');
-  const [open, setOpen] = useState(false);
-  const now = tabs.find((t) => t.key === tab)!;
-
-  const page = (
-    <>
-      {tab === 'About' && <About />}
-      {tab === 'Branding' && <Branding />}
-      {tab === 'Users' && <Users />}
-      {tab === 'Barns' && <Barns />}
-      {tab === 'Turnout' && <Turnout />}
-      {tab === 'Payments' && <Payments />}
-      {tab === 'Livery Types' && (
-        <>
-          <LiveryPrices />
-          {on(db, 'billing') && <WhoPays />}
-        </>
-      )}
-      {tab === 'Services' && <ServicePrices />}
-      {tab === 'Lessons' && <Lessons />}
-      {tab === 'Notifications' && <QuietHours />}
-      {tab === 'Subscription' && <Subscription justPaid={params.paid === '1'} />}
-      {tab === 'Support' && (
-        <>
-          <Support />
-          <Button
-            variant="secondary"
-            icon="help-circle"
-            label="How to use & FAQs"
-            onPress={() => router.push('/help')}
-            style={{ marginTop: space.lg }}
-          />
-        </>
-      )}
-      {tab === 'Your data' && <RemoveYard />}
-    </>
-  );
-
+  const [chosen, setChosen] = useState(params.tab);
+  const now = yardSection(db, chosen);
+  const page = <Contents section={now.key} justPaid={params.paid === '1'} />;
+  if (!wide)
+    return (
+      <>
+        <Stack.Screen options={{ title: now.title }} />
+        <Screen>{page}</Screen>
+      </>
+    );
   return (
     <>
       <Stack.Screen options={{ title: 'Yard settings' }} />
       <Screen roomy>
-        {wide ? (
-          <View style={{ flexDirection: 'row', gap: 40, alignItems: 'flex-start' }}>
-            <View style={{ width: 220, gap: 2 }} accessibilityRole="tablist" accessibilityLabel="Settings">
-              {tabs.map((t) => {
-                const active = t.key === tab;
-                return (
-                  <Pressable
-                    key={t.key}
-                    onPress={() => setTab(t.key)}
-                    accessibilityRole="tab"
-                    aria-selected={active}
-                    style={({ pressed, hovered }: Press) => [
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 12,
-                        minHeight: 42,
-                        paddingHorizontal: 12,
-                        borderRadius: radius.sm,
-                      },
-                      eased,
-                      hovered && { backgroundColor: colors.paper },
-                      active && { backgroundColor: colors.moss },
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <Icon name={t.icon} size={17} color={active ? colors.forest : colors.muted} />
-                    <Text
-                      style={{
-                        fontFamily: active ? fonts.sansBold : fonts.sansMedium,
-                        fontSize: 14.5,
-                        color: active ? colors.forest : colors.ink,
-                      }}
-                    >
-                      {t.key}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={{ flex: 1, maxWidth: 640 }}>{page}</View>
-          </View>
-        ) : (
-          <>
-            <Pressable
-              onPress={() => setOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`Settings menu. You’re on ${tab}`}
-              style={({ pressed }: Press) => [
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 14,
-                  minHeight: 58,
-                  paddingHorizontal: space.lg,
-                  borderRadius: radius.md,
-                  backgroundColor: colors.forest,
-                  marginBottom: 22,
-                },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Icon name="menu" size={20} color={colors.cream} />
-              <View style={{ flex: 1 }}>
-                <Strong style={{ color: colors.cream }}>{now.key}</Strong>
-                <Small style={{ color: colors.cream, opacity: 0.8 }}>{now.about}</Small>
+        <View style={{ flexDirection: 'row', gap: 56, alignItems: 'flex-start' }}>
+          <View style={{ width: 226, marginLeft: -14 }} accessibilityRole="tablist" accessibilityLabel="Yard settings">
+            {yardSections(db).map((g, i) => (
+              <View
+                key={g.title}
+                style={i > 0 && { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line }}
+              >
+                {g.sections.map((s) => (
+                  <MenuTab key={s.key} section={s} active={s.key === now.key} onPress={() => setChosen(s.key)} />
+                ))}
               </View>
-              <Icon name="chevron-down" size={18} color={colors.cream} />
-            </Pressable>
-            <Sheet visible={open} onClose={() => setOpen(false)} title="Yard settings">
-              <MenuList
-                items={tabs.map((t): MenuItem => ({ icon: t.icon, label: t.key, hint: t.about, onPress: () => setTab(t.key) }))}
-                onChoose={(m) => {
-                  setOpen(false);
-                  m.onPress();
-                }}
-              />
-            </Sheet>
-            {page}
-          </>
-        )}
+            ))}
+          </View>
+          <View style={{ flex: 1, maxWidth: 640 }}>{page}</View>
+        </View>
       </Screen>
     </>
+  );
+}
+
+function MenuTab({ section, active, onPress }: { section: YardSection; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      aria-selected={active}
+      style={({ pressed, hovered }: Press) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 13,
+          minHeight: 44,
+          paddingHorizontal: 12,
+          borderLeftWidth: 2,
+          borderLeftColor: active ? colors.brass : 'transparent',
+        },
+        eased,
+        (hovered || active) && { backgroundColor: colors.paper },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Icon name={section.icon} size={20} color={active ? colors.forest : colors.muted} />
+      <Text
+        style={{
+          fontFamily: active ? fonts.sansBold : fonts.sansMedium,
+          fontSize: 14.5,
+          lineHeight: 20,
+          color: active ? colors.forest : colors.ink,
+        }}
+      >
+        {section.title}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -500,7 +460,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Turnout fields: add, describe, rest and remove them. Which horses are in each is on the Yard tab. */
+/** Turnout fields: add, describe, rest and remove them. Which horses are in each is on the Horses page. */
 function Turnout() {
   const { db, mutate } = useStore();
   const setField = (id: string, patch: Partial<(typeof db.paddocks)[number]>) =>
@@ -518,7 +478,7 @@ function Turnout() {
     setName('');
   };
   return (
-    <Section title="Fields" note="Move horses between fields on the Yard tab.">
+    <Section title="Your fields" note="Choose who goes in which, and when, under Turnout on the Horses page.">
       {db.paddocks.map((p) => {
         const horses = db.horses.filter((h) => h.paddockId === p.id).map((h) => h.name);
         return (

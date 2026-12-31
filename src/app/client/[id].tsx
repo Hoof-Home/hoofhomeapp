@@ -24,7 +24,7 @@ import {
 } from '@/components/ui';
 import { WhoPays } from '@/components/WhoPays';
 import { on } from '@/data/features';
-import { goBack } from '@/data/nav';
+import { goBack, upFrom } from '@/data/nav';
 import { useMe, useStore } from '@/data/store';
 import { balance, emergencyLabel, horseNames } from '@/data/util';
 import { colors, space } from '@/theme';
@@ -36,7 +36,7 @@ function Client() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { db, mutate } = useStore();
   const me = useMe();
-  const { remove, sheet } = useRemove(() => goBack('/yard/yard'));
+  const { remove, sheet } = useRemove(() => goBack(upFrom('client', me.role)));
   // Staff get the contact details and horses; billing, the checklist and removing people stay with the yard owner.
   const staff = me.role === 'staff';
   const owner = db.users.find((u) => u.id === id);

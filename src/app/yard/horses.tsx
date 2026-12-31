@@ -166,9 +166,7 @@ function NoHorses() {
         }
         action={yardOwner ? { label: 'Invite horse owners', icon: 'send', onPress: () => inviteOwners(db) } : undefined}
       />
-      {yardOwner && (
-        <Button variant="ghost" icon="plus" label="Add a horse myself" onPress={() => router.push('/horse/edit')} />
-      )}
+      {yardOwner && <Button variant="ghost" icon="plus" label="Add a horse myself" onPress={() => router.push('/horse/edit')} />}
     </>
   );
 }

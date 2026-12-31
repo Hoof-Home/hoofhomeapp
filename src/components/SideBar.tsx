@@ -63,7 +63,7 @@ export function SideBar() {
           active={menu.here === 'notifications'}
           onPress={() => router.navigate('/notifications')}
         />
-        <Item icon="settings" label="Settings" active={menu.here === 'profile'} onPress={() => router.navigate('/profile')} />
+        <Item icon="settings" label="Settings" active={SETTINGS.has(menu.here)} onPress={() => router.navigate('/profile')} />
         <Item icon="help-circle" label="Help" active={menu.here === 'help'} onPress={() => router.navigate('/help')} />
       </ScrollView>
       <View style={{ height: 1, backgroundColor: LINE, marginHorizontal: 26, marginBottom: 8 }} />
@@ -91,6 +91,8 @@ export function SideBar() {
   );
 }
 
+/** Pages of settings, for all of which Settings is lit up. */
+const SETTINGS = new Set(['profile', 'yard-settings', 'pricing', 'features']);
 const LINE = 'rgba(216, 193, 153, 0.28)';
 const OVER = 'rgba(245, 231, 214, 0.06)';
 

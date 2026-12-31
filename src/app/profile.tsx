@@ -7,6 +7,7 @@ import { QuietHours } from '@/components/QuietHours';
 import { SavingField } from '@/components/SavingField';
 import { Sheet } from '@/components/Sheet';
 import { toast } from '@/components/Toast';
+import { yardSections } from '@/components/yardSections';
 import {
   Body,
   Button,
@@ -131,18 +132,19 @@ export default function Profile() {
         </Row>
 
         {me.role === 'yard' && (
-          <Section title="Your yard">
-            <Card list>
-              {row('home', 'Yard settings', () => router.push('/yard-settings'), {
-                note: 'Details, branding, barns, payments and subscription',
-              })}
-              {row('users', 'People and access', () => router.push('/yard-settings?tab=Users'), {
-                note: 'Your joining code, horse owners and staff',
-              })}
-              {row('tag', 'Prices', () => router.push('/pricing'), { note: 'Livery, lessons and extras' })}
-              {row('sliders', 'Features', () => router.push('/features'), { note: 'Switch off anything you don’t use' })}
-              {row('bar-chart-2', 'Reports', () => router.push('/reports'), { last: true })}
-            </Card>
+          <Section title="Yard settings" style={{ marginBottom: space.md }}>
+            {yardSections(db).map((g) => (
+              <Section key={g.title} sub title={g.title}>
+                <Card list>
+                  {g.sections.map((s, i) =>
+                    row(s.icon, s.title, () => router.push({ pathname: '/yard-settings', params: { tab: s.key } }), {
+                      note: s.about,
+                      last: i === g.sections.length - 1,
+                    }),
+                  )}
+                </Card>
+              </Section>
+            ))}
           </Section>
         )}
 
